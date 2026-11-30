@@ -36,14 +36,39 @@ function MandiApp() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    if (user?.role === 'super_admin') {
+    if (user?.role === 'super_admin' && !isImpersonating) {
       setActiveTab('super-admin');
+    } else if (isImpersonating) {
+      setActiveTab('dashboard');
     } else if (workspaceConfig?.primaryFlow) {
       setActiveTab(workspaceConfig.primaryFlow);
     } else {
       setActiveTab('dashboard');
     }
-  }, [user, workspaceConfig?.primaryFlow]);
+  }, [user, isImpersonating, workspaceConfig?.primaryFlow]);
+
+  // Global F1-F9 keyboard navigation (when focus is outside form inputs)
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const handleKeyDown = (e) => {
+      const tag = (e.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
+      const keyMap = {
+        F1: 'dashboard',
+        F2: 'quick-trade',
+        F3: 'arrivals',
+        F4: 'sales',
+        F6: 'reports',
+        F9: 'settings'
+      };
+      if (keyMap[e.key]) {
+        e.preventDefault();
+        setActiveTab(keyMap[e.key]);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isAuthenticated]);
 
   if (loading) {
     return (
@@ -171,7 +196,7 @@ function MandiApp() {
               </div>
 
               {/* Business Mode Pill / Switcher */}
-              {user?.role === 'super_admin' ? (
+              {user?.role === 'super_admin' && !isImpersonating ? (
                 <button
                   type="button"
                   onClick={() => setIsOnboardingModalOpen(true)}
@@ -199,6 +224,7 @@ function MandiApp() {
                 <button
                   onClick={() => {
                     sessionStorage.setItem('settings_active_subtab', 'PLANS');
+                    window.dispatchEvent(new CustomEvent('settings:subtab', { detail: 'PLANS' }));
                     setActiveTab('settings');
                   }}
                   className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-black transition-all hover:shadow-sm cursor-pointer ${
@@ -255,8 +281,8 @@ function MandiApp() {
             </div>
           </header>
 
-          {/* Page Content Container (Scrolls smoothly while sidebar remains sticky) */}
-          <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          {/* Page Content Container (Scrolls smoothly while sidebar remains sticky; key forces clean reload on agency switch) */}
+          <main key={activeTenant?.id || 'global'} className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
             {renderActivePage()}
           </main>
         </div>

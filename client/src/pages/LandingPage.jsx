@@ -632,7 +632,7 @@ export default function LandingPage() {
               </div>
 
               <button
-                onClick={() => openAuth('signup', 'general')}
+                onClick={() => openAuth('signup', 'general_wholesale')}
                 className="w-full py-2.5 px-4 bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 rounded-xl font-bold text-xs flex items-center justify-between cursor-pointer transition-colors"
               >
                 <span>थोक व्यापार शुरू करें (Start Now)</span>

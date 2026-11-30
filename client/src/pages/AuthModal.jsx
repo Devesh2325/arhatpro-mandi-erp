@@ -85,7 +85,7 @@ export default function AuthModal({
         theme: 'amber',
         logoIcon: '🌾'
       },
-      general: {
+      general_wholesale: {
         mandiName: 'Wholesale APMC Market Yard',
         theme: 'emerald',
         logoIcon: '🏢'
@@ -199,7 +199,7 @@ export default function AuthModal({
           <div>
             <div className="flex justify-between items-center mb-1">
               <label className="font-bold text-slate-700">{t('Security PIN or Password', 'सुरक्षा पिन या पासवर्ड')}</label>
-              <span className="text-[10px] text-slate-400">{t('Default Demo PIN: 1234', 'डिफ़ॉल्ट पिन: 1234')}</span>
+              <span className="text-[10px] text-slate-400">{t('4-Digit PIN or Password', '4-अंकीय पिन या पासवर्ड')}</span>
             </div>
             <input
               type="password"
@@ -236,7 +236,7 @@ export default function AuthModal({
                 { id: 'cold_storage', label: '❄️ Cold Storage / Godown', hindi: 'कोल्ड स्टोरेज / आलू' },
                 { id: 'fruit_vegetable', label: '🍎 Fruit & Veg APMC', hindi: 'फल व सब्जी मंडी' },
                 { id: 'grain_mandi', label: '🌾 Grain / Pulses Mandi', hindi: 'अनाज मंडी (गेहूं-धान)' },
-                { id: 'general', label: '🏢 General Mandi Agency', hindi: 'सामान्य मंडी आढ़त' }
+                { id: 'general_wholesale', label: '🏢 General Mandi Agency', hindi: 'सामान्य मंडी आढ़त' }
               ].map(b => (
                 <button
                   key={b.id}

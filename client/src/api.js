@@ -2,12 +2,16 @@ const BASE_URL = '/api';
 
 export async function apiRequest(endpoint, method = 'GET', body = null) {
   const token = localStorage.getItem('mandi_jwt_token');
+  const activeTenantId = localStorage.getItem('mandi_active_tenant_id');
   const headers = {
     'Content-Type': 'application/json'
   };
 
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
+  }
+  if (activeTenantId) {
+    headers['x-tenant-id'] = activeTenantId;
   }
 
   const config = {
@@ -35,7 +39,6 @@ export const API = {
   login: (identifier, pinOrPassword) => apiRequest('/auth/login', 'POST', { identifier, pinOrPassword }),
   signup: (formData) => apiRequest('/auth/signup', 'POST', formData),
   getMe: () => apiRequest('/auth/me'),
-  getDemoMandis: () => apiRequest('/auth/demo-mandis'),
   startImpersonation: (targetTenantId) => apiRequest('/auth/impersonate/start', 'POST', { targetTenantId }),
   stopImpersonation: () => apiRequest('/auth/impersonate/stop', 'POST'),
 
@@ -279,12 +282,12 @@ export const API = {
     const dr = (data.entries || []).find(e => e.debit_amount > 0);
     const cr = (data.entries || []).find(e => e.credit_amount > 0);
     return apiRequest('/ledger/journal', 'POST', {
-      debitAccount: dr ? `Account #${dr.account_id}` : 'General Debit',
-      creditAccount: cr ? `Account #${cr.account_id}` : 'General Credit',
-      debitAmount: dr ? dr.debit_amount : 0,
-      creditAmount: cr ? cr.credit_amount : 0,
+      debitAccount: data.debitAccount || (dr ? (dr.account_name || dr.account_id || `Account #${dr.account_id}`) : 'Cash in Hand (रोकड़ बही)'),
+      creditAccount: data.creditAccount || (cr ? (cr.account_name || cr.account_id || `Account #${cr.account_id}`) : 'Bank / Online Account'),
+      debitAmount: data.debitAmount !== undefined ? data.debitAmount : (dr ? dr.debit_amount : 0),
+      creditAmount: data.creditAmount !== undefined ? data.creditAmount : (cr ? cr.credit_amount : 0),
       narration: data.narration,
-      date: data.voucher_date
+      date: data.voucher_date || data.date
     });
   },
   getTrialBalance: () => apiRequest('/ledger/trial-balance'),

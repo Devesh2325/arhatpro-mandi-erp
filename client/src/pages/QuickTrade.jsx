@@ -99,8 +99,14 @@ export default function QuickTrade() {
       .catch(() => {});
   }, [activeTenant]);
 
-  const farmers = partiesList.filter(p => p.party_type === 'farmer' || p.party_type === 'both');
-  const buyers = partiesList.filter(p => p.party_type === 'buyer' || p.party_type === 'both');
+  const farmers = partiesList.filter(p => {
+    const tVal = (p.type || p.party_type || '').toLowerCase();
+    return tVal === 'farmer' || tVal === 'both';
+  });
+  const buyers = partiesList.filter(p => {
+    const tVal = (p.type || p.party_type || '').toLowerCase();
+    return tVal === 'buyer' || tVal === 'both';
+  });
 
   const totalArrived = lots.reduce((acc, l) => acc + (parseInt(l.qty, 10) || 0), 0);
   const totalAllocated = buyerRows.reduce((acc, r) => acc + (parseInt(r.qty, 10) || 0), 0);
@@ -959,6 +965,7 @@ export default function QuickTrade() {
                   <div>
                     <label className="text-[10px] text-slate-400 font-bold block mb-0.5">{t('Quantity (Units) *', 'मात्रा (नग/बोरी) *')}</label>
                     <input
+                      data-testid="lot-qty-input"
                       type="number"
                       value={lot.qty}
                       placeholder="0"
@@ -1002,7 +1009,7 @@ export default function QuickTrade() {
             </button>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-visible pb-2">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-400 font-bold uppercase text-[10px]">
@@ -1061,6 +1068,7 @@ export default function QuickTrade() {
                     </td>
                     <td className="p-2">
                       <input
+                        data-testid="buyer-qty-input"
                         type="number"
                         value={row.qty}
                         placeholder="0"
@@ -1074,6 +1082,7 @@ export default function QuickTrade() {
                     </td>
                     <td className="p-2">
                       <input
+                        data-testid="buyer-rate-input"
                         type="number"
                         value={row.rate}
                         placeholder="0"

@@ -70,6 +70,15 @@ export default function BahiKhata() {
     notes: ''
   });
 
+  // Buyer Payment Receipt Modal State
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [selectedBuyerForPayment, setSelectedBuyerForPayment] = useState(null);
+  const [paymentForm, setPaymentForm] = useState({
+    amount: '',
+    paymentMode: 'Cash',
+    narration: ''
+  });
+
   // Account Type Filter
   const [accountTypeFilter, setAccountTypeFilter] = useState('ALL'); // 'ALL', 'Buyer', 'Farmer', 'Driver', 'Agent'
 
@@ -218,10 +227,40 @@ export default function BahiKhata() {
     }
   };
 
-  // Journal Calculation
+  // Journal options helper (Cash in Hand, Bank, and all Ledger Accounts)
+  const journalAccountOptions = [
+    { id: 'Cash in Hand (रोकड़ बही)', name: 'Cash in Hand (रोकड़ बही)', type: 'Cash' },
+    { id: 'Bank / Online Account', name: 'Bank / Online Account', type: 'Bank' },
+    ...accounts.map(a => ({ id: a.name, name: a.name, type: a.account_type || 'Ledger' }))
+  ];
   const totalDebit = journalRows.reduce((sum, r) => sum + (parseFloat(r.debit_amount) || 0), 0);
   const totalCredit = journalRows.reduce((sum, r) => sum + (parseFloat(r.credit_amount) || 0), 0);
   const isBalanced = Math.abs(totalDebit - totalCredit) < 0.01 && totalDebit > 0;
+
+  // Buyer Payment Submit
+  const handleBuyerPaymentSubmit = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setMessage(null);
+    try {
+      const amt = parseFloat(paymentForm.amount);
+      if (!amt || amt <= 0) throw new Error('Please enter a valid payment amount.');
+      await api.recordPayment({
+        accountId: selectedBuyerForPayment?.id,
+        amount: amt,
+        mode: paymentForm.paymentMode,
+        narration: paymentForm.narration
+      });
+      setMessage({ type: 'success', text: `Successfully received ₹${amt.toLocaleString()} from ${selectedBuyerForPayment?.name || selectedBuyerForPayment?.party_name}!` });
+      setShowPaymentModal(false);
+      setPaymentForm({ amount: '', paymentMode: 'Cash', narration: '' });
+      loadData();
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message || 'Payment recording failed.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleAddJournalRow = () => {
     setJournalRows([...journalRows, { account_id: '', debit_amount: '', credit_amount: '' }]);
@@ -249,7 +288,8 @@ export default function BahiKhata() {
       const payloadEntries = journalRows
         .filter(r => r.account_id && (parseFloat(r.debit_amount) > 0 || parseFloat(r.credit_amount) > 0))
         .map(r => ({
-          account_id: parseInt(r.account_id, 10),
+          account_id: r.account_id,
+          account_name: r.account_id,
           debit_amount: parseFloat(r.debit_amount) || 0,
           credit_amount: parseFloat(r.credit_amount) || 0
         }));
@@ -370,6 +410,7 @@ export default function BahiKhata() {
           )}
           {activeTab === 'CASHBOOK' && (
             <button
+              data-testid="record-cash-btn"
               onClick={() => setShowCashModal(true)}
               className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg shadow-sm text-sm cursor-pointer"
             >
@@ -422,6 +463,7 @@ export default function BahiKhata() {
           return (
             <button
               key={tab.id}
+              data-subtab={tab.id}
               onClick={() => { setActiveTab(tab.id); setSearchTerm(''); }}
               className={`pb-3 text-xs sm:text-sm font-bold flex items-center gap-1.5 border-b-2 transition-all shrink-0 cursor-pointer ${
                 activeTab === tab.id
@@ -495,13 +537,14 @@ export default function BahiKhata() {
                     <th className="py-3.5 px-4 text-center">{t('Crates Balance (📦)', 'क्रेट्स शेष (📦)')}</th>
                   )}
                   <th className="py-3.5 px-4 text-center">{t('Status', 'स्थिति')}</th>
+                  <th className="py-3.5 px-4 text-center">{t('Action', 'कार्य')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {loading ? (
-                  <tr><td colSpan="6" className="text-center py-10 text-gray-400">Loading ledger accounts...</td></tr>
+                  <tr><td colSpan="7" className="text-center py-10 text-gray-400">Loading ledger accounts...</td></tr>
                 ) : accounts.length === 0 ? (
-                  <tr><td colSpan="6" className="text-center py-10 text-gray-400">No accounts registered yet.</td></tr>
+                  <tr><td colSpan="7" className="text-center py-10 text-gray-400">No accounts registered yet.</td></tr>
                 ) : (
                   accounts
                     .filter(a => {
@@ -542,6 +585,28 @@ export default function BahiKhata() {
                             <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
                               Active
                             </span>
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            {acc.account_type === 'Buyer' ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedBuyerForPayment(acc);
+                                  setPaymentForm({
+                                    amount: acc.balance > 0 ? String(acc.balance) : '',
+                                    paymentMode: 'Cash',
+                                    narration: `Payment received from ${acc.name}`
+                                  });
+                                  setShowPaymentModal(true);
+                                }}
+                                className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                                title="वसूली / Receive Payment from Buyer"
+                              >
+                                + वसूली (Pay)
+                              </button>
+                            ) : (
+                              <span className="text-[10px] text-gray-400">—</span>
+                            )}
                           </td>
                         </tr>
                       );
@@ -1835,8 +1900,8 @@ export default function BahiKhata() {
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
                       >
                         <option value="">-- Choose Account --</option>
-                        {accounts.map(a => (
-                          <option key={a.id} value={a.id}>{a.name} ({a.account_type})</option>
+                        {journalAccountOptions.map(a => (
+                          <option key={a.id} value={a.id}>{a.name} ({a.type})</option>
                         ))}
                       </select>
                     </div>
@@ -1964,6 +2029,28 @@ export default function BahiKhata() {
               </button>
             </div>
             <form onSubmit={handleDriverPaymentSubmit} className="p-5 space-y-3.5">
+              {driversData.drivers && driversData.drivers.length > 1 && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    {t('Select Transporter / Driver *', 'चालक या गाड़ी चुनें *')}
+                  </label>
+                  <select
+                    value={selectedDriver?.truckNo || ''}
+                    onChange={(e) => {
+                      const match = driversData.drivers.find(d => d.truckNo === e.target.value);
+                      if (match) setSelectedDriver(match);
+                    }}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                  >
+                    {driversData.drivers.map((d, i) => (
+                      <option key={d.truckNo || i} value={d.truckNo}>
+                        {d.truckNo} — {d.driverName} (बाकी ₹{d.freightBalance?.toLocaleString()})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500 font-bold">{t('Vehicle / Truck', 'गाड़ी संख्या')}:</span>
@@ -2038,6 +2125,99 @@ export default function BahiKhata() {
                   className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
                 >
                   {submitting ? 'Processing...' : 'Confirm Freight Payment (पुष्टि करें)'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Buyer Payment Receipt Modal */}
+      {showPaymentModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col">
+            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-emerald-50">
+              <h2 className="text-sm font-bold text-emerald-950 flex items-center gap-2">
+                <Receipt className="w-4 h-4 text-emerald-700" />
+                <span>{t('Record Buyer Payment Receipt', 'खरीदार से वसूली / भुगतान रसीद')}</span>
+              </h2>
+              <button onClick={() => setShowPaymentModal(false)} className="text-gray-400 hover:text-gray-600 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleBuyerPaymentSubmit} className="p-5 space-y-3.5">
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500 font-bold">{t('Buyer / Party', 'खरीदार / पार्टी')}:</span>
+                  <span className="font-bold text-slate-900 text-sm">{selectedBuyerForPayment?.name}</span>
+                </div>
+                <div className="flex justify-between items-center mt-1 border-t border-slate-200 pt-1">
+                  <span className="text-rose-600 font-bold">{t('Current Outstanding Udhaar', 'वर्तमान उधारी बाकी')}:</span>
+                  <span className="font-mono font-black text-rose-700 text-sm">
+                    ₹{(selectedBuyerForPayment?.balance || 0).toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {t('Amount Received (₹) *', 'प्राप्त राशि (₹) *')}
+                </label>
+                <input
+                  type="number"
+                  required
+                  step="any"
+                  min="1"
+                  placeholder="₹ 0.00"
+                  value={paymentForm.amount}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-base font-mono font-black text-emerald-800 focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {t('Payment Mode *', 'भुगतान माध्यम *')}
+                </label>
+                <select
+                  value={paymentForm.paymentMode}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, paymentMode: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                >
+                  <option value="Cash">💵 Cash in Hand / Counter Rokad (गल्ला रोकड़ आवक)</option>
+                  <option value="Bank / UPI">📱 Bank Transfer / UPI / QR (सीधा बैंक खाता)</option>
+                  <option value="Cheque">📜 Cheque (चेक)</option>
+                </select>
+                <span className="text-[10px] text-slate-400 mt-1 block">नकद प्राप्ति स्वतः रोकड़ बही (Cashbook) में जमा दर्ज होगी।</span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {t('Narration / Notes', 'विवरण / नरेशन')}
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Cleared bill via UPI/Cash"
+                  value={paymentForm.narration}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, narration: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowPaymentModal(false)}
+                  className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
+                >
+                  {submitting ? 'Recording...' : 'Record Payment (वसूली दर्ज करें)'}
                 </button>
               </div>
             </form>

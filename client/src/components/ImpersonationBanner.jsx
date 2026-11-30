@@ -16,6 +16,7 @@ export default function ImpersonationBanner() {
         </span>
       </div>
       <button
+        data-testid="exit-impersonation-btn"
         onClick={stopImpersonation}
         className="px-3.5 py-1.5 bg-slate-950 hover:bg-slate-800 text-white rounded-xl text-xs font-black shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
       >

@@ -318,8 +318,9 @@ export default function SuperAdmin() {
                       </td>
                       <td className="py-3 px-4 text-right">
                         <button
+                          data-testid="audit-tenant-btn"
                           onClick={() => handleAuditImpersonate(t)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold shadow-sm transition-colors"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold shadow-sm transition-colors cursor-pointer"
                           title="Audit Impersonate (View-Only Mode Locked)"
                         >
                           <Eye className="w-3.5 h-3.5" />

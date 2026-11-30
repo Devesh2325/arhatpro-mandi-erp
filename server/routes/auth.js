@@ -4,6 +4,76 @@ const jwt = require('jsonwebtoken');
 const { queryOne, query, run } = require('../database/db');
 const { JWT_SECRET, authenticate } = require('../middleware/auth');
 
+function normalizePhoneDigits(val = '') {
+  const digits = String(val).replace(/[^0-9]/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
+  return digits;
+}
+
+const DEFAULT_WORKSPACE_PRESETS = {
+  banana_store: {
+    businessCategory: 'banana_store',
+    businessTitle: 'Banana Store & Ripening Chamber',
+    businessTitleHi: 'केला स्टोर व राइपनिंग चैंबर',
+    icon: '🍌',
+    showCrates: true,
+    showChambers: true,
+    showDriverFreight: true,
+    showAgent: true,
+    primaryFlow: 'quick-trade',
+    defaultUnit: 'Crate (20kg)'
+  },
+  cold_storage: {
+    businessCategory: 'cold_storage',
+    businessTitle: 'Potato & Produce Cold Storage',
+    businessTitleHi: 'आलू व कोल्ड स्टोरेज',
+    icon: '🥔',
+    showCrates: true,
+    showChambers: true,
+    showDriverFreight: true,
+    showAgent: false,
+    primaryFlow: 'arrivals',
+    defaultUnit: 'Sack (50kg)'
+  },
+  grain_mandi: {
+    businessCategory: 'grain_mandi',
+    businessTitle: 'Grain & Pulses Mandi',
+    businessTitleHi: 'अनाज, दलहन व तिलहन मंडी',
+    icon: '🌾',
+    showCrates: false,
+    showChambers: false,
+    showDriverFreight: true,
+    showAgent: true,
+    primaryFlow: 'quick-trade',
+    defaultUnit: 'Quintal (क्विंटल)'
+  },
+  fruit_vegetable: {
+    businessCategory: 'fruit_vegetable',
+    businessTitle: 'Fruit & Vegetable APMC Agency',
+    businessTitleHi: 'फल व सब्जी मंडी आढ़ती',
+    icon: '🍎',
+    showCrates: true,
+    showChambers: false,
+    showDriverFreight: true,
+    showAgent: true,
+    primaryFlow: 'quick-trade',
+    defaultUnit: 'Box (20kg)'
+  },
+  general_wholesale: {
+    businessCategory: 'general_wholesale',
+    businessTitle: 'General Wholesale & Trading',
+    businessTitleHi: 'सामान्य थोक व व्यापार',
+    icon: '📦',
+    showCrates: false,
+    showChambers: false,
+    showDriverFreight: false,
+    showAgent: false,
+    primaryFlow: 'quick-trade',
+    defaultUnit: 'Pieces/Kg'
+  }
+};
+
 // 1. User Login (Email or Phone + PIN/Password)
 router.post('/login', async (req, res) => {
   try {
@@ -13,16 +83,16 @@ router.post('/login', async (req, res) => {
     }
 
     const cleanId = identifier.trim().toLowerCase();
-    const digitsOnly = identifier.replace(/[^0-9]/g, '');
+    const digitsOnly = normalizePhoneDigits(identifier);
     const cleanSecret = pinOrPassword.trim();
 
-    // Look up user by Email, Phone, Digits-only Phone, or ID
+    // Look up user by Email, Phone, normalized 10-digit Phone, or ID
     let user = await queryOne(
       `SELECT u.*, t.firm_name, t.shop_no, t.theme_color 
        FROM users u 
        LEFT JOIN tenants t ON u.tenant_id = t.id 
-       WHERE LOWER(u.email) = ? OR u.phone = ? OR (LENGTH(?) >= 5 AND u.phone LIKE '%' || ? || '%') OR u.id = ?`,
-      [cleanId, cleanId, digitsOnly, digitsOnly, cleanId]
+       WHERE LOWER(u.email) = ? OR u.phone = ? OR (LENGTH(?) >= 10 AND (u.phone = ? OR u.phone LIKE '%' || ?)) OR u.id = ?`,
+      [cleanId, identifier.trim(), digitsOnly, digitsOnly, digitsOnly, identifier.trim()]
     );
 
     if (!user) {
@@ -87,10 +157,17 @@ router.post('/signup', async (req, res) => {
       return res.status(400).json({ error: 'Firm Name, Proprietor Name, and Mobile are required.' });
     }
 
-    const cleanPhone = phone.trim().replace(/[^0-9]/g, '');
+    const cleanPhone = normalizePhoneDigits(phone);
+    if (!cleanPhone || cleanPhone.length < 6) {
+      return res.status(400).json({ error: 'Please enter a valid mobile number (minimum 6 digits).' });
+    }
+
     const cleanPin = (pin || '1234').trim();
-    const bType = businessType || 'fruit_vegetable';
-    const icon = logoIcon || (bType === 'banana_store' ? '🍌' : bType === 'cold_storage' ? '🥔' : bType === 'grain_mandi' ? '🌾' : '🍎');
+    const rawType = businessType || 'fruit_vegetable';
+    const bType = rawType === 'general' ? 'general_wholesale' : rawType;
+    const presetConfig = DEFAULT_WORKSPACE_PRESETS[bType] || DEFAULT_WORKSPACE_PRESETS.fruit_vegetable;
+    const icon = logoIcon || presetConfig.icon;
+    const workspaceConfigStr = JSON.stringify(presetConfig);
 
     // Check if phone already registered
     const existing = await queryOne(`SELECT id FROM users WHERE phone = ?`, [cleanPhone]);
@@ -98,18 +175,19 @@ router.post('/signup', async (req, res) => {
       return res.status(409).json({ error: `Mobile number ${cleanPhone} is already registered. Please login.` });
     }
 
-    const tenantId = 'tenant-' + Date.now();
-    const userId = 'usr-' + Date.now();
+    const uniq = `${Date.now()}${Math.floor(100 + Math.random() * 900)}`;
+    const tenantId = 'tenant-' + uniq;
+    const userId = 'usr-' + uniq;
 
     // 30 days monthly plan default
     const now = new Date();
     now.setDate(now.getDate() + 30);
     const validUntil = now.toISOString().split('T')[0];
 
-    // Create Tenant
+    // Create Tenant with persisted business_type & workspace_config
     await run(`
-      INSERT INTO tenants (id, firm_name, proprietor, shop_no, mandi_name, apmc_license_no, phone, theme_color, status, owner_user_id, business_type, logo_icon)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Active', ?, ?, ?)
+      INSERT INTO tenants (id, firm_name, proprietor, shop_no, mandi_name, apmc_license_no, phone, theme_color, status, owner_user_id, business_type, logo_icon, workspace_config, onboarding_completed)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Active', ?, ?, ?, ?, 1)
     `, [
       tenantId,
       firmName.trim(),
@@ -121,14 +199,15 @@ router.post('/signup', async (req, res) => {
       theme || (bType === 'banana_store' ? 'amber' : bType === 'cold_storage' ? 'slate' : 'emerald'),
       userId,
       bType,
-      icon
+      icon,
+      workspaceConfigStr
     ]);
 
     // Create Subscription
     await run(`
       INSERT INTO subscriptions (id, tenant_id, plan, status, valid_until, price)
       VALUES (?, ?, 'Monthly', 'Active', ?, 1999)
-    `, ['sub-' + Date.now(), tenantId, validUntil]);
+    `, ['sub-' + uniq, tenantId, validUntil]);
 
     // Create Tenant Admin User (shop_admin)
     await run(`
@@ -154,10 +233,10 @@ router.post('/signup', async (req, res) => {
           (?, ?, 'Banana - Elaichi / Yellaki', 'केला - इलायची', 'Fruit', 'Crate (12kg)', 12, 1.0, 3.5, 6, 1),
           (?, ?, 'Banana Raw Green Bunches', 'कच्चा केला - लंगर/घहर', 'Fruit', 'Bunch (घहर)', 25, 0.0, 3.0, 10, 1)
       `, [
-        'COMM-' + Date.now() + '-1', tenantId,
-        'COMM-' + Date.now() + '-2', tenantId,
-        'COMM-' + Date.now() + '-3', tenantId,
-        'COMM-' + Date.now() + '-4', tenantId
+        'COMM-' + uniq + '-1', tenantId,
+        'COMM-' + uniq + '-2', tenantId,
+        'COMM-' + uniq + '-3', tenantId,
+        'COMM-' + uniq + '-4', tenantId
       ]);
     } else if (bType === 'cold_storage') {
       await run(`
@@ -167,9 +246,9 @@ router.post('/signup', async (req, res) => {
           (?, ?, 'Potato - Kufri Jyoti 3797', 'आलू - 3797 ज्योति', 'Vegetable', 'Sack (50kg)', 50, 1.0, 2.0, 10, 1),
           (?, ?, 'Potato - Chipsona Premium', 'आलू - चिप्सोना', 'Vegetable', 'Sack (50kg)', 50, 1.0, 2.5, 10, 1)
       `, [
-        'COMM-' + Date.now() + '-1', tenantId,
-        'COMM-' + Date.now() + '-2', tenantId,
-        'COMM-' + Date.now() + '-3', tenantId
+        'COMM-' + uniq + '-1', tenantId,
+        'COMM-' + uniq + '-2', tenantId,
+        'COMM-' + uniq + '-3', tenantId
       ]);
     } else if (bType === 'grain_mandi') {
       await run(`
@@ -178,8 +257,8 @@ router.post('/signup', async (req, res) => {
           (?, ?, 'Wheat - Sharbati Premium', 'गेहूं - शरबती उत्तम', 'Grain', 'Quintal (क्विंटल)', 100, 0.5, 2.5, 15, 1),
           (?, ?, 'Paddy - Basmati 1121', 'धान - बासमती 1121', 'Grain', 'Quintal (क्विंटल)', 100, 0.5, 2.5, 15, 1)
       `, [
-        'COMM-' + Date.now() + '-1', tenantId,
-        'COMM-' + Date.now() + '-2', tenantId
+        'COMM-' + uniq + '-1', tenantId,
+        'COMM-' + uniq + '-2', tenantId
       ]);
     } else {
       await run(`
@@ -189,22 +268,11 @@ router.post('/signup', async (req, res) => {
           (?, ?, 'Pomegranate - Solapur Bhagwa', 'अनार - भगवा', 'Fruit', 'Crate (10kg)', 10, 0.8, 3.0, 8, 1),
           (?, ?, 'Onion - Red Garwa', 'प्याज - लाल गरवा', 'Vegetable', 'Sack (50kg)', 50, 1.0, 2.0, 8, 1)
       `, [
-        'COMM-' + Date.now() + '-1', tenantId,
-        'COMM-' + Date.now() + '-2', tenantId,
-        'COMM-' + Date.now() + '-3', tenantId
+        'COMM-' + uniq + '-1', tenantId,
+        'COMM-' + uniq + '-2', tenantId,
+        'COMM-' + uniq + '-3', tenantId
       ]);
     }
-
-    // Seed starter parties
-    await run(`
-      INSERT INTO parties (id, tenant_id, short_code, name, type, mobile, address, credit_limit, current_balance)
-      VALUES 
-        (?, ?, 'AGW', 'Aggarwal Wholesale Mart', 'Buyer', '+91 98110 55432', 'Shop 14, Mandi Yard', 200000, 0),
-        (?, ?, 'NEG', 'Harish Negi', 'Farmer', '+91 98160 44321', 'Kotkhai, Shimla (HP)', 0, 0)
-    `, [
-      'P-' + Date.now() + '-1', tenantId,
-      'P-' + Date.now() + '-2', tenantId
-    ]);
 
     // Sign JWT
     const token = jwt.sign(
@@ -318,71 +386,34 @@ router.get('/me', authenticate, async (req, res) => {
     let tenant = null;
     let subscription = null;
 
-    if (req.user.tenantId) {
-      tenant = await queryOne(`SELECT * FROM tenants WHERE id = ?`, [req.user.tenantId]);
-      subscription = await queryOne(`SELECT * FROM subscriptions WHERE tenant_id = ?`, [req.user.tenantId]);
+    const effectiveTenantId = req.user.tenantId || user?.tenant_id;
+    if (effectiveTenantId) {
+      tenant = await queryOne(`SELECT * FROM tenants WHERE id = ?`, [effectiveTenantId]);
+      subscription = await queryOne(`SELECT * FROM subscriptions WHERE tenant_id = ?`, [effectiveTenantId]);
+      if (tenant && subscription) {
+        tenant = {
+          ...tenant,
+          plan: subscription.plan || tenant.plan,
+          valid_until: subscription.valid_until || tenant.valid_until,
+          sub_status: subscription.status || tenant.sub_status
+        };
+      }
     }
 
+    const formattedUser = user ? {
+      ...user,
+      tenantId: effectiveTenantId,
+      roleLabel: user.role_label
+    } : null;
+
     res.json({
-      user,
+      user: formattedUser,
       tenant,
       subscription,
       isImpersonating: req.user.isImpersonating || false
     });
   } catch (err) {
     res.status(500).json({ error: 'Could not fetch profile.' });
-  }
-});
-
-// 6. Get Public Demo & Testing Mandis
-router.get('/demo-mandis', async (req, res) => {
-  try {
-    const list = await query(`
-      SELECT 
-        t.id, t.firm_name, t.hindi_name, t.mandi_name, t.shop_no, t.logo_icon, 
-        t.business_type, t.theme_color,
-        u.phone as demo_phone, u.name as demo_user
-      FROM tenants t
-      LEFT JOIN users u ON u.tenant_id = t.id AND u.role = 'shop_admin'
-      WHERE t.id IN (
-        'tenant-banana-store', 
-        'tenant-cold-storage', 
-        'tenant-rat', 
-        'tenant-vashi-apmc', 
-        'tenant-kolar-yard', 
-        'tenant-punjab-grain'
-      )
-      ORDER BY t.created_at ASC
-    `);
-
-    // Add super admin demo card
-    const demoCards = [
-      {
-        id: 'super-admin',
-        firm_name: 'Platform Super Admin Console',
-        hindi_name: 'सुपर एडमिन कंसोल',
-        mandi_name: 'National APMC Network Overview',
-        shop_no: 'Headquarters',
-        logo_icon: '👑',
-        business_type: 'super_admin',
-        theme_color: 'purple',
-        demo_phone: 'dmchaturvedi@gmail.com',
-        demo_user: 'Devesh Chaturvedi',
-        pin: 'Devesh@23251995',
-        badge: 'Master Control'
-      },
-      ...list.map(m => ({
-        ...m,
-        pin: '1234',
-        badge: m.business_type === 'banana_store' ? '🍌 Banana & Crates' :
-               m.business_type === 'cold_storage' ? '❄️ Cold Storage' :
-               m.business_type === 'grain_mandi' ? '🌾 Grain Mandi' : '🍎 APMC Yard'
-      }))
-    ];
-
-    res.json(demoCards);
-  } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch demo mandis: ' + err.message });
   }
 });
 

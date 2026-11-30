@@ -6,12 +6,19 @@ const { Pool, types } = require('pg');
 types.setTypeParser(1700, val => (val === null ? null : parseFloat(val)));
 types.setTypeParser(20, val => (val === null ? null : parseInt(val, 10)));
 
-const DEFAULT_SUPABASE_URL = 'postgresql://postgres.xswvatrgqgccidgjvara:Devesh%4023251995@aws-0-ap-northeast-2.pooler.supabase.com:6543/postgres';
-const connectionString = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || DEFAULT_SUPABASE_URL;
-const isPostgres = !!connectionString;
+const connectionString = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL;
+let isPostgres = !!connectionString;
 
 let pgPool = null;
 let sqliteDb = null;
+
+function initSqlite() {
+  const sqlite3 = require('sqlite3').verbose();
+  const dbPath = path.resolve(__dirname, 'mandi.sqlite');
+  sqliteDb = new sqlite3.Database(dbPath);
+  isPostgres = false;
+  console.log('📦 Connected to Local SQLite Database (mandi.sqlite)');
+}
 
 if (isPostgres) {
   pgPool = new Pool({
@@ -21,12 +28,9 @@ if (isPostgres) {
     idleTimeoutMillis: 15000,
     connectionTimeoutMillis: 10000
   });
-  console.log('⚡ Connected to Supabase Cloud PostgreSQL Database');
+  console.log('⚡ Attempting connection to PostgreSQL Database');
 } else {
-  const sqlite3 = require('sqlite3').verbose();
-  const dbPath = path.resolve(__dirname, 'mandi.sqlite');
-  sqliteDb = new sqlite3.Database(dbPath);
-  console.log('📦 Connected to Local SQLite Database (mandi.sqlite)');
+  initSqlite();
 }
 
 // Convert SQLite ? placeholders to PostgreSQL $1, $2, etc.
@@ -47,8 +51,16 @@ function normalizeDdl(sql) {
 // Promisified query helper (SELECT)
 async function query(sql, params = []) {
   if (isPostgres) {
-    const res = await pgPool.query(toPgSql(sql), params);
-    return res.rows;
+    try {
+      const res = await pgPool.query(toPgSql(sql), params);
+      return res.rows;
+    } catch (err) {
+      if (err.message.includes('tenant') || err.message.includes('ENOTFOUND') || err.code === 'XX000') {
+        initSqlite();
+        return query(sql, params);
+      }
+      throw err;
+    }
   }
   return new Promise((resolve, reject) => {
     sqliteDb.all(sql, params, (err, rows) => {
@@ -61,8 +73,16 @@ async function query(sql, params = []) {
 // Promisified single row query helper (SELECT LIMIT 1)
 async function queryOne(sql, params = []) {
   if (isPostgres) {
-    const res = await pgPool.query(toPgSql(sql), params);
-    return res.rows[0] || null;
+    try {
+      const res = await pgPool.query(toPgSql(sql), params);
+      return res.rows[0] || null;
+    } catch (err) {
+      if (err.message.includes('tenant') || err.message.includes('ENOTFOUND') || err.code === 'XX000') {
+        initSqlite();
+        return queryOne(sql, params);
+      }
+      throw err;
+    }
   }
   return new Promise((resolve, reject) => {
     sqliteDb.get(sql, params, (err, row) => {
@@ -79,8 +99,16 @@ async function run(sql, params = []) {
     if (!cleanSql || cleanSql.toUpperCase().startsWith('PRAGMA')) {
       return { lastID: null, changes: 0 };
     }
-    const res = await pgPool.query(toPgSql(cleanSql), params);
-    return { lastID: null, changes: res.rowCount };
+    try {
+      const res = await pgPool.query(toPgSql(cleanSql), params);
+      return { lastID: null, changes: res.rowCount };
+    } catch (err) {
+      if (err.message.includes('tenant') || err.message.includes('ENOTFOUND') || err.code === 'XX000') {
+        initSqlite();
+        return run(sql, params);
+      }
+      throw err;
+    }
   }
   return new Promise((resolve, reject) => {
     sqliteDb.run(sql, params, function(err) {
@@ -389,6 +417,27 @@ async function initSchema() {
     );
   `);
 
+  // 16. Crate & Driver Empty Crate Movement Ledger
+  await run(`
+    CREATE TABLE IF NOT EXISTS crate_transactions (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL,
+      date DATE NOT NULL,
+      entity_type TEXT NOT NULL,
+      entity_name TEXT NOT NULL,
+      entity_phone TEXT,
+      party_type TEXT,
+      vehicle_no TEXT,
+      movement_type TEXT NOT NULL,
+      crates_count INTEGER NOT NULL,
+      reference_type TEXT,
+      reference_id TEXT,
+      notes TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+    );
+  `);
+
   // Safe migrations for table extensions
   const safeAlter = async (table, columnDef) => {
     try {
@@ -405,6 +454,9 @@ async function initSchema() {
 
   await safeAlter('tenants', 'logo_url TEXT');
   await safeAlter('tenants', 'opening_cash REAL DEFAULT 0');
+  await safeAlter('tenants', "business_type TEXT DEFAULT 'fruit_vegetable'");
+  await safeAlter('tenants', 'workspace_config TEXT');
+  await safeAlter('tenants', 'onboarding_completed INTEGER DEFAULT 1');
   await safeAlter('parties', 'bank_name TEXT');
   await safeAlter('parties', 'account_no TEXT');
   await safeAlter('parties', 'ifsc TEXT');
@@ -420,18 +472,34 @@ async function initSchema() {
   await safeAlter('parties', 'payment_terms_days INTEGER DEFAULT 15');
   await safeAlter('parties', 'opening_balance REAL DEFAULT 0');
   await safeAlter('parties', "balance_type TEXT DEFAULT 'Dr'");
+  await safeAlter('parties', 'crates_balance INTEGER DEFAULT 0');
   await safeAlter('arrivals', 'arrival_rate REAL DEFAULT 0');
   await safeAlter('arrivals', 'total_arrival_amount REAL DEFAULT 0');
   await safeAlter('arrivals', 'manual_lot_no TEXT');
   await safeAlter('arrivals', 'custom_expenses TEXT');
   await safeAlter('arrivals', 'agent_name TEXT');
   await safeAlter('arrivals', 'agent_phone TEXT');
+  await safeAlter('arrivals', "inward_type TEXT DEFAULT 'direct'");
+  await safeAlter('arrivals', 'storage_location TEXT');
+  await safeAlter('arrivals', 'driver_crates_in INTEGER DEFAULT 0');
+  await safeAlter('arrivals', 'driver_crates_out INTEGER DEFAULT 0');
+  await safeAlter('arrivals', 'driver_crates_balance INTEGER DEFAULT 0');
+  await safeAlter('arrivals', 'farmer_crates_in INTEGER DEFAULT 0');
+  await safeAlter('arrivals', 'farmer_crates_returned INTEGER DEFAULT 0');
+  await safeAlter('arrivals', 'farmer_crates_balance INTEGER DEFAULT 0');
+  await safeAlter('arrivals', "freight_payment_mode TEXT DEFAULT 'cash'");
   await safeAlter('sales_lots', 'arrival_rate REAL DEFAULT 0');
   await safeAlter('sales_lots', 'custom_expenses TEXT');
   await safeAlter('sales_lots', 'agent_name TEXT');
+  await safeAlter('sales_lots', "inward_type TEXT DEFAULT 'direct'");
+  await safeAlter('sales_lots', 'storage_location TEXT');
+  await safeAlter('sales_lots', 'crates_balance INTEGER DEFAULT 0');
   await safeAlter('split_sales', 'arrival_rate REAL DEFAULT 0');
   await safeAlter('split_sales', 'custom_expenses TEXT');
   await safeAlter('split_sales', 'date DATE');
+  await safeAlter('split_sales', 'buyer_crates_issued INTEGER DEFAULT 0');
+  await safeAlter('split_sales', 'buyer_crates_returned INTEGER DEFAULT 0');
+  await safeAlter('split_sales', 'storage_location TEXT');
   await safeAlter('subscriptions', "billing_cycle TEXT DEFAULT 'monthly'");
   await safeAlter('subscriptions', 'amount_paid REAL DEFAULT 0');
   await safeAlter('subscriptions', "payment_method TEXT DEFAULT 'UPI'");
@@ -589,6 +657,7 @@ module.exports = {
   db: sqliteDb,
   pgPool,
   isPostgres,
+  initSqlite,
   query,
   queryOne,
   run,

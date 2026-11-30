@@ -137,6 +137,7 @@ export function TenantProvider({ children }) {
     if (!user) {
       setTenants([]);
       setActiveTenant(null);
+      localStorage.removeItem('mandi_active_tenant_id');
       return;
     }
 
@@ -146,15 +147,25 @@ export function TenantProvider({ children }) {
       const list = Array.isArray(res) ? res : (res?.tenants || []);
       setTenants(list);
       
-      // Default to user's assigned tenant, or first accessible tenant
+      // Default to user's selected/assigned tenant, or first accessible tenant
       if (list.length > 0) {
-        const matched = list.find(t => t.id === user.tenantId) || list[0];
+        const savedTenantId = !isImpersonating ? localStorage.getItem('mandi_active_tenant_id') : null;
+        const matched =
+          (savedTenantId && list.find(t => t.id === savedTenantId)) ||
+          list.find(t => t.id === user.tenantId) ||
+          list[0];
         setActiveTenant(matched);
+        if (!isImpersonating) {
+          localStorage.setItem('mandi_active_tenant_id', matched.id);
+        } else {
+          localStorage.removeItem('mandi_active_tenant_id');
+        }
         applyTheme(matched.theme_color || 'emerald');
 
         // Auto-popup removed: Mandi Business Type is configured by Super Admin
       } else {
         setActiveTenant(null);
+        localStorage.removeItem('mandi_active_tenant_id');
       }
     } catch (err) {
       console.error('Could not load tenants:', err);
@@ -183,8 +194,9 @@ export function TenantProvider({ children }) {
       }
     }
 
-    // Fallback based on business_type
-    const matchingPreset = BUSINESS_PRESETS.find(p => p.id === activeTenant.business_type);
+    // Fallback based on business_type (also alias 'general' -> 'general_wholesale')
+    const normalizedType = activeTenant.business_type === 'general' ? 'general_wholesale' : activeTenant.business_type;
+    const matchingPreset = BUSINESS_PRESETS.find(p => p.id === normalizedType);
     if (matchingPreset) return matchingPreset.config;
 
     return defaultConfig;
@@ -193,6 +205,7 @@ export function TenantProvider({ children }) {
   const switchTenant = (tenantId) => {
     const target = tenants.find(t => t.id === tenantId);
     if (target) {
+      localStorage.setItem('mandi_active_tenant_id', target.id);
       setActiveTenant(target);
       applyTheme(target.theme_color || 'emerald');
     }

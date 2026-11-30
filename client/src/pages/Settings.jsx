@@ -2028,13 +2028,13 @@ export default function Settings() {
                   <Crown className="w-3.5 h-3.5" /> Current Active Plan
                 </span>
                 <h2 className="text-2xl font-black tracking-tight flex items-center gap-2">
-                  {(tenant?.subscription_plan || 'Free').toUpperCase()} TIER
+                  {(tenant?.plan || tenant?.subscription_plan || 'Free').toUpperCase()} TIER
                   <span className="text-xs font-bold text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
-                    Active &bull; {tenant?.subscription_status || 'Active'}
+                    Active &bull; {tenant?.sub_status || tenant?.subscription_status || 'Active'}
                   </span>
                 </h2>
                 <p className="text-slate-300 text-xs mt-1 max-w-xl">
-                  {tenant?.firm_name} is operating on the {tenant?.subscription_plan || 'Free'} tier. Upgrade to unlock unlimited consignments, double-entry automated trial balance & balance sheet, custom expense heads, and multi-user access.
+                  {tenant?.firm_name} is operating on the {tenant?.plan || tenant?.subscription_plan || 'Free'} tier. Upgrade to unlock unlimited consignments, double-entry automated trial balance & balance sheet, custom expense heads, and multi-user access.
                 </p>
               </div>
 
@@ -2072,7 +2072,8 @@ export default function Settings() {
           {/* 4 Tier Plan Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {SUBSCRIPTION_PLANS.map(plan => {
-              const isCurrent = (tenant?.subscription_plan || 'Free').toLowerCase() === plan.id.toLowerCase();
+              const currentPlanName = (tenant?.plan || tenant?.subscription_plan || 'Free').toLowerCase();
+              const isCurrent = currentPlanName === plan.id.toLowerCase() || (currentPlanName === 'monthly' && plan.id.toLowerCase() === 'starter');
               const price = billingCycle === 'annual' ? plan.priceAnnual : plan.priceMonthly;
               const period = billingCycle === 'annual' ? '/year' : '/month';
 

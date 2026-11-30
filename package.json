@@ -14,7 +14,8 @@
     "install-all": "npm install",
     "runner": "concurrently --kill-others-on-fail --names \"SERVER,CLIENT\" --prefix-colors \"bgBlue.bold,bgGreen.bold\" \"node server/index.js\" \"npm --prefix client run dev\"",
     "dev": "npm run runner",
-    "test": "node --experimental-vm-modules tests/api.test.js"
+    "test": "node --experimental-vm-modules tests/api.test.js",
+    "test:e2e": "node tests/e2e.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.109.0",
@@ -23,7 +24,8 @@
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
-    "pg": "^8.23.0"
+    "pg": "^8.23.0",
+    "puppeteer-core": "^24.43.1"
   },
   "author": "Devesh Chaturvedi",
   "license": "ISC",

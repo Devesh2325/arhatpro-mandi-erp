@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, Plus, UserPlus, X, Check, User, Phone, MapPin } from 'lucide-react';
 import API from '../api';
 
@@ -117,7 +118,10 @@ export default function PartySearchSelect({
   };
 
   const handleSaveParty = async (e) => {
-    e.preventDefault();
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     if (!newParty.name.trim()) {
       setFormError('पार्टी का नाम अनिवार्य है (Party Name is required)');
       return;
@@ -171,15 +175,22 @@ export default function PartySearchSelect({
       {/* Main Search Input */}
       <div className="relative">
         <input
+          data-party-type={partyType}
           type="text"
           value={searchQuery}
           onChange={(e) => {
-            setSearchQuery(e.target.value);
+            const typed = e.target.value;
+            setSearchQuery(typed);
             if (!isOpen) setIsOpen(true);
+            const exactMatch = localParties.find(p =>
+              (partyType === 'all' || !p.type || p.type.toLowerCase() === partyType.toLowerCase()) &&
+              (p.name || '').toLowerCase().trim() === typed.toLowerCase().trim()
+            ) || null;
+            if (onChange) onChange(typed, exactMatch);
           }}
           onFocus={() => setIsOpen(true)}
           placeholder={placeholder}
-          required={required && !value}
+          required={required && !(value || searchQuery).trim()}
           className="w-full bg-white border border-gray-300 rounded-lg pl-9 pr-16 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-shadow shadow-sm font-medium text-gray-800"
         />
         <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
@@ -243,25 +254,44 @@ export default function PartySearchSelect({
               );
             })
           ) : (
-            <div className="p-3 text-center">
-              <p className="text-xs text-gray-500 mb-2">कोई पार्टी नहीं मिली (No matching party)</p>
+            <div className="p-3 text-center space-y-2">
+              <p className="text-xs text-gray-500">कोई सहेजी गई पार्टी नहीं मिली (No saved match)</p>
+              {searchQuery.trim() && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange(searchQuery.trim(), null);
+                    setIsOpen(false);
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold py-1.5 px-3 rounded border border-slate-300"
+                >
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Use "{searchQuery.trim()}" directly</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleOpenAddModal}
                 className="w-full inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-1.5 px-3 rounded shadow-sm"
               >
                 <UserPlus className="w-3.5 h-3.5" />
-                <span>+ "{searchQuery}" नया पार्टी जोड़ें</span>
+                <span>+ "{searchQuery || 'New'}" नया पार्टी मास्टर में जोड़ें</span>
               </button>
             </div>
           )}
         </div>
       )}
 
-      {/* Inline Quick Add Party Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-gray-100 animate-in fade-in zoom-in-95">
+      {/* Inline Quick Add Party Modal (Rendered via Portal to avoid nested <form> bugs) */}
+      {showAddModal && createPortal(
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setShowAddModal(false)}
+        >
+          <div
+            className="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-gray-100 animate-in fade-in zoom-in-95"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="bg-emerald-600 px-4 py-3 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <UserPlus className="w-5 h-5" />
@@ -276,7 +306,16 @@ export default function PartySearchSelect({
               </button>
             </div>
 
-            <form onSubmit={handleSaveParty} className="p-4 space-y-3">
+            <div
+              className="p-4 space-y-3"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleSaveParty(e);
+                }
+              }}
+            >
               {formError && (
                 <div className="p-2 bg-red-50 border border-red-200 text-red-700 text-xs rounded">
                   {formError}
@@ -417,16 +456,18 @@ export default function PartySearchSelect({
                   रद्द करें (Cancel)
                 </button>
                 <button
-                  type="submit"
+                  type="button"
+                  onClick={handleSaveParty}
                   disabled={savingParty}
                   className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm transition-colors disabled:opacity-50"
                 >
                   {savingParty ? 'जोड़ रहे हैं...' : 'पार्टी जोड़ें (Save)'}
                 </button>
               </div>
-            </form>
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

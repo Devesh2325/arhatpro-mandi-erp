@@ -165,7 +165,7 @@ export default function Sales() {
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
           <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Buyers Network</span>
           <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-2xl font-black text-gray-900">{parties.filter(p => p.party_type === 'buyer').length} Registered</span>
+            <span className="text-2xl font-black text-gray-900">{parties.filter(p => (p.type || p.party_type || '').toLowerCase() === 'buyer').length} Registered</span>
             <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded">Mandi Verified</span>
           </div>
         </div>

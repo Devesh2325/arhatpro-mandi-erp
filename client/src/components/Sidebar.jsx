@@ -168,6 +168,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
             return (
               <button
                 key={item.id}
+                data-tab={item.id}
                 onClick={() => setActiveTab(item.id)}
                 style={isActive ? {
                   backgroundColor: 'var(--primary, #15803d)',

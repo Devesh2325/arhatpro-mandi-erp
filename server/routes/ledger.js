@@ -3,6 +3,8 @@ const router = express.Router();
 const { query, queryOne, run, auditLog } = require('../database/db');
 const { authenticate } = require('../middleware/auth');
 
+const uid = (prefix) => `${prefix}-${Date.now().toString(36)}-${Math.floor(1000 + Math.random() * 9000)}`;
+
 // ================= 1. BAHI-KHATA ACCOUNTS & AGING =================
 router.get('/accounts', authenticate, async (req, res) => {
   try {
@@ -63,7 +65,7 @@ router.post('/payment', authenticate, async (req, res) => {
       await run(`
         INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
         VALUES (?, ?, 'JAMA', ?, ?, ?)
-      `, ['TX-' + Date.now(), tenantId, `Cash receipt from ${acc.party_name}`, amt, currentTime]);
+      `, [uid('TX'), tenantId, `Cash receipt from ${acc.party_name}`, amt, currentTime]);
     }
 
     await auditLog({
@@ -151,7 +153,7 @@ router.post('/cashbook', authenticate, async (req, res) => {
       return res.status(400).json({ error: 'Valid title and amount greater than 0 are required.' });
     }
 
-    const id = 'TX-' + Date.now();
+    const id = uid('TX');
     const currentTime = new Date().toTimeString().split(' ')[0];
     await run(`
       INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
@@ -209,7 +211,7 @@ router.post('/journal', authenticate, async (req, res) => {
     }
 
     const vNo = `JV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-    const jvId = 'JV-' + Date.now();
+    const jvId = uid('JV');
 
     await run(`
       INSERT INTO journal_entries (id, tenant_id, voucher_no, date, debit_account, credit_account, amount, narration, created_by)
@@ -223,27 +225,27 @@ router.post('/journal', authenticate, async (req, res) => {
     // Multi-Ledger Automatic Synchronisation
     const currentTime = new Date().toTimeString().split(' ')[0];
     // 1. If Cash is Debited -> Cash increases (JAMA in Rokad)
-    if (debitAccount.includes('Cash in Hand')) {
+    if (debitAccount.toLowerCase().includes('cash in hand')) {
       await run(`
         INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
         VALUES (?, ?, 'JAMA', ?, ?, ?)
-      `, ['TX-' + Date.now(), tenantId, `JV Receipt (${vNo}) - ${creditAccount} [${narration || ''}]`, drAmt, currentTime]);
+      `, [uid('TX'), tenantId, `JV Receipt (${vNo}) - ${creditAccount} [${narration || ''}]`, drAmt, currentTime]);
     }
     // If Cash is Credited -> Cash decreases (KHARCH in Rokad)
-    if (creditAccount.includes('Cash in Hand')) {
+    if (creditAccount.toLowerCase().includes('cash in hand')) {
       await run(`
         INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
         VALUES (?, ?, 'KHARCH', ?, ?, ?)
-      `, ['TX-' + Date.now(), tenantId, `JV Payment (${vNo}) - ${debitAccount} [${narration || ''}]`, drAmt, currentTime]);
+      `, [uid('TX'), tenantId, `JV Payment (${vNo}) - ${debitAccount} [${narration || ''}]`, drAmt, currentTime]);
     }
 
     // 2. If Buyer is Credited -> Outstanding balance decreases
     await run(`
       UPDATE accounts SET 
         total_paid = total_paid + ?, 
-        outstanding_udhaar = MAX(0, outstanding_udhaar - ?) 
+        outstanding_udhaar = CASE WHEN outstanding_udhaar - ? > 0 THEN outstanding_udhaar - ? ELSE 0 END 
       WHERE tenant_id = ? AND ? LIKE '%' || party_name || '%'
-    `, [drAmt, drAmt, tenantId, creditAccount]);
+    `, [drAmt, drAmt, drAmt, tenantId, creditAccount]);
 
     // If Buyer is Debited -> Outstanding balance increases
     await run(`
@@ -714,7 +716,7 @@ router.post('/drivers/payment', authenticate, async (req, res) => {
       await run(`
         INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
         VALUES (?, ?, 'KHARCH', ?, ?, ?)
-      `, ['TX-' + Date.now(), tenantId, `Driver Freight Paid (${truck} - ${dName})`, amt, currentTime]);
+      `, [uid('TX'), tenantId, `Driver Freight Paid (${truck} - ${dName})`, amt, currentTime]);
     }
 
     // 2. Balanced Double-Entry Journal Voucher (Dr = Cr)
@@ -723,7 +725,7 @@ router.post('/drivers/payment', authenticate, async (req, res) => {
       INSERT INTO journal_entries (id, tenant_id, voucher_no, date, debit_account, credit_account, amount, narration, created_by)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
-      'JV-' + Date.now(),
+      uid('JV'),
       tenantId,
       autoVoucherNo,
       today,
@@ -739,9 +741,9 @@ router.post('/drivers/payment', authenticate, async (req, res) => {
       await run(`
         UPDATE arrivals 
         SET freight_advance_paid = freight_advance_paid + ?,
-            freight_balance = GREATEST(0, freight_balance - ?)
+            freight_balance = CASE WHEN freight_balance - ? > 0 THEN freight_balance - ? ELSE 0 END
         WHERE id = ? AND tenant_id = ?
-      `, [amt, amt, arrivalId, tenantId]);
+      `, [amt, amt, amt, arrivalId, tenantId]);
     } else if (truck) {
       const pending = await query(`
         SELECT id, freight_balance FROM arrivals 
@@ -756,9 +758,9 @@ router.post('/drivers/payment', authenticate, async (req, res) => {
         await run(`
           UPDATE arrivals 
           SET freight_advance_paid = freight_advance_paid + ?,
-              freight_balance = GREATEST(0, freight_balance - ?)
+              freight_balance = CASE WHEN freight_balance - ? > 0 THEN freight_balance - ? ELSE 0 END
           WHERE id = ? AND tenant_id = ?
-        `, [toDeduct, toDeduct, arv.id, tenantId]);
+        `, [toDeduct, toDeduct, toDeduct, arv.id, tenantId]);
         remAmt -= toDeduct;
       }
     }

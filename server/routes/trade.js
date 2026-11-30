@@ -3,6 +3,42 @@ const router = express.Router();
 const { query, queryOne, run, auditLog } = require('../database/db');
 const { authenticate } = require('../middleware/auth');
 
+const uid = (prefix) => `${prefix}-${Date.now().toString(36).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+// Auto-create party and buyer account when free-typed in QuickTrade, Arrivals, or Sales
+async function ensurePartyAndAccount({ tenantId, name, type = 'Buyer', phone = '', location = '' }) {
+  const cleanName = (name || '').trim();
+  if (!cleanName) return;
+
+  const existingParty = await queryOne(
+    `SELECT id FROM parties WHERE tenant_id = ? AND LOWER(TRIM(name)) = LOWER(TRIM(?))`,
+    [tenantId, cleanName]
+  );
+
+  const shortCodeBase = cleanName.replace(/[^a-zA-Z0-9]/g, '').substring(0, 3).toUpperCase() || 'PTY';
+  const shortCode = `${shortCodeBase}${Math.floor(10 + Math.random() * 89)}`;
+
+  if (!existingParty) {
+    await run(`
+      INSERT INTO parties (id, tenant_id, short_code, name, type, mobile, address, credit_limit, current_balance)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+    `, [uid('P'), tenantId, shortCode, cleanName, type, (phone || '').trim(), (location || '').trim(), type === 'Buyer' ? 100000 : 0]);
+  }
+
+  if (type === 'Buyer') {
+    const existingAcc = await queryOne(
+      `SELECT id FROM accounts WHERE tenant_id = ? AND LOWER(TRIM(party_name)) = LOWER(TRIM(?))`,
+      [tenantId, cleanName]
+    );
+    if (!existingAcc) {
+      await run(`
+        INSERT INTO accounts (id, tenant_id, party_name, short_code, contact, address, total_purchases, total_paid, outstanding_udhaar, credit_limit, overdue_days, status)
+        VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, 100000, 0, 'Good')
+      `, [uid('ACC'), tenantId, cleanName, shortCode, (phone || '').trim(), (location || '').trim()]);
+    }
+  }
+}
+
 // ================= 1. COMMODITIES =================
 router.get('/commodities', authenticate, async (req, res) => {
   try {
@@ -241,13 +277,29 @@ router.post('/parties', authenticate, async (req, res) => {
       paymentTermsDays, openingBalance, balanceType
     } = req.body;
 
-    const cleanCode = (shortCode || ('P' + Date.now().toString().slice(-4))).trim().toUpperCase();
-    const existing = await queryOne(`SELECT id FROM parties WHERE tenant_id = ? AND short_code = ?`, [tenantId, cleanCode]);
-    if (existing) {
-      return res.status(409).json({ error: `Short code "${cleanCode}" already exists.` });
+    if (!name || !name.trim()) {
+      return res.status(400).json({ error: 'Party name is required.' });
     }
 
-    const id = 'P-' + Date.now();
+    const rawType = String(type || 'Buyer').trim();
+    const normalizedType = rawType.toLowerCase() === 'farmer' ? 'Farmer' : rawType.toLowerCase() === 'agent' ? 'Agent' : rawType.toLowerCase() === 'driver' ? 'Driver' : 'Buyer';
+
+    let cleanCode = (shortCode || '').trim().toUpperCase();
+    if (cleanCode) {
+      const existing = await queryOne(`SELECT id FROM parties WHERE tenant_id = ? AND short_code = ?`, [tenantId, cleanCode]);
+      if (existing) {
+        return res.status(409).json({ error: `Short code "${cleanCode}" already exists.` });
+      }
+    } else {
+      const prefix = name.trim().replace(/[^a-zA-Z0-9]/g, '').substring(0, 3).toUpperCase() || 'P';
+      cleanCode = `${prefix}${Math.floor(100 + Math.random() * 900)}`;
+      const existing = await queryOne(`SELECT id FROM parties WHERE tenant_id = ? AND short_code = ?`, [tenantId, cleanCode]);
+      if (existing) {
+        cleanCode = `${prefix}${Date.now().toString().slice(-4)}`;
+      }
+    }
+
+    const id = uid('P');
     await run(`
       INSERT INTO parties (
         id, tenant_id, short_code, name, type, mobile, address, credit_limit, current_balance,
@@ -257,7 +309,7 @@ router.post('/parties', authenticate, async (req, res) => {
       )
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
-      id, tenantId, cleanCode, name.trim(), type || 'Buyer', (mobile || '').trim(), address || '', 
+      id, tenantId, cleanCode, name.trim(), normalizedType, (mobile || '').trim(), address || '', 
       parseFloat(creditLimit) || 0, parseFloat(openingBalance) || 0,
       bankName || '', accountNo || '', ifsc || '', upiId || '', accountHolder || name.trim(),
       pan || '', gstin || '', state || 'Delhi', city || 'Delhi', pincode || '', 
@@ -265,15 +317,18 @@ router.post('/parties', authenticate, async (req, res) => {
       parseFloat(openingBalance) || 0, balanceType || 'Dr'
     ]);
 
-    // If Buyer, also create entry in accounts table
-    if (type === 'Buyer') {
-      await run(`
-        INSERT INTO accounts (id, tenant_id, party_name, short_code, contact, address, credit_limit, outstanding_udhaar)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `, [
-        'ACC-' + Date.now(), tenantId, name.trim(), cleanCode, (mobile || '').trim(), address || '', 
-        parseFloat(creditLimit) || 0, parseFloat(openingBalance) || 0
-      ]);
+    // If Buyer, also create entry in accounts table if not present
+    if (normalizedType === 'Buyer') {
+      const accExists = await queryOne(`SELECT id FROM accounts WHERE tenant_id = ? AND LOWER(TRIM(party_name)) = LOWER(TRIM(?))`, [tenantId, name.trim()]);
+      if (!accExists) {
+        await run(`
+          INSERT INTO accounts (id, tenant_id, party_name, short_code, contact, address, credit_limit, outstanding_udhaar)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `, [
+          uid('ACC'), tenantId, name.trim(), cleanCode, (mobile || '').trim(), address || '', 
+          parseFloat(creditLimit) || 0, parseFloat(openingBalance) || 0
+        ]);
+      }
     }
 
     await auditLog({
@@ -539,10 +594,18 @@ router.post('/arrivals', authenticate, async (req, res) => {
     const balF = Math.max(0, totalF - advF);
     const arrRate = parseFloat(req.body.arrivalRate || req.body.arrival_rate) || 0;
     const totalArrAmount = qty * arrRate;
-    const id = 'ARV-' + Math.floor(1000 + Math.random() * 9000);
+    const id = uid('ARV');
     const manualLotNo = (req.body.manualLotNo || req.body.lotNumber || req.body.manual_lot_no || '').trim();
-    const lotId = manualLotNo ? manualLotNo : ('LOT-' + id.replace('ARV-', ''));
+    let lotId = id.replace('ARV-', 'LOT-');
+    if (manualLotNo) {
+      const existingLot = await queryOne(`SELECT id FROM sales_lots WHERE id = ?`, [manualLotNo]);
+      lotId = existingLot ? uid('LOT-' + manualLotNo.replace(/[^a-zA-Z0-9_-]/g, '')) : manualLotNo;
+    }
     const customExpStr = req.body.customExpenses ? (typeof req.body.customExpenses === 'string' ? req.body.customExpenses : JSON.stringify(req.body.customExpenses)) : null;
+
+    if (fName && fName !== 'Farmer') {
+      await ensurePartyAndAccount({ tenantId, name: fName, type: 'Farmer', phone: fPhone, location: fLoc });
+    }
 
     const entryDate = req.body.entryDate || req.body.date || new Date().toISOString().split('T')[0];
     const currentTime = new Date().toTimeString().split(' ')[0];
@@ -590,25 +653,25 @@ router.post('/arrivals', authenticate, async (req, res) => {
       await run(`
         INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
         VALUES (?, ?, ?, 'driver', ?, ?, 'Driver', ?, 'RECEIVED', ?, 'arrival', ?, ?)
-      `, ['CTX-' + Date.now() + '-1', tenantId, entryDate, dName, dPhone, truck, driverCratesIn, id, `Loaded crates inward with vehicle ${truck}`]);
+      `, [uid('CTX'), tenantId, entryDate, dName, dPhone, truck, driverCratesIn, id, `Loaded crates inward with vehicle ${truck}`]);
     }
     if (driverCratesOut > 0) {
       await run(`
         INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
         VALUES (?, ?, ?, 'driver', ?, ?, 'Driver', ?, 'GIVEN', ?, 'empty_return', ?, ?)
-      `, ['CTX-' + Date.now() + '-2', tenantId, entryDate, dName, dPhone, truck, driverCratesOut, id, `Empty crates returned to driver ${dName} (${truck})`]);
+      `, [uid('CTX'), tenantId, entryDate, dName, dPhone, truck, driverCratesOut, id, `Empty crates returned to driver ${dName} (${truck})`]);
     }
     if (farmerCratesIn > 0) {
       await run(`
         INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
         VALUES (?, ?, ?, 'party', ?, ?, 'Farmer', NULL, 'RECEIVED', ?, 'arrival', ?, ?)
-      `, ['CTX-' + Date.now() + '-3', tenantId, entryDate, fName, fPhone, farmerCratesIn, id, `Produce received in ${farmerCratesIn} grower crates`]);
+      `, [uid('CTX'), tenantId, entryDate, fName, fPhone, farmerCratesIn, id, `Produce received in ${farmerCratesIn} grower crates`]);
     }
     if (farmerCratesReturned > 0) {
       await run(`
         INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
         VALUES (?, ?, ?, 'party', ?, ?, 'Farmer', NULL, 'GIVEN', ?, 'empty_return', ?, ?)
-      `, ['CTX-' + Date.now() + '-4', tenantId, entryDate, fName, fPhone, farmerCratesReturned, id, `Empty crates returned to grower ${fName}`]);
+      `, [uid('CTX'), tenantId, entryDate, fName, fPhone, farmerCratesReturned, id, `Empty crates returned to grower ${fName}`]);
     }
 
     // If freight advance paid in cash, record in cashbook
@@ -616,7 +679,7 @@ router.post('/arrivals', authenticate, async (req, res) => {
       await run(`
         INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
         VALUES (?, ?, 'KHARCH', ?, ?, ?)
-      `, ['TX-' + Date.now(), tenantId, `Driver Freight Advance (${truck} - ${fName})`, advF, currentTime]);
+      `, [uid('TX'), tenantId, `Driver Freight Advance (${truck} - ${fName})`, advF, currentTime]);
     }
 
     await auditLog({
@@ -670,8 +733,13 @@ router.post('/lots/:id/split', authenticate, async (req, res) => {
       return res.status(400).json({ error: `Quantity must be between 1 and ${lot.remaining_quantity}` });
     }
 
+    const cleanBuyerName = (buyerName || '').trim();
+    if (!cleanBuyerName) {
+      return res.status(400).json({ error: 'Buyer name is required.' });
+    }
+
     const saleAmount = qty * r;
-    const saleId = 'SL-' + Math.floor(100 + Math.random() * 900);
+    const saleId = uid('SL');
     const customExpStr = customExpenses ? (typeof customExpenses === 'string' ? customExpenses : JSON.stringify(customExpenses)) : null;
 
     const entryDate = req.body.entryDate || req.body.date || new Date().toISOString().split('T')[0];
@@ -680,12 +748,16 @@ router.post('/lots/:id/split', authenticate, async (req, res) => {
     const buyerCratesIssued = parseInt(req.body.buyerCratesIssued || req.body.buyer_crates_issued || req.body.cratesIssued, 10) || 0;
     const buyerCratesReturned = parseInt(req.body.buyerCratesReturned || req.body.buyer_crates_returned || req.body.cratesReturned, 10) || 0;
     const storageLoc = (req.body.storageLocation || req.body.storage_location || lot.storage_location || '').trim();
+    const modeStr = String(paymentMode || 'Credit (7 Days)').trim();
+    const isImmediatePaid = /^(immediate|cash|upi|paid|neft|rtgs|bank)/i.test(modeStr);
+
+    await ensurePartyAndAccount({ tenantId, name: cleanBuyerName, type: 'Buyer', phone: buyerContact || '' });
 
     // Insert split sale with date and crate tracking
     await run(`
       INSERT INTO split_sales (id, lot_id, tenant_id, sale_code, buyer_name, buyer_contact, quantity, rate, arrival_rate, gross_amount, time, payment_mode, custom_expenses, date, buyer_crates_issued, buyer_crates_returned, storage_location)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `, [saleId, lotId, tenantId, saleId, buyerName, buyerContact || '', qty, r, lotArrRate, saleAmount, currentTime, paymentMode || 'Credit (7 Days)', customExpStr, entryDate, buyerCratesIssued, buyerCratesReturned, storageLoc || null]);
+    `, [saleId, lotId, tenantId, saleId, cleanBuyerName, buyerContact || '', qty, r, lotArrRate, saleAmount, currentTime, modeStr, customExpStr, entryDate, buyerCratesIssued, buyerCratesReturned, storageLoc || null]);
 
     // Update remaining lot quantity and crates balance
     const newRemaining = lot.remaining_quantity - qty;
@@ -695,30 +767,45 @@ router.post('/lots/:id/split', authenticate, async (req, res) => {
       UPDATE sales_lots SET 
         remaining_quantity = ?, 
         status = ?, 
-        crates_balance = GREATEST(0, COALESCE(crates_balance, 0) - ?)
+        crates_balance = CASE WHEN COALESCE(crates_balance, 0) - ? > 0 THEN COALESCE(crates_balance, 0) - ? ELSE 0 END
       WHERE id = ?
-    `, [newRemaining, newStatus, buyerCratesIssued, lotId]);
+    `, [newRemaining, newStatus, buyerCratesIssued, buyerCratesIssued, lotId]);
 
-    // Update Buyer Ledger debt
-    await run(`
-      UPDATE accounts SET 
-        total_purchases = total_purchases + ?, 
-        outstanding_udhaar = outstanding_udhaar + ? 
-      WHERE tenant_id = ? AND party_name = ?
-    `, [saleAmount, saleAmount, tenantId, buyerName]);
+    // Update Buyer Ledger debt (Cash/Immediate pays upfront; Credit increases Udhaar)
+    if (isImmediatePaid) {
+      await run(`
+        UPDATE accounts SET 
+          total_purchases = total_purchases + ?, 
+          total_paid = total_paid + ? 
+        WHERE tenant_id = ? AND LOWER(TRIM(party_name)) = LOWER(TRIM(?))
+      `, [saleAmount, saleAmount, tenantId, cleanBuyerName]);
+      if (/cash|immediate/i.test(modeStr)) {
+        await run(`
+          INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
+          VALUES (?, ?, 'JAMA', ?, ?, ?)
+        `, [uid('TX'), tenantId, `Spot Cash Sale - ${cleanBuyerName} [Lot #${lotId}]`, saleAmount, currentTime]);
+      }
+    } else {
+      await run(`
+        UPDATE accounts SET 
+          total_purchases = total_purchases + ?, 
+          outstanding_udhaar = outstanding_udhaar + ? 
+        WHERE tenant_id = ? AND LOWER(TRIM(party_name)) = LOWER(TRIM(?))
+      `, [saleAmount, saleAmount, tenantId, cleanBuyerName]);
+    }
 
     // Record Buyer Crate Transactions
     if (buyerCratesIssued > 0) {
       await run(`
         INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
         VALUES (?, ?, ?, 'party', ?, ?, 'Buyer', NULL, 'GIVEN', ?, 'sale', ?, ?)
-      `, ['CTX-' + Date.now() + '-b1', tenantId, entryDate, buyerName, buyerContact || '', buyerCratesIssued, saleId, `Dispatched with produce sale [Lot #${lotId}]`]);
+      `, [uid('CTX'), tenantId, entryDate, cleanBuyerName, buyerContact || '', buyerCratesIssued, saleId, `Dispatched with produce sale [Lot #${lotId}]`]);
     }
     if (buyerCratesReturned > 0) {
       await run(`
         INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
         VALUES (?, ?, ?, 'party', ?, ?, 'Buyer', NULL, 'RECEIVED', ?, 'empty_return', ?, ?)
-      `, ['CTX-' + Date.now() + '-b2', tenantId, entryDate, buyerName, buyerContact || '', buyerCratesReturned, saleId, `Empty crates returned by buyer ${buyerName}`]);
+      `, [uid('CTX'), tenantId, entryDate, cleanBuyerName, buyerContact || '', buyerCratesReturned, saleId, `Empty crates returned by buyer ${cleanBuyerName}`]);
     }
 
     // Automatic Balanced Double-Entry Journal Voucher (Dr = Cr)
@@ -727,11 +814,11 @@ router.post('/lots/:id/split', authenticate, async (req, res) => {
       INSERT INTO journal_entries (id, tenant_id, voucher_no, date, debit_account, credit_account, amount, narration, created_by)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
-      'JV-' + Date.now(),
+      uid('JV'),
       tenantId,
       autoVoucherNo,
       entryDate,
-      `Sundry Debtors - ${buyerName}`,
+      isImmediatePaid ? 'Cash in Hand (रोकड़ बही)' : `Sundry Debtors - ${cleanBuyerName}`,
       `Sundry Creditors - ${lot.farmer_name || 'Farmer Produce'}`,
       saleAmount,
       `Lot Sale: ${qty} ${lot.unit || 'units'} of ${lot.commodity_name} (${lot.variety || 'Grade A'}) @ ₹${r}/unit [Lot #${lotId}]`,
@@ -798,9 +885,17 @@ router.post('/quick-trade', authenticate, async (req, res) => {
       return res.status(400).json({ error: 'Please specify at least one buyer sale with buyer name, quantity and rate.' });
     }
 
-    const consignmentId = 'ARV-' + Math.floor(1000 + Math.random() * 9000);
+    const consignmentId = uid('ARV');
     const customLot = (manualLotNo || (rawLots[0] && (rawLots[0].manualLotNo || rawLots[0].manual_lot_no)) || '').trim();
-    const lotId = customLot ? customLot : ('LOT-' + consignmentId.replace('ARV-', ''));
+    let lotId = consignmentId.replace('ARV-', 'LOT-');
+    if (customLot) {
+      const existingLot = await queryOne(`SELECT id FROM sales_lots WHERE id = ?`, [customLot]);
+      lotId = existingLot ? uid('LOT-' + customLot.replace(/[^a-zA-Z0-9_-]/g, '')) : customLot;
+    }
+
+    if (farmerName && farmerName.trim() && farmerName.trim() !== 'Produce Consignor') {
+      await ensurePartyAndAccount({ tenantId, name: farmerName, type: 'Farmer', phone: farmerPhone || '' });
+    }
 
     const totalF = parseFloat(totalFreight) || 0;
     const advF = parseFloat(freightAdvance) || 0;
@@ -853,62 +948,81 @@ router.post('/quick-trade', authenticate, async (req, res) => {
       await run(`
         INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
         VALUES (?, ?, ?, 'driver', ?, ?, 'Driver', ?, 'RECEIVED', ?, 'arrival', ?, ?)
-      `, ['CTX-' + Date.now() + '-qt1', tenantId, entryDate, dName || 'Driver', dPhone, truckNo, driverCratesIn, consignmentId, `Quick trade vehicle inward: ${driverCratesIn} crates`]);
+      `, [uid('CTX'), tenantId, entryDate, dName || 'Driver', dPhone, truckNo, driverCratesIn, consignmentId, `Quick trade vehicle inward: ${driverCratesIn} crates`]);
     }
     if (driverCratesOut > 0) {
       await run(`
         INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
         VALUES (?, ?, ?, 'driver', ?, ?, 'Driver', ?, 'GIVEN', ?, 'empty_return', ?, ?)
-      `, ['CTX-' + Date.now() + '-qt2', tenantId, entryDate, dName || 'Driver', dPhone, truckNo, driverCratesOut, consignmentId, `Empty crates returned to driver ${dName || truckNo}`]);
+      `, [uid('CTX'), tenantId, entryDate, dName || 'Driver', dPhone, truckNo, driverCratesOut, consignmentId, `Empty crates returned to driver ${dName || truckNo}`]);
     }
     if (farmerCratesIn > 0) {
       await run(`
         INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
         VALUES (?, ?, ?, 'party', ?, ?, 'Farmer', NULL, 'RECEIVED', ?, 'arrival', ?, ?)
-      `, ['CTX-' + Date.now() + '-qt3', tenantId, entryDate, farmerName, farmerPhone, farmerCratesIn, consignmentId, `Grower produce inward in ${farmerCratesIn} crates`]);
+      `, [uid('CTX'), tenantId, entryDate, farmerName, farmerPhone, farmerCratesIn, consignmentId, `Grower produce inward in ${farmerCratesIn} crates`]);
     }
     if (farmerCratesReturned > 0) {
       await run(`
         INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
         VALUES (?, ?, ?, 'party', ?, ?, 'Farmer', NULL, 'GIVEN', ?, 'empty_return', ?, ?)
-      `, ['CTX-' + Date.now() + '-qt4', tenantId, entryDate, farmerName, farmerPhone, farmerCratesReturned, consignmentId, `Empty crates returned to grower ${farmerName}`]);
+      `, [uid('CTX'), tenantId, entryDate, farmerName, farmerPhone, farmerCratesReturned, consignmentId, `Empty crates returned to grower ${farmerName}`]);
     }
 
     // 3. Buyer Split Sales, Ledgers & Auto Double-Entry Journal Vouchers
     const postedVouchers = [];
     for (let s of validSales) {
-      const sId = 'SL-' + Math.floor(1000 + Math.random() * 9000);
+      const sId = uid('SL');
       const gross = s.gross;
       const sExpStr = s.customExpenses ? (typeof s.customExpenses === 'string' ? s.customExpenses : JSON.stringify(s.customExpenses)) : null;
       const bCratesIn = parseInt(s.buyerCratesIssued || s.buyer_crates_issued, 10) || 0;
       const bCratesOut = parseInt(s.buyerCratesReturned || s.buyer_crates_returned, 10) || 0;
+      const sMode = String(s.paymentMode || 'Credit (7 Days)').trim();
+      const sIsImmediate = /^(immediate|cash|upi|paid|neft|rtgs|bank)/i.test(sMode);
+
+      await ensurePartyAndAccount({ tenantId, name: s.buyerName, type: 'Buyer', phone: s.buyerContact || '' });
 
       await run(`
         INSERT INTO split_sales (id, lot_id, tenant_id, sale_code, buyer_name, buyer_contact, quantity, rate, arrival_rate, gross_amount, time, payment_mode, custom_expenses, date, buyer_crates_issued, buyer_crates_returned)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `, [sId, lotId, tenantId, sId, s.buyerName, s.buyerContact || '', s.quantity, s.rate, arrRate, gross, currentTime, s.paymentMode || 'Credit (7 Days)', sExpStr, entryDate, bCratesIn, bCratesOut]);
+      `, [sId, lotId, tenantId, sId, s.buyerName, s.buyerContact || '', s.quantity, s.rate, arrRate, gross, currentTime, sMode, sExpStr, entryDate, bCratesIn, bCratesOut]);
 
       // Record buyer crate transaction
       if (bCratesIn > 0) {
         await run(`
           INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
           VALUES (?, ?, ?, 'party', ?, ?, 'Buyer', NULL, 'GIVEN', ?, 'sale', ?, ?)
-        `, ['CTX-' + Date.now() + '-qtb' + Math.floor(Math.random() * 100), tenantId, entryDate, s.buyerName, s.buyerContact || '', bCratesIn, sId, `Crates dispatched to ${s.buyerName} [Quick Trade]`]);
+        `, [uid('CTX'), tenantId, entryDate, s.buyerName, s.buyerContact || '', bCratesIn, sId, `Crates dispatched to ${s.buyerName} [Quick Trade]`]);
       }
       if (bCratesOut > 0) {
         await run(`
           INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
           VALUES (?, ?, ?, 'party', ?, ?, 'Buyer', NULL, 'RECEIVED', ?, 'empty_return', ?, ?)
-        `, ['CTX-' + Date.now() + '-qtb' + Math.floor(Math.random() * 100), tenantId, entryDate, s.buyerName, s.buyerContact || '', bCratesOut, sId, `Empty crates returned by ${s.buyerName}`]);
+        `, [uid('CTX'), tenantId, entryDate, s.buyerName, s.buyerContact || '', bCratesOut, sId, `Empty crates returned by ${s.buyerName}`]);
       }
 
-      // Update buyer ledger
-      await run(`
-        UPDATE accounts SET 
-          total_purchases = total_purchases + ?, 
-          outstanding_udhaar = outstanding_udhaar + ? 
-        WHERE tenant_id = ? AND party_name = ?
-      `, [gross, gross, tenantId, s.buyerName]);
+      // Update buyer ledger (auto-created above if free-typed)
+      if (sIsImmediate) {
+        await run(`
+          UPDATE accounts SET 
+            total_purchases = total_purchases + ?, 
+            total_paid = total_paid + ? 
+          WHERE tenant_id = ? AND LOWER(TRIM(party_name)) = LOWER(TRIM(?))
+        `, [gross, gross, tenantId, s.buyerName]);
+        if (/cash|immediate/i.test(sMode)) {
+          await run(`
+            INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
+            VALUES (?, ?, 'JAMA', ?, ?, ?)
+          `, [uid('TX'), tenantId, `Quick Cash Sale - ${s.buyerName} [Consignment #${consignmentId}]`, gross, currentTime]);
+        }
+      } else {
+        await run(`
+          UPDATE accounts SET 
+            total_purchases = total_purchases + ?, 
+            outstanding_udhaar = outstanding_udhaar + ? 
+          WHERE tenant_id = ? AND LOWER(TRIM(party_name)) = LOWER(TRIM(?))
+        `, [gross, gross, tenantId, s.buyerName]);
+      }
 
       // Automatic Double Entry Journal Voucher (Dr = Cr)
       const autoVoucherNo = `JV-QT-${Date.now().toString().slice(-6)}`;
@@ -916,11 +1030,11 @@ router.post('/quick-trade', authenticate, async (req, res) => {
         INSERT INTO journal_entries (id, tenant_id, voucher_no, date, debit_account, credit_account, amount, narration, created_by)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       `, [
-        'JV-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        uid('JV'),
         tenantId,
         autoVoucherNo,
         entryDate,
-        `Sundry Debtors - ${s.buyerName}`,
+        sIsImmediate ? 'Cash in Hand (रोकड़ बही)' : `Sundry Debtors - ${s.buyerName}`,
         `Sundry Creditors - ${farmerName || 'Farmer Produce'}`,
         gross,
         `Quick Trade Sale: ${s.quantity} units ${commodity || 'Produce'} (${selectedVariety || 'Standard'}) @ ₹${s.rate}/unit to ${s.buyerName} [Consignment #${consignmentId}]`,
@@ -929,12 +1043,12 @@ router.post('/quick-trade', authenticate, async (req, res) => {
       postedVouchers.push(autoVoucherNo);
     }
 
-    // 4. Log Driver Cash Advance in Rokad if paid
-    if (advF > 0) {
+    // 4. Log Driver Cash Advance in Rokad if paid in cash
+    if (advF > 0 && freightPaymentMode === 'cash') {
       await run(`
         INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
         VALUES (?, ?, 'KHARCH', ?, ?, ?)
-      `, ['TX-' + Date.now(), tenantId, `Driver Freight Advance (${truckNo} / ${farmerName})`, advF, currentTime]);
+      `, [uid('TX'), tenantId, `Driver Freight Advance (${truckNo} / ${farmerName})`, advF, currentTime]);
     }
 
     await auditLog({

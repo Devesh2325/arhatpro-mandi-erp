@@ -96,10 +96,20 @@ if (require.main === module && !process.env.VERCEL) {
 
   initSchema()
     .then(() => {
-      console.log(`📦 Relational SQL Schema: Verified on Supabase Cloud`);
+      console.log(`📦 Relational SQL Schema: Verified`);
     })
-    .catch((err) => {
-      console.error('Database Initialization Warning:', err.message);
+    .catch(async (err) => {
+      console.warn('Database Initialization Warning:', err.message);
+      const { initSqlite, initSchema: initSqSchema } = require('./database/db');
+      if (typeof initSqlite === 'function') {
+        try {
+          initSqlite();
+          await initSqSchema();
+          console.log('✓ SQLite Database fallback initialized and ready');
+        } catch (sqErr) {
+          console.error('Failed to init SQLite fallback:', sqErr.message);
+        }
+      }
     });
 }
 
