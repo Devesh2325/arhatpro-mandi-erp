@@ -24,10 +24,16 @@ export async function apiRequest(endpoint, method = 'GET', body = null) {
   }
 
   const res = await fetch(`${BASE_URL}${endpoint}`, config);
-  const data = await res.json().catch(() => ({}));
+  let data = {};
+  const rawText = await res.text();
+  try {
+    data = JSON.parse(rawText);
+  } catch {
+    data = {};
+  }
 
   if (!res.ok) {
-    const errorMsg = data.error || `HTTP ${res.status}: ${res.statusText}`;
+    const errorMsg = data.error || (rawText && rawText.length < 200 ? rawText : `HTTP ${res.status}: ${res.statusText || 'Server Error'}`);
     throw new Error(errorMsg);
   }
 

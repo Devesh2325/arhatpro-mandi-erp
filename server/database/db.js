@@ -13,22 +13,37 @@ let pgPool = null;
 let sqliteDb = null;
 
 function initSqlite() {
-  const sqlite3 = require('sqlite3').verbose();
-  const dbPath = path.resolve(__dirname, 'mandi.sqlite');
-  sqliteDb = new sqlite3.Database(dbPath);
-  isPostgres = false;
-  console.log('📦 Connected to Local SQLite Database (mandi.sqlite)');
+  if (sqliteDb) return true;
+  try {
+    const sqlite3 = require('sqlite3').verbose();
+    // On Vercel / Lambda, /var/task is read-only; only /tmp is writable
+    const dbDir = process.env.VERCEL ? '/tmp' : __dirname;
+    const dbPath = path.resolve(dbDir, 'mandi.sqlite');
+    sqliteDb = new sqlite3.Database(dbPath);
+    isPostgres = false;
+    console.log(`📦 Connected to Local SQLite Database (${dbPath})`);
+    return true;
+  } catch (err) {
+    console.error('⚠️ SQLite is not available in this environment:', err.message);
+    sqliteDb = null;
+    return false;
+  }
 }
 
 if (isPostgres) {
-  pgPool = new Pool({
-    connectionString,
-    ssl: connectionString.includes('localhost') ? false : { rejectUnauthorized: false },
-    max: 5,
-    idleTimeoutMillis: 15000,
-    connectionTimeoutMillis: 10000
-  });
-  console.log('⚡ Attempting connection to PostgreSQL Database');
+  try {
+    pgPool = new Pool({
+      connectionString,
+      ssl: connectionString.includes('localhost') ? false : { rejectUnauthorized: false },
+      max: 5,
+      idleTimeoutMillis: 15000,
+      connectionTimeoutMillis: 10000
+    });
+    console.log('⚡ Attempting connection to PostgreSQL Database');
+  } catch (poolErr) {
+    console.error('⚠️ Error initializing PostgreSQL pool:', poolErr.message);
+    initSqlite();
+  }
 } else {
   initSqlite();
 }
@@ -48,18 +63,47 @@ function normalizeDdl(sql) {
     .replace(/\bPRAGMA foreign_keys = ON;?\b/gi, '');
 }
 
+// Ensure schema is auto-initialized on first execution (critical for Vercel Serverless)
+let schemaInitialized = false;
+let schemaInitPromise = null;
+async function ensureSchema() {
+  if (schemaInitialized) return;
+  if (schemaInitPromise) return schemaInitPromise;
+  schemaInitPromise = (async () => {
+    try {
+      await initSchema();
+      schemaInitialized = true;
+    } catch (err) {
+      console.error('Schema initialization error:', err.message);
+    } finally {
+      schemaInitPromise = null;
+    }
+  })();
+  return schemaInitPromise;
+}
+
 // Promisified query helper (SELECT)
 async function query(sql, params = []) {
-  if (isPostgres) {
+  await ensureSchema();
+  if (isPostgres && pgPool) {
     try {
       const res = await pgPool.query(toPgSql(sql), params);
       return res.rows;
     } catch (err) {
       if (err.message.includes('tenant') || err.message.includes('ENOTFOUND') || err.code === 'XX000') {
-        initSqlite();
-        return query(sql, params);
+        const ok = initSqlite();
+        if (ok) {
+          isPostgres = false;
+          return query(sql, params);
+        }
       }
-      throw err;
+      throw new Error(`Database Query Error: ${err.message}. If deploying on Vercel, please check DATABASE_URL in Vercel Settings -> Environment Variables.`);
+    }
+  }
+  if (!sqliteDb) {
+    const ok = initSqlite();
+    if (!ok) {
+      throw new Error('Database Error: No active PostgreSQL connection (DATABASE_URL missing or unreachable) and SQLite is not available on this server.');
     }
   }
   return new Promise((resolve, reject) => {
@@ -72,16 +116,26 @@ async function query(sql, params = []) {
 
 // Promisified single row query helper (SELECT LIMIT 1)
 async function queryOne(sql, params = []) {
-  if (isPostgres) {
+  await ensureSchema();
+  if (isPostgres && pgPool) {
     try {
       const res = await pgPool.query(toPgSql(sql), params);
       return res.rows[0] || null;
     } catch (err) {
       if (err.message.includes('tenant') || err.message.includes('ENOTFOUND') || err.code === 'XX000') {
-        initSqlite();
-        return queryOne(sql, params);
+        const ok = initSqlite();
+        if (ok) {
+          isPostgres = false;
+          return queryOne(sql, params);
+        }
       }
-      throw err;
+      throw new Error(`Database Query Error: ${err.message}. If deploying on Vercel, please check DATABASE_URL in Vercel Settings -> Environment Variables.`);
+    }
+  }
+  if (!sqliteDb) {
+    const ok = initSqlite();
+    if (!ok) {
+      throw new Error('Database Error: No active PostgreSQL connection (DATABASE_URL missing or unreachable) and SQLite is not available on this server.');
     }
   }
   return new Promise((resolve, reject) => {
@@ -94,7 +148,7 @@ async function queryOne(sql, params = []) {
 
 // Promisified run helper (INSERT, UPDATE, DELETE)
 async function run(sql, params = []) {
-  if (isPostgres) {
+  if (isPostgres && pgPool) {
     const cleanSql = normalizeDdl(sql).trim();
     if (!cleanSql || cleanSql.toUpperCase().startsWith('PRAGMA')) {
       return { lastID: null, changes: 0 };
@@ -104,10 +158,19 @@ async function run(sql, params = []) {
       return { lastID: null, changes: res.rowCount };
     } catch (err) {
       if (err.message.includes('tenant') || err.message.includes('ENOTFOUND') || err.code === 'XX000') {
-        initSqlite();
-        return run(sql, params);
+        const ok = initSqlite();
+        if (ok) {
+          isPostgres = false;
+          return run(sql, params);
+        }
       }
-      throw err;
+      throw new Error(`Database Run Error: ${err.message}. If deploying on Vercel, please check DATABASE_URL in Vercel Settings -> Environment Variables.`);
+    }
+  }
+  if (!sqliteDb) {
+    const ok = initSqlite();
+    if (!ok) {
+      throw new Error('Database Error: No active PostgreSQL connection (DATABASE_URL missing or unreachable) and SQLite is not available on this server.');
     }
   }
   return new Promise((resolve, reject) => {
