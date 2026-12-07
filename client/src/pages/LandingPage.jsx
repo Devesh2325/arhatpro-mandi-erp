@@ -81,7 +81,7 @@ export default function LandingPage() {
                 ARHATPRO <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold uppercase tracking-wider">MANDI ERP</span>
               </div>
               <p className="text-[10px] text-slate-400 font-medium">
-                भारत का नंबर 1 क्लाउड मंडी प्लेटफ़ॉर्म
+                {t("India's #1 Cloud Mandi Platform", 'भारत का नंबर 1 क्लाउड मंडी प्लेटफ़ॉर्म')}
               </p>
             </div>
           </a>
@@ -138,13 +138,29 @@ export default function LandingPage() {
             </button>
           </div>
 
-          {/* Mobile Hamburger */}
-          <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800"
-          >
-            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-          </button>
+          {/* Mobile Right Controls (Language + Hamburger) */}
+          <div className="lg:hidden flex items-center gap-2">
+            <div className="sm:hidden flex items-center bg-slate-800 border border-slate-700 px-2 py-1.5 rounded-xl text-xs font-bold text-slate-300">
+              <select
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+                className="bg-transparent text-xs font-bold text-slate-200 focus:outline-none cursor-pointer"
+                aria-label="Select Language"
+              >
+                {SUPPORTED_LANGUAGES.map(lang => (
+                  <option key={lang.code} value={lang.code} className="text-slate-900 bg-white">
+                    {lang.flag} {lang.nativeName}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800"
+            >
+              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
+          </div>
         </div>
 
         {/* Mobile Slide-down Drawer */}
@@ -214,23 +230,24 @@ export default function LandingPage() {
             {/* Trust Pill */}
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/30 text-emerald-400 text-xs font-bold uppercase tracking-wider shadow-inner">
               <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-              <span>भारत का नंबर 1 क्लाउड मंडी ERP • APMC Compliant • Crate &amp; Chamber Ready</span>
+              <span>{t("India's #1 Cloud Mandi ERP • APMC Compliant • Crate & Chamber Ready", 'भारत का नंबर 1 क्लाउड मंडी ERP • APMC अनुपालन • क्रेट व चैंबर रेडी')}</span>
             </div>
 
             {/* Main Headline */}
             <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-tight">
-              मंडी आढ़त व स्टोर का संपूर्ण <br />
+              {t('Complete Digital Platform for', 'मंडी आढ़त व स्टोर का संपूर्ण')} <br />
               <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-400 bg-clip-text text-transparent">
-                डिजिटल प्लेटफ़ॉर्म
+                {t('Mandi Agencies & Stores', 'डिजिटल प्लेटफ़ॉर्म')}
               </span>
             </h1>
 
             {/* Subhead */}
             <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed font-normal">
-              केला स्टोर, कोल्ड स्टोरेज, फल-सब्जी और अनाज मंडी आढ़ती के लिए विशेष रूप से निर्मित। 
-              <span className="text-emerald-400 font-bold"> फड़ नीलामी, क्रेट हिसाब, चालक भाड़ा </span> 
-              और <span className="text-amber-300 font-bold"> पक्का बही-खाता (रोकड़, तलपट, चिट्ठा) </span> 
-              अब 1 मिनट में।
+              {t('Purpose-built for Banana Stores, Cold Storages, Fruit-Vegetable & Grain Mandi Agents.', 'केला स्टोर, कोल्ड स्टोरेज, फल-सब्जी और अनाज मंडी आढ़ती के लिए विशेष रूप से निर्मित।')}{' '}
+              <span className="text-emerald-400 font-bold">{t('Yard Auctions, Crate Tracking, Driver Freight', 'फड़ नीलामी, क्रेट हिसाब, चालक भाड़ा')}</span>{' '}
+              {t('and', 'और')}{' '}
+              <span className="text-amber-300 font-bold">{t('Double-Entry Bahi-Khata (Rokad, Trial Balance, Balance Sheet)', 'पक्का बही-खाता (रोकड़, तलपट, चिट्ठा)')}</span>{' '}
+              {t('in under 1 minute.', 'अब 1 मिनट में।')}
             </p>
 
             {/* CTAs */}
@@ -239,7 +256,7 @@ export default function LandingPage() {
                 onClick={() => openAuth('signup')}
                 className="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 rounded-2xl font-black text-sm shadow-xl shadow-emerald-500/25 transition-all cursor-pointer hover:scale-105 flex items-center justify-center gap-2 group"
               >
-                <span>{isHindi ? '🚀 तुरंत निःशुल्क शुरू करें (Onboard)' : '🚀 Start Free Onboarding Today'}</span>
+                <span>{isHindi ? '🚀 तुरंत निःशुल्क शुरू करें' : '🚀 Start Free Onboarding Today'}</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </button>
 
@@ -248,7 +265,7 @@ export default function LandingPage() {
                 onClick={() => openAuth('login')}
                 className="w-full sm:w-auto px-8 py-4 bg-slate-800/90 hover:bg-slate-700/90 text-white border border-slate-700 rounded-2xl font-bold text-sm transition-all cursor-pointer flex items-center justify-center gap-2"
               >
-                <span>🔐 {isHindi ? 'आढ़ती लॉग इन (Merchant Login)' : 'Merchant Login'}</span>
+                <span>🔐 {isHindi ? 'आढ़ती लॉग इन' : 'Merchant Login'}</span>
               </button>
             </div>
 
@@ -256,19 +273,19 @@ export default function LandingPage() {
             <div className="pt-10 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-3xl mx-auto text-left">
               <div className="p-3.5 rounded-2xl bg-slate-800/50 border border-slate-700/60 backdrop-blur-xs">
                 <div className="text-2xl font-black text-emerald-400">500+</div>
-                <div className="text-xs text-slate-400 font-medium mt-0.5">सक्रिय आढ़त व स्टोर</div>
+                <div className="text-xs text-slate-400 font-medium mt-0.5">{t('Active Mandis & Stores', 'सक्रिय आढ़त व स्टोर')}</div>
               </div>
               <div className="p-3.5 rounded-2xl bg-slate-800/50 border border-slate-700/60 backdrop-blur-xs">
                 <div className="text-2xl font-black text-amber-400">100%</div>
-                <div className="text-xs text-slate-400 font-medium mt-0.5">क्रेट व भाड़ा पारदर्शिता</div>
+                <div className="text-xs text-slate-400 font-medium mt-0.5">{t('Crate & Freight Accuracy', 'क्रेट व भाड़ा पारदर्शिता')}</div>
               </div>
               <div className="p-3.5 rounded-2xl bg-slate-800/50 border border-slate-700/60 backdrop-blur-xs">
                 <div className="text-2xl font-black text-teal-400">₹100 Cr+</div>
-                <div className="text-xs text-slate-400 font-medium mt-0.5">मासिक व्यापार सुरक्षित</div>
+                <div className="text-xs text-slate-400 font-medium mt-0.5">{t('Monthly Trade Secured', 'मासिक व्यापार सुरक्षित')}</div>
               </div>
               <div className="p-3.5 rounded-2xl bg-slate-800/50 border border-slate-700/60 backdrop-blur-xs">
                 <div className="text-2xl font-black text-indigo-400">1 Click</div>
-                <div className="text-xs text-slate-400 font-medium mt-0.5">व्हाट्सएप बिल व जे-फॉर्म</div>
+                <div className="text-xs text-slate-400 font-medium mt-0.5">{t('WhatsApp Bills & J-Form', 'व्हाट्सएप बिल व जे-फॉर्म')}</div>
               </div>
             </div>
 
@@ -308,15 +325,15 @@ export default function LandingPage() {
 
                 <div className="space-y-1.5 text-[11px]">
                   <div className="flex justify-between text-slate-400">
-                    <span>किसान (Grower):</span>
+                    <span>{t('Grower:', 'किसान:')}</span>
                     <span className="font-bold text-white">Ramesh Patil (Jalgaon)</span>
                   </div>
                   <div className="flex justify-between text-slate-400">
-                    <span>आवक भाव (Rate):</span>
+                    <span>{t('Awak Rate:', 'आवक भाव:')}</span>
                     <span className="font-bold text-emerald-400">₹550 / Crate</span>
                   </div>
                   <div className="flex justify-between text-slate-400">
-                    <span>स्टोरेज चैंबर (Chamber):</span>
+                    <span>{t('Storage Chamber:', 'स्टोरेज चैंबर:')}</span>
                     <span className="font-bold text-indigo-400">Chamber-4 (Ripening)</span>
                   </div>
                 </div>
@@ -324,18 +341,18 @@ export default function LandingPage() {
                 {/* Crates Tracker Chip */}
                 <div className="p-2.5 rounded-xl bg-amber-950/40 border border-amber-800/40 space-y-1">
                   <div className="flex justify-between text-[10px] text-amber-300 font-bold">
-                    <span>📦 चालक क्रेट हिसाब (Driver Crates)</span>
+                    <span>📦 {t('Driver Crates Ledger', 'चालक क्रेट हिसाब')}</span>
                     <span>350 In - 50 Return</span>
                   </div>
                   <div className="flex justify-between items-center text-xs font-black text-amber-400">
-                    <span>बाकी क्रेट (Balance):</span>
+                    <span>{t('Crate Balance:', 'बाकी क्रेट:')}</span>
                     <span className="bg-amber-400 text-slate-950 px-2 py-0.5 rounded font-mono">300 Crates</span>
                   </div>
                 </div>
 
                 {/* Freight Chip */}
                 <div className="p-2.5 rounded-xl bg-slate-800 border border-slate-700 flex justify-between text-[11px]">
-                  <span className="text-slate-400">कुल भाड़ा (Freight):</span>
+                  <span className="text-slate-400">{t('Total Freight:', 'कुल भाड़ा:')}</span>
                   <span className="font-bold text-white">₹25,000 (Advance ₹10k | Bal ₹15k)</span>
                 </div>
               </div>
@@ -356,11 +373,11 @@ export default function LandingPage() {
                   <table className="w-full text-left text-[11px]">
                     <thead className="text-slate-400 border-b border-slate-800">
                       <tr>
-                        <th className="pb-2">खरीदार (Buyer)</th>
-                        <th className="pb-2">नग (Qty)</th>
-                        <th className="pb-2">दर (Rate)</th>
-                        <th className="pb-2">सकल मूल्य (Amount)</th>
-                        <th className="pb-2 text-right">व्हाट्सएप बिल</th>
+                        <th className="pb-2">{t('Buyer', 'खरीदार')}</th>
+                        <th className="pb-2">{t('Qty', 'नग')}</th>
+                        <th className="pb-2">{t('Rate', 'दर')}</th>
+                        <th className="pb-2">{t('Amount', 'सकल मूल्य')}</th>
+                        <th className="pb-2 text-right">{t('WhatsApp Bill', 'व्हाट्सएप बिल')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/60 font-medium">
@@ -428,14 +445,13 @@ export default function LandingPage() {
           
           <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
             <span className="text-xs font-black uppercase tracking-wider text-emerald-400 bg-emerald-950/60 px-3 py-1 rounded-full border border-emerald-800/60">
-              Personalized Workspaces / अनुकूलित स्क्रीन
+              {t('Personalized Workspaces', 'अनुकूलित स्क्रीन')}
             </span>
             <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-              हर व्यापार और मंडी के लिए अनुकूलित प्लेटफ़ॉर्म
+              {t('Tailored Platform for Every Business & Mandi', 'हर व्यापार और मंडी के लिए अनुकूलित प्लेटफ़ॉर्म')}
             </h2>
             <p className="text-sm text-slate-400">
-              आपको केवल वही विकल्प और फील्ड दिखेंगे जो आपके व्यापार के लिए जरूरी हैं। 
-              अनावश्यक चीजें छुप जाती हैं — कोई कन्फ्यूजन नहीं!
+              {t('You only see the screens and fields relevant to your trade. Unnecessary options stay hidden — zero confusion!', 'आपको केवल वही विकल्प और फील्ड दिखेंगे जो आपके व्यापार के लिए जरूरी हैं। अनावश्यक चीजें छुप जाती हैं — कोई कन्फ्यूजन नहीं!')}
             </p>
           </div>
 
@@ -448,25 +464,25 @@ export default function LandingPage() {
                   🍌
                 </div>
                 <div className="flex items-center gap-2 mb-1">
-                  <h3 className="text-lg font-black text-white">Banana Store &amp; Ripening</h3>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 font-bold">केला स्टोर</span>
+                  <h3 className="text-lg font-black text-white">{t('Banana Store & Ripening', 'केला स्टोर व राइपनिंग')}</h3>
+                  <span className="text-[10px] px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 font-bold">{t('Chambers', 'केला स्टोर')}</span>
                 </div>
                 <p className="text-xs text-slate-400 leading-relaxed mb-4">
-                  केला राइपनिंग चैंबर, दैनिक क्रेट इन/आउट, चालक भाड़ा पेशगी व शेष, और खरीदारों में त्वरित बिक्री आवंटन।
+                  {t('Banana ripening chambers, daily crate in/out tracking, driver freight advances & balance, and fast buyer split sales.', 'केला राइपनिंग चैंबर, दैनिक क्रेट इन/आउट, चालक भाड़ा पेशगी व शेष, और खरीदारों में त्वरित बिक्री आवंटन।')}
                 </p>
 
                 <div className="space-y-2 text-xs text-slate-300">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>Plastic Crate In/Out &amp; Circulation</span>
+                    <span>{t('Plastic Crate In/Out & Circulation', 'प्लास्टिक क्रेट आवक/जावक व हिसाब')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>Ripening Chamber Lot Allocation</span>
+                    <span>{t('Ripening Chamber Lot Allocation', 'राइपनिंग चैंबर लॉट आवंटन')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>Driver Freight Advance &amp; Ledger</span>
+                    <span>{t('Driver Freight Advance & Ledger', 'चालक भाड़ा पेशगी व लेजर')}</span>
                   </div>
                 </div>
               </div>
@@ -475,7 +491,7 @@ export default function LandingPage() {
                 onClick={() => openAuth('signup', 'banana_store')}
                 className="w-full py-2.5 px-4 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-xl font-bold text-xs flex items-center justify-between cursor-pointer transition-colors"
               >
-                <span>केला स्टोर शुरू करें (Start Now)</span>
+                <span>{t('Start Banana Store', 'केला स्टोर शुरू करें')}</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -487,25 +503,25 @@ export default function LandingPage() {
                   ❄️
                 </div>
                 <div className="flex items-center gap-2 mb-1">
-                  <h3 className="text-lg font-black text-white">Cold Storage &amp; Warehousing</h3>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-blue-400/20 text-blue-300 font-bold">कोल्ड स्टोरेज</span>
+                  <h3 className="text-lg font-black text-white">{t('Cold Storage & Warehousing', 'कोल्ड स्टोरेज व गोदाम')}</h3>
+                  <span className="text-[10px] px-2 py-0.5 rounded bg-blue-400/20 text-blue-300 font-bold">{t('Cold Store', 'कोल्ड स्टोरेज')}</span>
                 </div>
                 <p className="text-xs text-slate-400 leading-relaxed mb-4">
-                  आलू व सेब बोरी आवक, कोल्ड रूम चैंबर स्लॉट ट्रैकिंग, दीर्घकालिक स्टोरेज किराया और ट्रांसपोर्टर खाता।
+                  {t('Potato & apple sack arrivals, cold room chamber slot tracking, long-term storage rent, and transporter ledgers.', 'आलू व सेब बोरी आवक, कोल्ड रूम चैंबर स्लॉट ट्रैकिंग, दीर्घकालिक स्टोरेज किराया और ट्रांसपोर्टर खाता।')}
                 </p>
 
                 <div className="space-y-2 text-xs text-slate-300">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                    <span>Inward Sack (50kg बोरी) Consignments</span>
+                    <span>{t('Inward Sack (50kg Bag) Consignments', '50kg बोरी आवक व चालान')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                    <span>Chamber Lot Allocation &amp; Storage Rent</span>
+                    <span>{t('Chamber Lot Allocation & Storage Rent', 'चैंबर लॉट आवंटन व किराया')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                    <span>Gate Pass &amp; Delivery Purcha Print</span>
+                    <span>{t('Gate Pass & Delivery Purcha Print', 'गेट पास व डिलीवरी पर्चा प्रिंट')}</span>
                   </div>
                 </div>
               </div>
@@ -514,7 +530,7 @@ export default function LandingPage() {
                 onClick={() => openAuth('signup', 'cold_storage')}
                 className="w-full py-2.5 px-4 bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/30 rounded-xl font-bold text-xs flex items-center justify-between cursor-pointer transition-colors"
               >
-                <span>कोल्ड स्टोरेज शुरू करें (Start Now)</span>
+                <span>{t('Start Cold Storage', 'कोल्ड स्टोरेज शुरू करें')}</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -526,25 +542,25 @@ export default function LandingPage() {
                   🌾
                 </div>
                 <div className="flex items-center gap-2 mb-1">
-                  <h3 className="text-lg font-black text-white">Grain / Anaj Mandi Commission</h3>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-400/20 text-emerald-300 font-bold">अनाज आढ़त</span>
+                  <h3 className="text-lg font-black text-white">{t('Grain / Anaj Mandi Commission', 'अनाज / गल्ला मंडी आढ़त')}</h3>
+                  <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-400/20 text-emerald-300 font-bold">{t('Grain Mandi', 'अनाज आढ़त')}</span>
                 </div>
                 <p className="text-xs text-slate-400 leading-relaxed mb-4">
-                  गेहूं, धान, सरसों व दालों की नीलामी, धर्मकांटा क्विंटल वजन, किसान भुगतान व आढ़त। क्रेट व चैंबर के बिना क्लीन स्क्रीन।
+                  {t('Wheat, paddy, mustard & pulses auctions, quintal weighbridge calculations, farmer payouts & commission. Clean screens without crate clutter.', 'गेहूं, धान, सरसों व दालों की नीलामी, धर्मकांटा क्विंटल वजन, किसान भुगतान व आढ़त। क्रेट व चैंबर के बिना क्लीन स्क्रीन।')}
                 </p>
 
                 <div className="space-y-2 text-xs text-slate-300">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>Quintal (क्विंटल) Weighbridge Calculations</span>
+                    <span>{t('Quintal Weighbridge Calculations', 'क्विंटल धर्मकांटा गणना')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>Clean Screen (No Crates/Chambers Clutter)</span>
+                    <span>{t('Clean Screen (No Crates/Chambers Clutter)', 'साफ़ स्क्रीन (अनावश्यक विकल्प रहित)')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>J-Form, Farmer Passbook &amp; Brokerage</span>
+                    <span>{t('J-Form, Farmer Passbook & Brokerage', 'जे-फॉर्म, किसान पासबुक व दलाली')}</span>
                   </div>
                 </div>
               </div>
@@ -553,7 +569,7 @@ export default function LandingPage() {
                 onClick={() => openAuth('signup', 'grain_mandi')}
                 className="w-full py-2.5 px-4 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-xl font-bold text-xs flex items-center justify-between cursor-pointer transition-colors"
               >
-                <span>अनाज आढ़त शुरू करें (Start Now)</span>
+                <span>{t('Start Grain Mandi', 'अनाज आढ़त शुरू करें')}</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -565,25 +581,25 @@ export default function LandingPage() {
                   🍎
                 </div>
                 <div className="flex items-center gap-2 mb-1">
-                  <h3 className="text-lg font-black text-white">Fruit &amp; Vegetable APMC Yard</h3>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-rose-400/20 text-rose-300 font-bold">फल व सब्जी</span>
+                  <h3 className="text-lg font-black text-white">{t('Fruit & Vegetable APMC Yard', 'फल व सब्जी एपीएमसी मंडी')}</h3>
+                  <span className="text-[10px] px-2 py-0.5 rounded bg-rose-400/20 text-rose-300 font-bold">{t('Fruit & Veg', 'फल व सब्जी')}</span>
                 </div>
                 <p className="text-xs text-slate-400 leading-relaxed mb-4">
-                  आज़ादपुर, वाशी व कोलार जैसे बड़े यार्ड हेतु। सुबह की तेज फड़ नीलामी, सेब/टमाटर क्रेट और एपीएमसी मंडी टैक्स।
+                  {t('Built for high-volume yards like Azadpur, Vashi & Kolar. Fast morning auctions, apple/tomato crates & APMC market fees.', 'आज़ादपुर, वाशी व कोलार जैसे बड़े यार्ड हेतु। सुबह की तेज फड़ नीलामी, सेब/टमाटर क्रेट और एपीएमसी मंडी टैक्स।')}
                 </p>
 
                 <div className="space-y-2 text-xs text-slate-300">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                    <span>Superfast Multi-Buyer Spot Auctions</span>
+                    <span>{t('Superfast Multi-Buyer Spot Auctions', 'तेज़ मल्टी-खरीदार स्पॉट नीलामी')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                    <span>Market Fees, Palledari &amp; RDF Statutory Cuts</span>
+                    <span>{t('Market Fees, Palledari & RDF Statutory Cuts', 'मंडी शुल्क, पल्लेदारी व वैधानिक कटौती')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                    <span>Instant Teep &amp; WhatsApp Slip Share</span>
+                    <span>{t('Instant Teep & WhatsApp Slip Share', 'तत्काल टीप व व्हाट्सएप पर्चा शेयर')}</span>
                   </div>
                 </div>
               </div>
@@ -592,7 +608,7 @@ export default function LandingPage() {
                 onClick={() => openAuth('signup', 'fruit_vegetable')}
                 className="w-full py-2.5 px-4 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded-xl font-bold text-xs flex items-center justify-between cursor-pointer transition-colors"
               >
-                <span>फल-सब्जी आढ़त शुरू करें (Start Now)</span>
+                <span>{t('Start Fruit & Veg Agency', 'फल-सब्जी आढ़त शुरू करें')}</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -604,29 +620,29 @@ export default function LandingPage() {
                   📦
                 </div>
                 <div className="flex items-center gap-2 mb-1">
-                  <h3 className="text-lg font-black text-white">General Wholesale &amp; Trading</h3>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-purple-400/20 text-purple-300 font-bold">सामान्य थोक</span>
+                  <h3 className="text-lg font-black text-white">{t('General Wholesale & Trading', 'सामान्य थोक व व्यापार')}</h3>
+                  <span className="text-[10px] px-2 py-0.5 rounded bg-purple-400/20 text-purple-300 font-bold">{t('Wholesale', 'सामान्य थोक')}</span>
                 </div>
                 <p className="text-xs text-slate-400 leading-relaxed mb-4">
-                  सरल थोक खरीद-बिक्री। न्यूनतम फील्ड, ग्राहक उधारी खाता, रोकड़ बही और 15-दिन ब्याज गणना।
+                  {t('Simple wholesale buying & selling. Minimal fields, customer Udhaar ledger, Rokad cashbook, and 15-day interest calculation.', 'सरल थोक खरीद-बिक्री। न्यूनतम फील्ड, ग्राहक उधारी खाता, रोकड़ बही और 15-दिन ब्याज गणना।')}
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                    <span>Clean Minimalist Interface</span>
+                    <span>{t('Clean Minimalist Interface', 'सरल और साफ़ इंटरफ़ेस')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                    <span>Customer Udhaar Ledger &amp; Aging</span>
+                    <span>{t('Customer Udhaar Ledger & Aging', 'ग्राहक उधारी बही व अवधि')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                    <span>Opening Cash &amp; Daily Rokad Register</span>
+                    <span>{t('Opening Cash & Daily Rokad Register', 'ओपनिंग कैश व दैनिक रोकड़ बही')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                    <span>Zero Complex Mandatory Steps</span>
+                    <span>{t('Zero Complex Mandatory Steps', 'कोई जटिल अनिवार्य चरण नहीं')}</span>
                   </div>
                 </div>
               </div>
@@ -635,7 +651,7 @@ export default function LandingPage() {
                 onClick={() => openAuth('signup', 'general_wholesale')}
                 className="w-full py-2.5 px-4 bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 rounded-xl font-bold text-xs flex items-center justify-between cursor-pointer transition-colors"
               >
-                <span>थोक व्यापार शुरू करें (Start Now)</span>
+                <span>{t('Start Wholesale Trading', 'थोक व्यापार शुरू करें')}</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -654,13 +670,13 @@ export default function LandingPage() {
           
           <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
             <span className="text-xs font-black uppercase tracking-wider text-teal-400 bg-teal-950/60 px-3 py-1 rounded-full border border-teal-800/60">
-              Complete Feature Suite / मुख्य विशेषताएं
+              {t('Complete Feature Suite', 'मुख्य विशेषताएं')}
             </span>
             <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-              आढ़त और मंडी संचालन के लिए शक्तिशाली टूल्स
+              {t('Powerful Tools for Mandi & Store Operations', 'आढ़त और मंडी संचालन के लिए शक्तिशाली टूल्स')}
             </h2>
             <p className="text-sm text-slate-400">
-              कागजी बही-खाते और एक्सेल की गलतियों को अलविदा कहें। अब हर हिसाब सेकंडों में होगा।
+              {t('Say goodbye to paper ledgers and Excel errors. Every calculation happens in seconds.', 'कागजी बही-खाते और एक्सेल की गलतियों को अलविदा कहें। अब हर हिसाब सेकंडों में होगा।')}
             </p>
           </div>
 
@@ -671,9 +687,9 @@ export default function LandingPage() {
               <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
                 <Zap className="w-5 h-5" />
               </div>
-              <h3 className="text-base font-bold text-white">1-Minute Quick Trade (क्विक ट्रेड)</h3>
+              <h3 className="text-base font-bold text-white">{t('1-Minute Quick Trade', '1-मिनट क्विक ट्रेड')}</h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                एक ही पेज पर गाड़ी आवक, किसान रेट और कई खरीदारों में लॉट का बंटवारा 60 सेकंड में पूरा करें। अलग-अलग विंडो खोलने का कोई झंझट नहीं।
+                {t('Complete truck arrival, farmer rate, and multi-buyer lot split on one screen in 60 seconds. No switching between multiple windows.', 'एक ही पेज पर गाड़ी आवक, किसान रेट और कई खरीदारों में लॉट का बंटवारा 60 सेकंड में पूरा करें। अलग-अलग विंडो खोलने का कोई झंझट नहीं।')}
               </p>
             </div>
 
@@ -682,9 +698,9 @@ export default function LandingPage() {
               <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center">
                 <Package className="w-5 h-5" />
               </div>
-              <h3 className="text-base font-bold text-white">Plastic Crate Accounting (क्रेट खाता)</h3>
+              <h3 className="text-base font-bold text-white">{t('Plastic Crate Accounting', 'प्लास्टिक क्रेट खाता')}</h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                चालक, किसान और खरीदारों के पास कितनी प्लास्टिक क्रेट बाकी हैं — 1 क्लिक में पूरा हिसाब। कोई भी क्रेट कभी गुम नहीं होगी।
+                {t('Track exact plastic crate balances across drivers, farmers, and buyers in 1 click. Never lose track of a single crate.', 'चालक, किसान और खरीदारों के पास कितनी प्लास्टिक क्रेट बाकी हैं — 1 क्लिक में पूरा हिसाब। कोई भी क्रेट कभी गुम नहीं होगी।')}
               </p>
             </div>
 
@@ -693,9 +709,9 @@ export default function LandingPage() {
               <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
                 <Truck className="w-5 h-5" />
               </div>
-              <h3 className="text-base font-bold text-white">Driver Freight Head (चालक व भाड़ा)</h3>
+              <h3 className="text-base font-bold text-white">{t('Driver Freight Head', 'चालक व भाड़ा खाता')}</h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                गाड़ी नंबर, चालक का मोबाइल, भाड़ा पेशगी और शेष भाड़ा। सीधे रोकड़ से भुगतान करें या चालक खाते में रखें।
+                {t('Vehicle number, driver mobile, freight advance, and balance freight. Pay directly from cashbook or maintain driver ledger.', 'गाड़ी नंबर, चालक का मोबाइल, भाड़ा पेशगी और शेष भाड़ा। सीधे रोकड़ से भुगतान करें या चालक खाते में रखें।')}
               </p>
             </div>
 
@@ -704,9 +720,9 @@ export default function LandingPage() {
               <div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-400 flex items-center justify-center">
                 <BookOpen className="w-5 h-5" />
               </div>
-              <h3 className="text-base font-bold text-white">Double-Entry Bahi-Khata (पक्का बहीखाता)</h3>
+              <h3 className="text-base font-bold text-white">{t('Double-Entry Bahi-Khata', 'पक्का डबल-एंट्री बहीखाता')}</h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                दैनिक रोकड़ बही (Cashbook), स्वतः रोजनामचा (Journal), तलपट (Trial Balance), चिट्ठा (Balance Sheet) और 15-दिन ब्याज कैलकुलेटर।
+                {t('Daily Rokad cashbook, automatic journal vouchers, trial balance, balance sheet, and 15-day aging interest calculator.', 'दैनिक रोकड़ बही, स्वतः रोजनामचा, तलपट, आर्थिक चिट्ठा और 15-दिन ब्याज कैलकुलेटर।')}
               </p>
             </div>
 
@@ -715,9 +731,9 @@ export default function LandingPage() {
               <div className="w-10 h-10 rounded-xl bg-green-500/10 text-green-400 flex items-center justify-center">
                 <MessageSquare className="w-5 h-5" />
               </div>
-              <h3 className="text-base font-bold text-white">WhatsApp Bills &amp; J-Forms (पर्चा शेयर)</h3>
+              <h3 className="text-base font-bold text-white">{t('WhatsApp Bills & J-Forms', 'व्हाट्सएप बिल व जे-फॉर्म')}</h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                सौदा पूरा होते ही किसान और खरीदार को WhatsApp पर प्रोफेशनल पर्चा, बिल और जे-फॉर्म तुरंत पीडीएफ में भेजें।
+                {t('Send professional buyer purcha slips, farmer bills, and APMC J-Forms directly on WhatsApp as PDFs the moment a trade closes.', 'सौदा पूरा होते ही किसान और खरीदार को WhatsApp पर प्रोफेशनल पर्चा, बिल और जे-फॉर्म तुरंत पीडीएफ में भेजें।')}
               </p>
             </div>
 
@@ -726,9 +742,9 @@ export default function LandingPage() {
               <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center">
                 <ShieldCheck className="w-5 h-5" />
               </div>
-              <h3 className="text-base font-bold text-white">Audit Logs &amp; Staff Tracking (ऑडिट ट्रैकिंग)</h3>
+              <h3 className="text-base font-bold text-white">{t('Audit Logs & Staff Tracking', 'ऑडिट लॉग व स्टाफ ट्रैकिंग')}</h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                मुनीम और कैशियर की हर गतिविधि रिकॉर्ड होती है — किसने कब कौन सी एंट्री की या बदली। संपूर्ण पारदर्शिता और सुरक्षा।
+                {t('Every action by your munshi or cashier is logged — who created or edited what and when. Complete transparency and security.', 'मुनीम और कैशियर की हर गतिविधि रिकॉर्ड होती है — किसने कब कौन सी एंट्री की या बदली। संपूर्ण पारदर्शिता और सुरक्षा।')}
               </p>
             </div>
 
@@ -746,13 +762,13 @@ export default function LandingPage() {
           
           <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
             <span className="text-xs font-black uppercase tracking-wider text-purple-400 bg-purple-950/60 px-3 py-1 rounded-full border border-purple-800/60">
-              Transparent Pricing / पारदर्शी मूल्य
+              {t('Transparent Pricing', 'पारदर्शी मूल्य')}
             </span>
             <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-              किफायती व सरल सब्सक्रिप्शन प्लान्स
+              {t('Simple & Affordable Subscription Plans', 'किफायती व सरल सब्सक्रिप्शन प्लान्स')}
             </h2>
             <p className="text-sm text-slate-400">
-              कोई छिपा हुआ चार्ज नहीं। हर आढ़ती और स्टोर के लिए उचित दर।
+              {t('No hidden charges. Fair pricing for every commission agent and store.', 'कोई छिपा हुआ चार्ज नहीं। हर आढ़ती और स्टोर के लिए उचित दर।')}
             </p>
           </div>
 
@@ -762,29 +778,29 @@ export default function LandingPage() {
             <div className="bg-slate-950 rounded-3xl p-6 border border-slate-800 flex flex-col justify-between space-y-6">
               <div>
                 <span className="text-xs font-bold text-blue-400 uppercase tracking-wider">Starter</span>
-                <h3 className="text-xl font-bold text-white mt-1">शुरुआती आढ़त</h3>
+                <h3 className="text-xl font-bold text-white mt-1">{t('Starter Agency', 'शुरुआती आढ़त')}</h3>
                 <div className="mt-4 flex items-baseline gap-1">
                   <span className="text-3xl font-black text-white">₹999</span>
-                  <span className="text-xs text-slate-400">/ माह (Monthly)</span>
+                  <span className="text-xs text-slate-400">/ {t('Month', 'माह')}</span>
                 </div>
-                <p className="text-xs text-slate-400 mt-2">छोटे व्यापारियों और नई आढ़त के लिए बेस्ट।</p>
+                <p className="text-xs text-slate-400 mt-2">{t('Best for small traders and new agencies.', 'छोटे व्यापारियों और नई आढ़त के लिए बेस्ट।')}</p>
 
                 <div className="mt-6 space-y-3 text-xs text-slate-300">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>2 Users (मुनीम + कैशियर)</span>
+                    <span>{t('2 Users (Munshi + Cashier)', '2 यूज़र (मुनीम + कैशियर)')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>250 Consignments / माह</span>
+                    <span>{t('250 Consignments / Month', '250 आवक / माह')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Bahi-Khata Ledger &amp; Cashbook</span>
+                    <span>{t('Bahi-Khata Ledger & Cashbook', 'बही-खाता लेजर व रोकड़ बही')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>WhatsApp Teep &amp; J-Form Share</span>
+                    <span>{t('WhatsApp Teep & J-Form Share', 'व्हाट्सएप टीप व जे-फॉर्म शेयर')}</span>
                   </div>
                 </div>
               </div>
@@ -793,45 +809,45 @@ export default function LandingPage() {
                 onClick={() => openAuth('signup')}
                 className="w-full py-3 bg-slate-800 hover:bg-slate-700 text-white rounded-xl font-bold text-xs transition-colors cursor-pointer"
               >
-                Starter शुरू करें
+                {t('Start Starter Plan', 'Starter शुरू करें')}
               </button>
             </div>
 
             {/* Plan 2: Pro (Popular) */}
             <div className="bg-gradient-to-b from-slate-950 to-slate-900 rounded-3xl p-6 border-2 border-emerald-500 shadow-xl shadow-emerald-950/40 flex flex-col justify-between space-y-6 relative">
               <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-emerald-500 text-slate-950 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-md">
-                ⭐ Most Popular (बेस्ट सेलर)
+                ⭐ {t('Most Popular', 'बेस्ट सेलर')}
               </span>
 
               <div>
                 <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">Mandi Pro</span>
-                <h3 className="text-xl font-bold text-white mt-1">मंडी प्रो आढ़त</h3>
+                <h3 className="text-xl font-bold text-white mt-1">{t('Mandi Pro Agency', 'मंडी प्रो आढ़त')}</h3>
                 <div className="mt-4 flex items-baseline gap-1">
                   <span className="text-3xl font-black text-white">₹2,499</span>
-                  <span className="text-xs text-slate-400">/ माह (Monthly)</span>
+                  <span className="text-xs text-slate-400">/ {t('Month', 'माह')}</span>
                 </div>
-                <p className="text-xs text-slate-400 mt-2">पूर्ण आढ़त व केला स्टोर हेतु सर्वश्रेष्ठ।</p>
+                <p className="text-xs text-slate-400 mt-2">{t('Best for full-scale agencies & banana stores.', 'पूर्ण आढ़त व केला स्टोर हेतु सर्वश्रेष्ठ।')}</p>
 
                 <div className="mt-6 space-y-3 text-xs text-slate-300">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>5 Users (Admin, Cashier, Munshis)</span>
+                    <span>{t('5 Users (Admin, Cashier, Munshis)', '5 यूज़र (एडमिन, कैशियर, मुंशी)')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span className="font-bold text-white">अनलिमिटेड गाड़ियां व सौदे (Unlimited)</span>
+                    <span className="font-bold text-white">{t('Unlimited Trucks & Trades', 'अनलिमिटेड गाड़ियां व सौदे')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Crate Ledger &amp; Driver Freight</span>
+                    <span>{t('Crate Ledger & Driver Freight', 'क्रेट खाता व चालक भाड़ा')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Double-Entry Journal &amp; Balance Sheet</span>
+                    <span>{t('Double-Entry Journal & Balance Sheet', 'डबल-एंट्री जर्नल व चिट्ठा')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Custom Mandi Expenses &amp; Varieties Master</span>
+                    <span>{t('Custom Mandi Expenses & Varieties Master', 'कस्टम मंडी खर्च व किस्म मास्टर')}</span>
                   </div>
                 </div>
               </div>
@@ -840,7 +856,7 @@ export default function LandingPage() {
                 onClick={() => openAuth('signup')}
                 className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl font-black text-xs shadow-lg shadow-emerald-500/20 transition-all cursor-pointer hover:scale-105"
               >
-                Mandi Pro चुनें (Recommended)
+                {t('Choose Mandi Pro (Recommended)', 'Mandi Pro चुनें')}
               </button>
             </div>
 
@@ -848,29 +864,29 @@ export default function LandingPage() {
             <div className="bg-slate-950 rounded-3xl p-6 border border-slate-800 flex flex-col justify-between space-y-6">
               <div>
                 <span className="text-xs font-bold text-purple-400 uppercase tracking-wider">Enterprise</span>
-                <h3 className="text-xl font-bold text-white mt-1">कॉर्पोरेट मंडी लीडर</h3>
+                <h3 className="text-xl font-bold text-white mt-1">{t('Corporate Mandi Leader', 'कॉर्पोरेट मंडी लीडर')}</h3>
                 <div className="mt-4 flex items-baseline gap-1">
                   <span className="text-3xl font-black text-white">₹4,999</span>
-                  <span className="text-xs text-slate-400">/ माह (Monthly)</span>
+                  <span className="text-xs text-slate-400">/ {t('Month', 'माह')}</span>
                 </div>
-                <p className="text-xs text-slate-400 mt-2">मल्टी-ब्रांच व कोल्ड स्टोरेज नेटवर्क के लिए।</p>
+                <p className="text-xs text-slate-400 mt-2">{t('For multi-branch & cold storage networks.', 'मल्टी-ब्रांच व कोल्ड स्टोरेज नेटवर्क के लिए।')}</p>
 
                 <div className="mt-6 space-y-3 text-xs text-slate-300">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Unlimited Staff Accounts</span>
+                    <span>{t('Unlimited Staff Accounts', 'अनलिमिटेड स्टाफ अकाउंट्स')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Multi-Branch &amp; Yard Storage Sync</span>
+                    <span>{t('Multi-Branch & Yard Storage Sync', 'मल्टी-ब्रांच व यार्ड स्टोरेज सिंक')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Cold Storage Integration Ready</span>
+                    <span>{t('Cold Storage Integration Ready', 'कोल्ड स्टोरेज इंटीग्रेशन रेडी')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Dedicated 24/7 Account Manager</span>
+                    <span>{t('Dedicated 24/7 Account Manager', '24/7 समर्पित अकाउंट मैनेजर')}</span>
                   </div>
                 </div>
               </div>
@@ -879,7 +895,7 @@ export default function LandingPage() {
                 onClick={() => openAuth('signup')}
                 className="w-full py-3 bg-slate-800 hover:bg-slate-700 text-white rounded-xl font-bold text-xs transition-colors cursor-pointer"
               >
-                Enterprise शुरू करें
+                {t('Start Enterprise Plan', 'Enterprise शुरू करें')}
               </button>
             </div>
 
@@ -900,13 +916,13 @@ export default function LandingPage() {
             {/* Contact Info */}
             <div className="space-y-6">
               <span className="text-xs font-black uppercase tracking-wider text-emerald-400 bg-emerald-950/60 px-3 py-1 rounded-full border border-emerald-800/60">
-                Help &amp; Mandi Onboarding / सहायता व संपर्क
+                {t('Help & Mandi Onboarding', 'सहायता व संपर्क')}
               </span>
               <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-                अपनी मंडी में डिजिटल शुरुआत के लिए संपर्क करें
+                {t('Contact Us to Digitize Your Mandi Agency', 'अपनी मंडी में डिजिटल शुरुआत के लिए संपर्क करें')}
               </h2>
               <p className="text-sm text-slate-400 leading-relaxed">
-                हमारी टीम आपकी आढ़त या स्टोर के अनुसार संपूर्ण सेटअप, मुनीम ट्रेनिंग और डेटा माइग्रेशन में सहायता करती है।
+                {t('Our team helps with complete setup, munshi training, and data migration tailored to your agency or store.', 'हमारी टीम आपकी आढ़त या स्टोर के अनुसार संपूर्ण सेटअप, मुनीम ट्रेनिंग और डेटा माइग्रेशन में सहायता करती है।')}
               </p>
 
               <div className="space-y-4 pt-2">
@@ -915,7 +931,7 @@ export default function LandingPage() {
                     <Phone className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="text-xs text-slate-400">कॉल व व्हाट्सएप सहायता (Helpline)</div>
+                    <div className="text-xs text-slate-400">{t('Call & WhatsApp Helpline', 'कॉल व व्हाट्सएप सहायता')}</div>
                     <div className="font-bold text-white text-sm">+91 98110 12345 / 98200 11223</div>
                   </div>
                 </div>
@@ -925,7 +941,7 @@ export default function LandingPage() {
                     <Mail className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="text-xs text-slate-400">ईमेल सपोर्ट (Email Support)</div>
+                    <div className="text-xs text-slate-400">{t('Email Support', 'ईमेल सपोर्ट')}</div>
                     <div className="font-bold text-white text-sm">support@arhatpro.com</div>
                   </div>
                 </div>
@@ -935,7 +951,7 @@ export default function LandingPage() {
                     <MapPin className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="text-xs text-slate-400">मुख्य कार्यालय (Head Office)</div>
+                    <div className="text-xs text-slate-400">{t('Head Office', 'मुख्य कार्यालय')}</div>
                     <div className="font-bold text-white text-sm">APMC Commercial Building, Azadpur Mandi, Delhi - 110033</div>
                   </div>
                 </div>
@@ -945,10 +961,10 @@ export default function LandingPage() {
             {/* Quick Inquiry Form */}
             <div className="bg-slate-900 p-6 sm:p-8 rounded-3xl border border-slate-800 shadow-xl">
               <h3 className="text-lg font-bold text-white mb-1">
-                डेमो व पूछताछ फॉर्म (Request Demo &amp; Setup)
+                {t('Request Demo & Setup', 'डेमो व पूछताछ फॉर्म')}
               </h3>
               <p className="text-xs text-slate-400 mb-6">
-                अपना विवरण भरें, हमारे मंडी विशेषज्ञ 30 मिनट में आपसे संपर्क करेंगे।
+                {t('Fill in your details and our mandi specialists will reach out within 30 minutes.', 'अपना विवरण भरें, हमारे मंडी विशेषज्ञ 30 मिनट में आपसे संपर्क करेंगे।')}
               </p>
 
               {contactSubmitted ? (
@@ -956,21 +972,21 @@ export default function LandingPage() {
                   <div className="w-12 h-12 bg-emerald-500 text-slate-950 rounded-full flex items-center justify-center mx-auto text-xl font-bold">
                     ✓
                   </div>
-                  <h4 className="text-base font-bold text-white">धन्यवाद! अनुरोध प्राप्त हुआ</h4>
+                  <h4 className="text-base font-bold text-white">{t('Thank you! Request Received', 'धन्यवाद! अनुरोध प्राप्त हुआ')}</h4>
                   <p className="text-xs text-slate-300">
-                    हमारे प्रतिनिधि आपसे जल्द ही संपर्क करेंगे और आपकी मंडी के लिए लाइव डेमो सेटअप करेंगे।
+                    {t('Our representative will contact you shortly to set up a live demo for your mandi.', 'हमारे प्रतिनिधि आपसे जल्द ही संपर्क करेंगे और आपकी मंडी के लिए लाइव डेमो सेटअप करेंगे।')}
                   </p>
                   <button
                     onClick={() => setContactSubmitted(false)}
                     className="text-xs font-bold text-emerald-400 hover:underline pt-2 cursor-pointer"
                   >
-                    नया फॉर्म भरें (Submit another inquiry)
+                    {t('Submit another inquiry', 'नया फॉर्म भरें')}
                   </button>
                 </div>
               ) : (
                 <form onSubmit={handleContactSubmit} className="space-y-4 text-xs">
                   <div>
-                    <label className="block text-slate-300 font-bold mb-1">आपका नाम (Your Name) *</label>
+                    <label className="block text-slate-300 font-bold mb-1">{t('Your Name *', 'आपका नाम *')}</label>
                     <input
                       type="text"
                       required
@@ -983,7 +999,7 @@ export default function LandingPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-slate-300 font-bold mb-1">मोबाइल नंबर (Phone) *</label>
+                      <label className="block text-slate-300 font-bold mb-1">{t('Mobile Number *', 'मोबाइल नंबर *')}</label>
                       <input
                         type="text"
                         required
@@ -994,10 +1010,10 @@ export default function LandingPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-300 font-bold mb-1">मंडी का नाम (Mandi Name)</label>
+                      <label className="block text-slate-300 font-bold mb-1">{t('Mandi Name', 'मंडी का नाम')}</label>
                       <input
                         type="text"
-                        placeholder="उदा. आज़ादपुर / वाशी / खन्ना"
+                        placeholder={t('e.g. Azadpur / Vashi / Khanna', 'उदा. आज़ादपुर / वाशी / खन्ना')}
                         value={contactForm.mandiName}
                         onChange={(e) => setContactForm({ ...contactForm, mandiName: e.target.value })}
                         className="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-emerald-500"
@@ -1006,25 +1022,25 @@ export default function LandingPage() {
                   </div>
 
                   <div>
-                    <label className="block text-slate-300 font-bold mb-1">व्यापार का प्रकार (Business Model)</label>
+                    <label className="block text-slate-300 font-bold mb-1">{t('Business Model', 'व्यापार का प्रकार')}</label>
                     <select
                       value={contactForm.businessType}
                       onChange={(e) => setContactForm({ ...contactForm, businessType: e.target.value })}
                       className="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-emerald-500"
                     >
-                      <option value="banana_store">🍌 Banana Store &amp; Ripening Chamber</option>
-                      <option value="cold_storage">❄️ Potato / Apple Cold Storage</option>
-                      <option value="grain_mandi">🌾 Grain / Anaj Mandi Commission</option>
-                      <option value="fruit_vegetable">🍎 Fruit &amp; Vegetable APMC Yard</option>
-                      <option value="general">📦 General Wholesale &amp; Trading</option>
+                      <option value="banana_store">🍌 {t('Banana Store & Ripening Chamber', 'केला स्टोर व राइपनिंग चैंबर')}</option>
+                      <option value="cold_storage">❄️ {t('Potato / Apple Cold Storage', 'आलू / सेब कोल्ड स्टोरेज')}</option>
+                      <option value="grain_mandi">🌾 {t('Grain / Anaj Mandi Commission', 'अनाज / गल्ला मंडी आढ़त')}</option>
+                      <option value="fruit_vegetable">🍎 {t('Fruit & Vegetable APMC Yard', 'फल व सब्जी एपीएमसी यार्ड')}</option>
+                      <option value="general">📦 {t('General Wholesale & Trading', 'सामान्य थोक व व्यापार')}</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="block text-slate-300 font-bold mb-1">संदेश (Optional Message)</label>
+                    <label className="block text-slate-300 font-bold mb-1">{t('Optional Message', 'संदेश (वैकल्पिक)')}</label>
                     <textarea
                       rows="3"
-                      placeholder="आपकी दुकान नंबर, रोज़ाना गाड़ियां या विशेष आवश्यकता..."
+                      placeholder={t('Your shop number, daily truck count, or special requirements...', 'आपकी दुकान नंबर, रोज़ाना गाड़ियां या विशेष आवश्यकता...')}
                       value={contactForm.message}
                       onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })}
                       className="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-emerald-500"
@@ -1035,7 +1051,7 @@ export default function LandingPage() {
                     type="submit"
                     className="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-xl text-xs shadow-lg transition-all cursor-pointer"
                   >
-                    डेमो व सेटअप कॉल बुक करें →
+                    {t('Book Demo & Setup Call →', 'डेमो व सेटअप कॉल बुक करें →')}
                   </button>
                 </form>
               )}
@@ -1061,7 +1077,7 @@ export default function LandingPage() {
                 <span className="font-black text-lg text-white">ARHATPRO MANDI ERP</span>
               </div>
               <p className="text-slate-500 text-[11px] leading-relaxed">
-                भारत का प्रमुख बहु-मंडी ईआरपी प्लेटफ़ॉर्म। केला स्टोर, कोल्ड स्टोरेज, फल, सब्जी और अनाज आढ़त का सम्पूर्ण डिजिटल प्रबंधन।
+                {t("India's leading multi-mandi ERP platform. Complete digital management for Banana Stores, Cold Storages, Fruit, Vegetable & Grain agencies.", 'भारत का प्रमुख बहु-मंडी ईआरपी प्लेटफ़ॉर्म। केला स्टोर, कोल्ड स्टोरेज, फल, सब्जी और अनाज आढ़त का सम्पूर्ण डिजिटल प्रबंधन।')}
               </p>
               <div className="text-[10px] text-emerald-400 font-bold">
                 ✓ Cloud-Native • PostgreSQL • APMC Ready
@@ -1069,13 +1085,13 @@ export default function LandingPage() {
             </div>
 
             <div>
-              <h4 className="font-bold text-white mb-3 text-xs uppercase tracking-wider">Mandi Models</h4>
+              <h4 className="font-bold text-white mb-3 text-xs uppercase tracking-wider">{t('Mandi Models', 'व्यापार मॉडल')}</h4>
               <ul className="space-y-2 text-[11px]">
-                <li><a href="#solutions" className="hover:text-white">केला स्टोर व राइपनिंग चैंबर</a></li>
-                <li><a href="#solutions" className="hover:text-white">आलू व सेब कोल्ड स्टोरेज</a></li>
-                <li><a href="#solutions" className="hover:text-white">अनाज / गल्ला मंडी आढ़त</a></li>
-                <li><a href="#solutions" className="hover:text-white">फल व सब्जी एपीएमसी मंडी</a></li>
-                <li><a href="#solutions" className="hover:text-white">सामान्य थोक व्यापार</a></li>
+                <li><a href="#solutions" className="hover:text-white">{t('Banana Store & Ripening Chamber', 'केला स्टोर व राइपनिंग चैंबर')}</a></li>
+                <li><a href="#solutions" className="hover:text-white">{t('Potato & Apple Cold Storage', 'आलू व सेब कोल्ड स्टोरेज')}</a></li>
+                <li><a href="#solutions" className="hover:text-white">{t('Grain / Anaj Mandi Agency', 'अनाज / गल्ला मंडी आढ़त')}</a></li>
+                <li><a href="#solutions" className="hover:text-white">{t('Fruit & Vegetable APMC Mandi', 'फल व सब्जी एपीएमसी मंडी')}</a></li>
+                <li><a href="#solutions" className="hover:text-white">{t('General Wholesale Trading', 'सामान्य थोक व्यापार')}</a></li>
               </ul>
             </div>
 
@@ -1130,7 +1146,7 @@ export default function LandingPage() {
         title="WhatsApp Mandi Helpdesk"
       >
         <span className="text-base">💬</span>
-        <span className="hidden sm:inline">मंडी हेल्पलाइन (WhatsApp)</span>
+        <span className="hidden sm:inline">{t('Mandi Helpline (WhatsApp)', 'मंडी हेल्पलाइन (WhatsApp)')}</span>
       </a>
 
 

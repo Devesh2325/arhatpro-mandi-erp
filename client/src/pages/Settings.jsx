@@ -629,10 +629,10 @@ export default function Settings() {
   const SUBSCRIPTION_PLANS = [
     {
       id: 'Free',
-      name: 'Free Trial (मुफ़्त - परीक्षण)',
+      name: t('Free Trial', 'मुफ़्त परीक्षण (Free Trial)'),
       priceMonthly: 0,
       priceAnnual: 0,
-      tag: 'Free Forever',
+      tag: t('Free Forever', 'हमेशा मुफ़्त'),
       color: 'slate',
       features: [
         '1 Shop Munshi / User',
@@ -644,10 +644,10 @@ export default function Settings() {
     },
     {
       id: 'Starter',
-      name: 'Mandi Starter (शुरुआती आढ़त)',
+      name: t('Mandi Starter', 'शुरुआती आढ़त (Starter)'),
       priceMonthly: 999,
       priceAnnual: 9999,
-      tag: 'Best for Small Agencies',
+      tag: t('Best for Small Agencies', 'छोटी आढ़त के लिए'),
       color: 'blue',
       features: [
         '2 Users (Munshi + Cashier)',
@@ -660,17 +660,17 @@ export default function Settings() {
     },
     {
       id: 'Pro',
-      name: 'Mandi Pro (प्रो - बेस्ट सेलर)',
+      name: t('Mandi Pro', 'मंडी प्रो (बेस्ट सेलर)'),
       priceMonthly: 2499,
       priceAnnual: 24999,
-      tag: '⭐ Most Popular (बेस्ट चॉइस)',
+      tag: t('⭐ Most Popular', '⭐ बेस्ट चॉइस'),
       popular: true,
       color: 'emerald',
       features: [
         '5 Users (Admin, Cashier, Munshis)',
         'Unlimited Trucks & Consignments',
         'Automated Double-Entry Journal (Dr = Cr)',
-        'Full Trial Balance (तलपट) & Balance Sheet',
+        'Full Trial Balance & Balance Sheet',
         'Custom Mandi Expense Heads (Farmer & Buyer)',
         'Varieties & Grades Master Configuration',
         'Priority WhatsApp & Call Support'
@@ -678,7 +678,7 @@ export default function Settings() {
     },
     {
       id: 'Enterprise',
-      name: 'Corporate Mandi (मंडी लीडर)',
+      name: t('Corporate Mandi', 'कॉर्पोरेट मंडी लीडर'),
       priceMonthly: 4999,
       priceAnnual: 49999,
       tag: 'Multi-Branch & Cold Storage',
@@ -1895,10 +1895,10 @@ export default function Settings() {
             <div>
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Receipt className="w-4 h-4 text-emerald-600" />
-                Mandi Expense Heads & Deductions (मंडी खर्चे व कटौतियां)
+                {t('Mandi Expense Heads & Deductions', 'मंडी खर्चे व कटौतियां')}
               </h3>
               <p className="text-slate-500 text-[11px]">
-                Configure standard APMC charges, palledari (labour), freight, bardana, and custom deductions for Farmers (Inward) and Buyers (Sales Invoices).
+                {t('Configure standard APMC charges, palledari (labour), freight, bardana, and custom deductions for Farmers (Inward) and Buyers (Sales Invoices).', 'किसान आवक व खरीदार बिक्री के लिए मानक मंडी शुल्क, पल्लेदारी, भाड़ा, बारदाना और कस्टम कटौतियां सेट करें।')}
               </p>
             </div>
             <button
@@ -1908,17 +1908,17 @@ export default function Settings() {
               }}
               className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-xs flex items-center gap-1 cursor-pointer transition-colors"
             >
-              <Plus className="w-3.5 h-3.5" /> Add Expense Head (नया खर्च)
+              <Plus className="w-3.5 h-3.5" /> {t('Add Expense Head', 'नया खर्च जोड़ें')}
             </button>
           </div>
 
           {/* Filter Bar */}
           <div className="flex items-center gap-2 pt-1 border-b border-slate-100 pb-2">
-            <span className="text-slate-400 font-bold uppercase text-[10px]">Filter Target:</span>
+            <span className="text-slate-400 font-bold uppercase text-[10px]">{t('Filter Target:', 'फ़िल्टर:')}</span>
             {[
-              { id: 'ALL', label: 'All Expenses (सभी खर्चे)' },
-              { id: 'farmer', label: 'Farmer Deductions (किसान से कटौती)' },
-              { id: 'buyer', label: 'Buyer Charges (खरीदार प्रभार)' }
+              { id: 'ALL', label: t('All Expenses', 'सभी खर्चे') },
+              { id: 'farmer', label: t('Farmer Deductions', 'किसान से कटौती') },
+              { id: 'buyer', label: t('Buyer Charges', 'खरीदार प्रभार') }
             ].map(f => (
               <button
                 key={f.id}
@@ -1970,14 +1970,14 @@ export default function Settings() {
                               ? 'bg-amber-50 text-amber-700 border-amber-200'
                               : 'bg-blue-50 text-blue-700 border-blue-200'
                           }`}>
-                            {exp.target === 'farmer' ? '🌾 Farmer (आवक)' : '🛒 Buyer (बिक्री)'}
+                            {exp.target === 'farmer' ? t('🌾 Farmer (Inward)', '🌾 किसान (आवक)') : t('🛒 Buyer (Sales)', '🛒 खरीदार (बिक्री)')}
                           </span>
                         </td>
                         <td className="p-3 text-center">
                           <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-100 text-slate-700">
-                            {exp.type === 'per_unit' && '₹ / Nag (प्रति नग)'}
-                            {exp.type === 'percentage' && '% of Gross (प्रतिशत)'}
-                            {exp.type === 'fixed' && 'Flat Fixed (एकमुश्त ₹)'}
+                            {exp.type === 'per_unit' && t('₹ / Unit', '₹ / नग')}
+                            {exp.type === 'percentage' && t('% of Gross', 'प्रतिशत (%)')}
+                            {exp.type === 'fixed' && t('Flat Fixed (₹)', 'एकमुश्त ₹')}
                           </span>
                         </td>
                         <td className="p-3 text-right font-mono font-bold text-slate-900">
@@ -2049,7 +2049,7 @@ export default function Settings() {
                       : 'text-white/80 hover:text-white'
                   }`}
                 >
-                  Monthly (मासिक)
+                  {t('Monthly', 'मासिक')}
                 </button>
                 <button
                   type="button"
@@ -2060,7 +2060,7 @@ export default function Settings() {
                       : 'text-white/80 hover:text-white'
                   }`}
                 >
-                  Annual (वार्षिक)
+                  {t('Annual', 'वार्षिक')}
                   <span className="bg-amber-400 text-slate-900 text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase">
                     Save 20%
                   </span>
@@ -2144,7 +2144,7 @@ export default function Settings() {
                         disabled
                         className="w-full py-2.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-500 cursor-default flex items-center justify-center gap-1.5"
                       >
-                        <CheckCircle className="w-4 h-4 text-emerald-600" /> Current Plan (सक्रिय)
+                        <CheckCircle className="w-4 h-4 text-emerald-600" /> {t('Current Plan', 'सक्रिय प्लान')}
                       </button>
                     ) : (
                       <button
@@ -2158,7 +2158,7 @@ export default function Settings() {
                             : 'bg-slate-900 hover:bg-slate-800 text-white'
                         }`}
                       >
-                        <Crown className="w-3.5 h-3.5" /> Buy Plan (प्लान खरीदें)
+                        <Crown className="w-3.5 h-3.5" /> {t('Buy Plan', 'प्लान खरीदें')}
                       </button>
                     )}
                   </div>

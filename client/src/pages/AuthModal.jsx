@@ -131,7 +131,7 @@ export default function AuthModal({
           type="button"
           onClick={onClose}
           className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
-          title="Close / बंद करें"
+          title={t('Close', 'बंद करें')}
         >
           <X className="w-5 h-5" />
         </button>
@@ -232,11 +232,11 @@ export default function AuthModal({
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {[
-                { id: 'banana_store', label: '🍌 Banana Store / Chamber', hindi: 'केला स्टोर / राइपनिंग' },
-                { id: 'cold_storage', label: '❄️ Cold Storage / Godown', hindi: 'कोल्ड स्टोरेज / आलू' },
-                { id: 'fruit_vegetable', label: '🍎 Fruit & Veg APMC', hindi: 'फल व सब्जी मंडी' },
-                { id: 'grain_mandi', label: '🌾 Grain / Pulses Mandi', hindi: 'अनाज मंडी (गेहूं-धान)' },
-                { id: 'general_wholesale', label: '🏢 General Mandi Agency', hindi: 'सामान्य मंडी आढ़त' }
+                { id: 'banana_store', label: '🍌 Banana Store / Chamber', hindi: '🍌 केला स्टोर / राइपनिंग' },
+                { id: 'cold_storage', label: '❄️ Cold Storage / Godown', hindi: '❄️ कोल्ड स्टोरेज / आलू' },
+                { id: 'fruit_vegetable', label: '🍎 Fruit & Veg APMC', hindi: '🍎 फल व सब्जी मंडी' },
+                { id: 'grain_mandi', label: '🌾 Grain / Pulses Mandi', hindi: '🌾 अनाज मंडी (गेहूं-धान)' },
+                { id: 'general_wholesale', label: '🏢 General Mandi Agency', hindi: '🏢 सामान्य मंडी आढ़त' }
               ].map(b => (
                 <button
                   key={b.id}
@@ -248,8 +248,7 @@ export default function AuthModal({
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                   }`}
                 >
-                  <p className="font-black">{b.label}</p>
-                  <p className="text-[9px] text-slate-500">{b.hindi}</p>
+                  <p className="font-black">{language === 'hi' ? b.hindi : b.label}</p>
                 </button>
               ))}
             </div>

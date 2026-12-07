@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, Plus, UserPlus, X, Check, User, Phone, MapPin } from 'lucide-react';
 import API from '../api';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function PartySearchSelect({
   partyType = 'all', // 'Farmer' | 'Buyer' | 'Agent' | 'all'
@@ -9,11 +10,13 @@ export default function PartySearchSelect({
   onChange,
   parties = null,
   onRefreshParties,
-  placeholder = 'पार्टी खोजें (नाम / कोड)...',
+  placeholder,
   label = '',
   required = false,
   className = ''
 }) {
+  const { t } = useLanguage();
+  const effectivePlaceholder = placeholder || t('Search party (name / code)...', 'पार्टी खोजें (नाम / कोड)...');
   const [localParties, setLocalParties] = useState([]);
   const [loading, setLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
@@ -123,7 +126,7 @@ export default function PartySearchSelect({
       e.stopPropagation();
     }
     if (!newParty.name.trim()) {
-      setFormError('पार्टी का नाम अनिवार्य है (Party Name is required)');
+      setFormError(t('Party Name is required', 'पार्टी का नाम अनिवार्य है'));
       return;
     }
 
@@ -158,7 +161,7 @@ export default function PartySearchSelect({
       setSearchQuery(newParty.name.trim());
       setShowAddModal(false);
     } catch (err) {
-      setFormError(err.message || 'पार्टी जोड़ने में विफल (Failed to save party)');
+      setFormError(err.message || t('Failed to save party', 'पार्टी जोड़ने में विफल'));
     } finally {
       setSavingParty(false);
     }
@@ -189,7 +192,7 @@ export default function PartySearchSelect({
             if (onChange) onChange(typed, exactMatch);
           }}
           onFocus={() => setIsOpen(true)}
-          placeholder={placeholder}
+          placeholder={effectivePlaceholder}
           required={required && !(value || searchQuery).trim()}
           className="w-full bg-white border border-gray-300 rounded-lg pl-9 pr-16 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-shadow shadow-sm font-medium text-gray-800"
         />
@@ -213,7 +216,7 @@ export default function PartySearchSelect({
             title="Add new party"
           >
             <Plus className="w-3 h-3" />
-            <span>नया</span>
+            <span>{t('New', 'नया')}</span>
           </button>
         </div>
       </div>
@@ -222,7 +225,7 @@ export default function PartySearchSelect({
       {isOpen && (
         <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-xl max-h-60 overflow-y-auto divide-y divide-gray-100 animate-in fade-in zoom-in-95 duration-100">
           {loading ? (
-            <div className="p-3 text-center text-xs text-gray-400">लोड हो रहा है...</div>
+            <div className="p-3 text-center text-xs text-gray-400">{t('Loading...', 'लोड हो रहा है...')}</div>
           ) : filteredParties.length > 0 ? (
             filteredParties.map((p, idx) => {
               const isSelected = (p.name || '').toLowerCase() === (value || '').toLowerCase();
@@ -255,7 +258,7 @@ export default function PartySearchSelect({
             })
           ) : (
             <div className="p-3 text-center space-y-2">
-              <p className="text-xs text-gray-500">कोई सहेजी गई पार्टी नहीं मिली (No saved match)</p>
+              <p className="text-xs text-gray-500">{t('No saved match found', 'कोई सहेजी गई पार्टी नहीं मिली')}</p>
               {searchQuery.trim() && (
                 <button
                   type="button"
@@ -266,7 +269,7 @@ export default function PartySearchSelect({
                   className="w-full inline-flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold py-1.5 px-3 rounded border border-slate-300"
                 >
                   <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Use "{searchQuery.trim()}" directly</span>
+                  <span>{t(`Use "${searchQuery.trim()}" directly`, `"${searchQuery.trim()}" सीधे उपयोग करें`)}</span>
                 </button>
               )}
               <button
@@ -275,7 +278,7 @@ export default function PartySearchSelect({
                 className="w-full inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-1.5 px-3 rounded shadow-sm"
               >
                 <UserPlus className="w-3.5 h-3.5" />
-                <span>+ "{searchQuery || 'New'}" नया पार्टी मास्टर में जोड़ें</span>
+                <span>{t(`+ Add "${searchQuery || 'New'}" to Party Master`, `+ "${searchQuery || 'New'}" नया पार्टी मास्टर में जोड़ें`)}</span>
               </button>
             </div>
           )}
@@ -295,7 +298,7 @@ export default function PartySearchSelect({
             <div className="bg-emerald-600 px-4 py-3 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <UserPlus className="w-5 h-5" />
-                <h3 className="font-bold text-sm">नया पार्टी जोड़ें (Quick Add Party)</h3>
+                <h3 className="font-bold text-sm">{t('Quick Add Party', 'नया पार्टी जोड़ें')}</h3>
               </div>
               <button
                 type="button"
@@ -325,7 +328,7 @@ export default function PartySearchSelect({
               {/* Party Type Radio Selection */}
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  पार्टी प्रकार (Party Type) *
+                  {t('Party Type *', 'पार्टी प्रकार *')}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {['Farmer', 'Buyer', 'Agent'].map((type) => (
@@ -345,7 +348,7 @@ export default function PartySearchSelect({
                         onChange={(e) => setNewParty({ ...newParty, type: e.target.value })}
                         className="sr-only"
                       />
-                      <span>{type === 'Farmer' ? 'किसान (Farmer)' : type === 'Buyer' ? 'खरीदार (Buyer)' : 'दलाल (Agent)'}</span>
+                      <span>{type === 'Farmer' ? t('Farmer', 'किसान') : type === 'Buyer' ? t('Buyer', 'खरीदार') : t('Agent', 'दलाल')}</span>
                     </label>
                   ))}
                 </div>
@@ -354,14 +357,14 @@ export default function PartySearchSelect({
               {/* Party Name */}
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  पूरा नाम (Full Name) *
+                  {t('Full Name *', 'पूरा नाम *')}
                 </label>
                 <div className="relative">
                   <User className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-2.5" />
                   <input
                     type="text"
                     required
-                    placeholder="उदा. रमेश कुमार / Aggarwal Wholesale"
+                    placeholder={t('e.g. Ramesh Kumar / Aggarwal Wholesale', 'उदा. रमेश कुमार / अग्रवाल थोक')}
                     value={newParty.name}
                     onChange={(e) => setNewParty({ ...newParty, name: e.target.value })}
                     className="w-full border border-gray-300 rounded-lg pl-8 pr-3 py-1.5 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
@@ -373,11 +376,11 @@ export default function PartySearchSelect({
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    शॉर्ट कोड (Short Code)
+                    {t('Short Code', 'शॉर्ट कोड')}
                   </label>
                   <input
                     type="text"
-                    placeholder="उदा. RMK"
+                    placeholder={t('e.g. RMK', 'उदा. RMK')}
                     value={newParty.shortCode}
                     onChange={(e) => setNewParty({ ...newParty, shortCode: e.target.value.toUpperCase() })}
                     className="w-full border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs font-mono uppercase focus:ring-2 focus:ring-emerald-500 focus:outline-none"
@@ -385,7 +388,7 @@ export default function PartySearchSelect({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    मोबाइल नंबर (Mobile)
+                    {t('Mobile', 'मोबाइल नंबर')}
                   </label>
                   <div className="relative">
                     <Phone className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-2.5" />
@@ -403,13 +406,13 @@ export default function PartySearchSelect({
               {/* City / Location */}
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  स्थान / मंडी (City / Location)
+                  {t('City / Location', 'स्थान / मंडी')}
                 </label>
                 <div className="relative">
                   <MapPin className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-2.5" />
                   <input
                     type="text"
-                    placeholder="उदा. Azadpur Mandi / Shimla"
+                    placeholder={t('e.g. Azadpur Mandi / Shimla', 'उदा. आज़ादपुर मंडी / शिमला')}
                     value={newParty.city}
                     onChange={(e) => setNewParty({ ...newParty, city: e.target.value })}
                     className="w-full border border-gray-300 rounded-lg pl-7 pr-2.5 py-1.5 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
@@ -421,7 +424,7 @@ export default function PartySearchSelect({
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-2">
                   <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    आरंभिक शेष (Opening Balance ₹)
+                    {t('Opening Balance (₹)', 'आरंभिक शेष (₹)')}
                   </label>
                   <input
                     type="number"
@@ -441,8 +444,8 @@ export default function PartySearchSelect({
                     onChange={(e) => setNewParty({ ...newParty, balanceType: e.target.value })}
                     className="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-xs bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                   >
-                    <option value="Dr">Dr (लेना)</option>
-                    <option value="Cr">Cr (देना)</option>
+                    <option value="Dr">{t('Dr (Receivable)', 'Dr (लेना)')}</option>
+                    <option value="Cr">{t('Cr (Payable)', 'Cr (देना)')}</option>
                   </select>
                 </div>
               </div>
@@ -453,7 +456,7 @@ export default function PartySearchSelect({
                   onClick={() => setShowAddModal(false)}
                   className="px-3 py-1.5 border border-gray-300 rounded-lg text-xs font-medium text-gray-700 hover:bg-gray-50"
                 >
-                  रद्द करें (Cancel)
+                  {t('Cancel', 'रद्द करें')}
                 </button>
                 <button
                   type="button"
@@ -461,7 +464,7 @@ export default function PartySearchSelect({
                   disabled={savingParty}
                   className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm transition-colors disabled:opacity-50"
                 >
-                  {savingParty ? 'जोड़ रहे हैं...' : 'पार्टी जोड़ें (Save)'}
+                  {savingParty ? t('Saving...', 'जोड़ रहे हैं...') : t('Save Party', 'पार्टी जोड़ें')}
                 </button>
               </div>
             </div>

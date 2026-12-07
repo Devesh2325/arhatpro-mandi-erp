@@ -263,12 +263,12 @@ export default function Sales() {
 
                     {/* Arrival Rate Tag */}
                     <div className="flex items-center justify-between text-xs bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100">
-                      <span className="text-gray-500">Awak Rate (आवक भाव):</span>
+                      <span className="text-gray-500">{t('Awak Rate:', 'आवक भाव:')}</span>
                       <span className="font-mono font-bold text-gray-900">
                         {Number(lot.arrival_rate) > 0 ? (
                           <span className="text-emerald-700 font-bold">₹{Number(lot.arrival_rate).toLocaleString()}/Nag</span>
                         ) : (
-                          <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[11px] font-medium">कच्ची आढ़त (Commission)</span>
+                          <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[11px] font-medium">{t('Kachchi Arhat (Commission)', 'कच्ची आढ़त (कमीशन)')}</span>
                         )}
                       </span>
                     </div>
@@ -361,12 +361,12 @@ export default function Sales() {
             <form onSubmit={handleSaleSubmit} className="p-6 space-y-4">
               <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs flex items-center justify-between">
                 <div>
-                  <span className="text-gray-500">Kisan Awak Rate (लागत भाव):</span>
+                  <span className="text-gray-500">{t('Kisan Awak Rate:', 'किसान आवक भाव:')}</span>
                   <span className="font-mono font-bold text-gray-950 ml-1.5">
                     {Number(selectedLotForSale.arrival_rate) > 0 ? (
                       <span className="text-emerald-700">₹{Number(selectedLotForSale.arrival_rate).toLocaleString()}/Nag</span>
                     ) : (
-                      <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[11px]">कच्ची आढ़त (Commission)</span>
+                      <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[11px]">{t('Kachchi Arhat (Commission)', 'कच्ची आढ़त (कमीशन)')}</span>
                     )}
                   </span>
                 </div>
@@ -398,7 +398,7 @@ export default function Sales() {
                   label={t('Select / Search Buyer *', 'खरीदार चुनें या खोजें *')}
                   required
                   value={saleForm.buyer_name}
-                  placeholder="खरीदार खोजें या नया जोड़ें..."
+                  placeholder={t('Search or add buyer...', 'खरीदार खोजें या नया जोड़ें...')}
                   onChange={(name, party) => {
                     setSaleForm(prev => ({
                       ...prev,
@@ -468,12 +468,12 @@ export default function Sales() {
               {/* Buyer Crate Dispatch & Return Tracking */}
               <div className="bg-amber-50/70 p-3 rounded-xl border border-amber-200 space-y-1.5">
                 <span className="text-[11px] font-bold text-amber-950 block">
-                  📦 Buyer Crate Dispatch & Return (खरीदार क्रेट निकासी व वापसी हिसाब)
+                  📦 {t('Buyer Crate Dispatch & Return', 'खरीदार क्रेट निकासी व वापसी हिसाब')}
                 </span>
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
                     <label className="block text-[10px] font-bold text-slate-700 mb-0.5">
-                      Crates Issued to Buyer (निकासी क्रेट)
+                      {t('Crates Issued to Buyer', 'निकासी क्रेट')}
                     </label>
                     <input
                       type="number"
@@ -485,7 +485,7 @@ export default function Sales() {
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-slate-700 mb-0.5">
-                      Empty Crates Returned (वापस प्राप्त क्रेट)
+                      {t('Empty Crates Returned', 'वापस प्राप्त क्रेट')}
                     </label>
                     <input
                       type="number"
@@ -510,7 +510,7 @@ export default function Sales() {
                 </div>
                 {Number(selectedLotForSale.arrival_rate) > 0 && parseFloat(saleForm.sale_rate) > 0 && (
                   <div className="flex justify-between text-xs pt-1 border-t border-dashed border-gray-300">
-                    <span className="text-emerald-900 font-semibold">Trading Margin (व्यापारिक मुनाफा):</span>
+                    <span className="text-emerald-900 font-semibold">{t('Trading Margin:', 'व्यापारिक मुनाफा:')}</span>
                     <span className={`font-mono font-black ${parseFloat(saleForm.sale_rate) >= Number(selectedLotForSale.arrival_rate) ? 'text-emerald-700' : 'text-rose-600'}`}>
                       ₹{((parseFloat(saleForm.sale_rate) - Number(selectedLotForSale.arrival_rate)) * (parseFloat(saleForm.bags_sold) || 0)).toLocaleString()} 
                       <span className="text-[11px] font-normal ml-1">

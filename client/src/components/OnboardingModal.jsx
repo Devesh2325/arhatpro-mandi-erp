@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useTenant } from '../context/TenantContext';
+import { useLanguage } from '../context/LanguageContext';
 import { Check, Sparkles, Sliders, ArrowRight, ShieldCheck, HelpCircle } from 'lucide-react';
 
 export default function OnboardingModal({ isOpen, onClose }) {
   const { workspaceConfig, updateWorkspaceConfig, businessPresets, activeTenant } = useTenant();
+  const { t, isHindi } = useLanguage();
   
   const [selectedCategory, setSelectedCategory] = useState('fruit_vegetable');
   const [customConfig, setCustomConfig] = useState({
@@ -68,10 +70,10 @@ export default function OnboardingModal({ isOpen, onClose }) {
             </span>
             <div>
               <h2 className="text-xl md:text-2xl font-bold tracking-tight">
-                Select Your Mandi Business Type / व्यापार श्रेणी चुनें
+                {t('Select Your Mandi Business Type', 'व्यापार श्रेणी चुनें')}
               </h2>
               <p className="text-emerald-100 text-xs md:text-sm mt-0.5">
-                Screens & fields will be personalized to your business flow. Irrelevant options will be hidden to prevent confusion.
+                {t('Screens & fields will be personalized to your business flow. Irrelevant options will be hidden to prevent confusion.', 'आपके व्यापार के अनुसार स्क्रीन व फील्ड सेट होंगे। अनावश्यक विकल्प छुपा दिए जाएंगे।')}
               </p>
             </div>
           </div>
@@ -94,7 +96,7 @@ export default function OnboardingModal({ isOpen, onClose }) {
             <div className="flex items-center justify-between mb-3">
               <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
                 <span className="w-5 h-5 bg-emerald-600 text-white rounded-full flex items-center justify-center text-[10px]">1</span>
-                Choose your Primary Business Model / अपना व्यापार मॉडल चुनें
+                {t('Choose your Primary Business Model', 'अपना व्यापार मॉडल चुनें')}
               </label>
               <span className="text-xs text-slate-500 font-medium">Click to select preset</span>
             </div>
@@ -175,7 +177,7 @@ export default function OnboardingModal({ isOpen, onClose }) {
                 className="text-xs text-emerald-700 font-bold hover:text-emerald-800 flex items-center gap-1.5"
               >
                 <Sliders className="w-3.5 h-3.5" />
-                {showAdvanced ? 'Hide Customizer' : 'Customize Options (कस्टमाइज़ करें)'}
+                {showAdvanced ? t('Hide Customizer', 'कस्टमाइज़र छुपाएं') : t('Customize Options', 'कस्टमाइज़ करें')}
               </button>
             </div>
 
@@ -232,8 +234,8 @@ export default function OnboardingModal({ isOpen, onClose }) {
                       className="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500"
                     />
                     <div className="text-xs">
-                      <span className="font-bold text-slate-800">Track Plastic Crates (क्रेट हिसाब)</span>
-                      <p className="text-slate-500 text-[11px]">Enables Crate in/out and buyer/farmer crate balances</p>
+                      <span className="font-bold text-slate-800">{t('Track Plastic Crates', 'क्रेट हिसाब')}</span>
+                      <p className="text-slate-500 text-[11px]">{t('Enables Crate in/out and buyer/farmer crate balances', 'क्रेट आवक/जावक और पार्टी क्रेट बैलेंस सक्षम करता है')}</p>
                     </div>
                   </label>
 
@@ -245,8 +247,8 @@ export default function OnboardingModal({ isOpen, onClose }) {
                       className="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500"
                     />
                     <div className="text-xs">
-                      <span className="font-bold text-slate-800">Ripening Chamber / Cold Storage (चैंबर स्टोरेज)</span>
-                      <p className="text-slate-500 text-[11px]">Enables stock storage in chambers before final sale</p>
+                      <span className="font-bold text-slate-800">{t('Ripening Chamber / Cold Storage', 'चैंबर स्टोरेज')}</span>
+                      <p className="text-slate-500 text-[11px]">{t('Enables stock storage in chambers before final sale', 'बिक्री से पहले चैंबर में स्टॉक स्टोरेज सक्षम करता है')}</p>
                     </div>
                   </label>
 
@@ -258,8 +260,8 @@ export default function OnboardingModal({ isOpen, onClose }) {
                       className="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500"
                     />
                     <div className="text-xs">
-                      <span className="font-bold text-slate-800">Driver & Transporter Freight (चालक व भाड़ा)</span>
-                      <p className="text-slate-500 text-[11px]">Enables vehicle freight advance, driver balance, and driver ledger</p>
+                      <span className="font-bold text-slate-800">{t('Driver & Transporter Freight', 'चालक व भाड़ा')}</span>
+                      <p className="text-slate-500 text-[11px]">{t('Enables vehicle freight advance, driver balance, and driver ledger', 'गाड़ी भाड़ा पेशगी, चालक शेष और चालक खाता सक्षम करता है')}</p>
                     </div>
                   </label>
 
@@ -271,35 +273,35 @@ export default function OnboardingModal({ isOpen, onClose }) {
                       className="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500"
                     />
                     <div className="text-xs">
-                      <span className="font-bold text-slate-800">Agent / Broker Selection (दलाल / एजेंट)</span>
-                      <p className="text-slate-500 text-[11px]">Allows assigning third-party commission agents</p>
+                      <span className="font-bold text-slate-800">{t('Agent / Broker Selection', 'दलाल / एजेंट')}</span>
+                      <p className="text-slate-500 text-[11px]">{t('Allows assigning third-party commission agents', 'दलाल या एजेंट जोड़ने की सुविधा देता है')}</p>
                     </div>
                   </label>
                 </div>
 
                 <div className="space-y-3">
-                  <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Defaults & Units:</h4>
+                  <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">{t('Defaults & Units:', 'डिफ़ॉल्ट व इकाई:')}</h4>
                   
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Default Unit / मुख्य इकाई:
+                      {t('Default Unit:', 'मुख्य इकाई:')}
                     </label>
                     <select
                       value={customConfig.defaultUnit || 'Box (20kg)'}
                       onChange={(e) => setCustomConfig(prev => ({ ...prev, defaultUnit: e.target.value }))}
                       className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     >
-                      <option value="Banana Crate (15kg)">Banana Crate (केला क्रेट - 15kg)</option>
-                      <option value="Sack (50kg)">Sack / Bora (बोरी - 50kg)</option>
-                      <option value="Quintal (क्विंटल)">Quintal (क्विंटल - 100kg)</option>
-                      <option value="Box (20kg)">Box (पेटी / बॉक्स - 20kg)</option>
-                      <option value="Kg">Kilogram (किलो)</option>
+                      <option value="Banana Crate (15kg)">{t('Banana Crate (15kg)', 'केला क्रेट (15kg)')}</option>
+                      <option value="Sack (50kg)">{t('Sack / Bora (50kg)', 'बोरी (50kg)')}</option>
+                      <option value="Quintal (100kg)">{t('Quintal (100kg)', 'क्विंटल (100kg)')}</option>
+                      <option value="Box (20kg)">{t('Box (20kg)', 'पेटी / बॉक्स (20kg)')}</option>
+                      <option value="Kg">{t('Kilogram (Kg)', 'किलो (Kg)')}</option>
                     </select>
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Primary Entry Flow / मुख्य एंट्री पेज:
+                      {t('Primary Entry Flow:', 'मुख्य एंट्री पेज:')}
                     </label>
                     <select
                       value={customConfig.primaryFlow || 'quick-trade'}

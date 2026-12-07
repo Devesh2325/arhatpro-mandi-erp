@@ -1087,7 +1087,7 @@ export default function Reports() {
                           {arrRate > 0 ? (
                             <span className="font-bold text-emerald-800">₹{arrRate.toLocaleString()}</span>
                           ) : (
-                            <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[10px] font-medium">कच्ची आढ़त</span>
+                            <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[10px] font-medium">{t('Kachchi Arhat', 'कच्ची आढ़त')}</span>
                           )}
                         </td>
                         <td className="p-3 text-right font-mono font-bold text-slate-900">
@@ -1150,7 +1150,7 @@ export default function Reports() {
                 </span>
               </div>
               <p className="text-slate-500 text-[11px] mt-0.5">
-                {t('Compare Kisan Inward Rate (खरीद दर) against Buyer Sale Rate (बिक्री दर) with net realized trading profit per lot and split sale.', 'किसान खरीद भाव (आवक दर) तथा खरीदार बिक्री भाव की तुलना और प्रति लॉट/सौदा शुद्ध मुनाफा विश्लेषण।')}
+                {t('Compare Kisan Inward Rate against Buyer Sale Rate with net realized trading profit per lot and split sale.', 'किसान खरीद भाव (आवक दर) तथा खरीदार बिक्री भाव की तुलना और प्रति लॉट/सौदा शुद्ध मुनाफा विश्लेषण।')}
               </p>
             </div>
           </div>
@@ -1259,7 +1259,7 @@ export default function Reports() {
                           {arrivalRate > 0 ? (
                             <span className="font-bold text-slate-900">₹{arrivalRate.toLocaleString()}</span>
                           ) : (
-                            <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[10px] font-medium">कच्ची आढ़त</span>
+                            <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[10px] font-medium">{t('Kachchi Arhat', 'कच्ची आढ़त')}</span>
                           )}
                         </td>
                         <td className="p-3 text-right font-mono text-slate-700">

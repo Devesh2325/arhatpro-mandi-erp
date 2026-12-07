@@ -229,7 +229,7 @@ export default function BahiKhata() {
 
   // Journal options helper (Cash in Hand, Bank, and all Ledger Accounts)
   const journalAccountOptions = [
-    { id: 'Cash in Hand (रोकड़ बही)', name: 'Cash in Hand (रोकड़ बही)', type: 'Cash' },
+    { id: 'Cash in Hand (रोकड़ बही)', name: t('Cash in Hand', 'रोकड़ बही (नकद)'), type: 'Cash' },
     { id: 'Bank / Online Account', name: 'Bank / Online Account', type: 'Bank' },
     ...accounts.map(a => ({ id: a.name, name: a.name, type: a.account_type || 'Ledger' }))
   ];
@@ -577,7 +577,7 @@ export default function BahiKhata() {
                               <span className={`px-2 py-0.5 rounded text-xs ${
                                 cBal > 0 ? 'bg-amber-100 text-amber-900' : cBal < 0 ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-500'
                               }`}>
-                                {cBal !== 0 ? `${Math.abs(cBal)} 📦 ${cBal > 0 ? (acc.account_type === 'Buyer' ? 'लेना' : 'देना') : ''}` : '0 Nil'}
+                                {cBal !== 0 ? `${Math.abs(cBal)} 📦 ${cBal > 0 ? (acc.account_type === 'Buyer' ? t('Due', 'लेना') : t('Held', 'देना')) : ''}` : '0 Nil'}
                               </span>
                             </td>
                           )}
@@ -600,9 +600,9 @@ export default function BahiKhata() {
                                   setShowPaymentModal(true);
                                 }}
                                 className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 rounded-lg text-xs font-bold transition-colors cursor-pointer"
-                                title="वसूली / Receive Payment from Buyer"
+                                title={t('Receive Payment from Buyer', 'वसूली / खरीदार से भुगतान लें')}
                               >
-                                + वसूली (Pay)
+                                + {t('Receive Pay', 'वसूली')}
                               </button>
                             ) : (
                               <span className="text-[10px] text-gray-400">—</span>
@@ -640,7 +640,7 @@ export default function BahiKhata() {
                 <span className="text-2xl font-black text-rose-600 font-mono mt-1 block">
                   {(cratesData.summary?.totalCratesWithBuyers || 0).toLocaleString()} 📦
                 </span>
-                <span className="text-[10px] text-rose-500 mt-1 block font-bold">{t('To be recovered (लेना है)', 'वसूली योग्य (लेना है)')}</span>
+                <span className="text-[10px] text-rose-500 mt-1 block font-bold">{t('To be recovered', 'वसूली योग्य (लेना है)')}</span>
               </div>
               <span className="text-3xl p-2 bg-rose-50 rounded-2xl border border-rose-100">🛒</span>
             </div>
@@ -651,7 +651,7 @@ export default function BahiKhata() {
                 <span className="text-2xl font-black text-emerald-600 font-mono mt-1 block">
                   {(cratesData.summary?.totalCratesWithFarmers || 0).toLocaleString()} 📦
                 </span>
-                <span className="text-[10px] text-emerald-600 mt-1 block font-bold">{t('Grower crates held (देना है)', 'किसान अमानत (देना है)')}</span>
+                <span className="text-[10px] text-emerald-600 mt-1 block font-bold">{t('Grower crates held', 'किसान अमानत (देना है)')}</span>
               </div>
               <span className="text-3xl p-2 bg-emerald-50 rounded-2xl border border-emerald-100">🌾</span>
             </div>
@@ -674,9 +674,9 @@ export default function BahiKhata() {
               <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{t('Filter', 'फिल्टर')}:</span>
               {[
                 { id: 'ALL', label: t('All Parties & Drivers', 'सभी (पार्टी व चालक)') },
-                { id: 'BUYER', label: t('Buyers (खरीदार)', 'खरीदार (लेना है)') },
-                { id: 'FARMER', label: t('Farmers (किसान)', 'किसान (देना है)') },
-                { id: 'DRIVER', label: t('Drivers (चालक)', 'चालक') }
+                { id: 'BUYER', label: t('Buyers', 'खरीदार (लेना है)') },
+                { id: 'FARMER', label: t('Farmers', 'किसान (देना है)') },
+                { id: 'DRIVER', label: t('Drivers', 'चालक') }
               ].map(f => (
                 <button
                   key={f.id}
@@ -719,7 +719,7 @@ export default function BahiKhata() {
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
             <div className="p-3.5 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <span>📦 Mandi & Store Party Crate Ledger (पार्टी क्रेट हिसाब)</span>
+                <span>📦 {t('Mandi & Store Party Crate Ledger', 'पार्टी क्रेट हिसाब')}</span>
               </span>
               <span className="text-[11px] text-slate-400 font-medium">
                 {t('Banana & Cold Storage Crate Tracking', 'केला व फल स्टोर क्रेट शेष')}
@@ -732,8 +732,8 @@ export default function BahiKhata() {
                   <th className="py-3 px-4">{t('Party / Driver Name', 'नाम (पार्टी / चालक)')}</th>
                   <th className="py-3 px-4">{t('Type', 'प्रकार')}</th>
                   <th className="py-3 px-4">{t('Contact / Vehicle', 'संपर्क / गाड़ी नं.')}</th>
-                  <th className="py-3 px-4 text-right">{t('Crates In (आवक)', 'कुल प्राप्त (आवक)')}</th>
-                  <th className="py-3 px-4 text-right">{t('Crates Out (जावक)', 'कुल दी / लौटाई (जावक)')}</th>
+                  <th className="py-3 px-4 text-right">{t('Crates In', 'कुल प्राप्त (आवक)')}</th>
+                  <th className="py-3 px-4 text-right">{t('Crates Out', 'कुल दी / लौटाई (जावक)')}</th>
                   <th className="py-3 px-4 text-right">{t('Net Crate Balance', 'बाकी क्रेट (शेष)')}</th>
                   <th className="py-3 px-4 text-center">{t('Status', 'स्थिति')}</th>
                   <th className="py-3 px-4 text-center">{t('Action', 'कार्य')}</th>
@@ -802,7 +802,7 @@ export default function BahiKhata() {
                           <td className="py-3 px-4 text-right font-mono font-bold text-slate-700">{row.cratesGiven || 0}</td>
                           <td className="py-3 px-4 text-right font-mono font-black text-sm">
                             <span className={net > 0 ? 'text-amber-800' : net < 0 ? 'text-rose-600' : 'text-slate-400'}>
-                              {Math.abs(net)} Crates {net > 0 ? (row.type === 'Buyer' ? 'बाकी (लेना)' : 'बाकी (देना)') : ''}
+                              {Math.abs(net)} Crates {net > 0 ? (row.type === 'Buyer' ? t('Due (Receivable)', 'बाकी (लेना)') : t('Held (Payable)', 'बाकी (देना)')) : ''}
                             </span>
                           </td>
                           <td className="py-3 px-4 text-center">
@@ -810,11 +810,11 @@ export default function BahiKhata() {
                               <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                                 row.type === 'Buyer' ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-amber-50 text-amber-800 border border-amber-200'
                               }`}>
-                                {row.type === 'Buyer' ? 'उधारी बाकी (लेना)' : 'जमा अमानत (देना)'}
+                                {row.type === 'Buyer' ? t('Receivable Due', 'उधारी बाकी (लेना)') : t('Deposit Held', 'जमा अमानत (देना)')}
                               </span>
                             ) : (
                               <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                चुकता (Nil)
+                                {t('Settled (Nil)', 'चुकता (Nil)')}
                               </span>
                             )}
                           </td>
@@ -837,7 +837,7 @@ export default function BahiKhata() {
                               }}
                               className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-[11px] font-bold cursor-pointer"
                             >
-                              {row.type === 'Buyer' ? 'वापसी लें 📥' : 'वापस दें 📤'}
+                              {row.type === 'Buyer' ? t('Take Return 📥', 'वापसी लें 📥') : t('Return Back 📤', 'वापस दें 📤')}
                             </button>
                           </td>
                         </tr>
@@ -854,7 +854,7 @@ export default function BahiKhata() {
             <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
               <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                  📋 Recent Crate Movement Audit (हालिया क्रेट वाउचर लेनदेन)
+                  📋 {t('Recent Crate Movement Audit', 'हालिया क्रेट वाउचर लेनदेन')}
                 </span>
                 <span className="text-[11px] text-slate-400">Latest 50 movements</span>
               </div>
@@ -940,7 +940,7 @@ export default function BahiKhata() {
                 <span className="text-2xl font-black text-rose-600 font-mono mt-1 block">
                   ₹{(driversData.summary?.totalBalanceDue || 0).toLocaleString('en-IN')}
                 </span>
-                <span className="text-[10px] text-rose-600 mt-1 block font-bold">{t('Outstanding Payable (देना है)', 'चालक बाकी (देना है)')}</span>
+                <span className="text-[10px] text-rose-600 mt-1 block font-bold">{t('Outstanding Payable', 'चालक बाकी (देना है)')}</span>
               </div>
               <span className="text-3xl p-2 bg-rose-50 rounded-2xl border border-rose-100">⏳</span>
             </div>
@@ -978,11 +978,11 @@ export default function BahiKhata() {
                 <tr>
                   <th className="py-3 px-4">{t('Vehicle & Driver', 'गाड़ी नं. व चालक')}</th>
                   <th className="py-3 px-4">{t('Contact Phone', 'मोबाइल')}</th>
-                  <th className="py-3 px-4 text-center">{t('Trips', 'फेरे (Trips)')}</th>
+                  <th className="py-3 px-4 text-center">{t('Trips', 'फेरे')}</th>
                   <th className="py-3 px-4 text-right">{t('Total Freight (₹)', 'कुल भाड़ा (₹)')}</th>
                   <th className="py-3 px-4 text-right">{t('Paid Freight (₹)', 'चुकाया भाड़ा (₹)')}</th>
                   <th className="py-3 px-4 text-right">{t('Balance Due (₹)', 'शेष भाड़ा बाकी (₹)')}</th>
-                  <th className="py-3 px-4 text-center">{t('Driver Crates (बाकी क्रेट)', 'चालक पास क्रेट')}</th>
+                  <th className="py-3 px-4 text-center">{t('Driver Crates', 'चालक पास क्रेट')}</th>
                   <th className="py-3 px-4 text-center">{t('Action', 'कार्य')}</th>
                 </tr>
               </thead>
@@ -1026,7 +1026,7 @@ export default function BahiKhata() {
                             </td>
                             <td className="py-3 px-4 text-right font-mono font-black text-sm">
                               <span className={isDue ? 'text-rose-600' : 'text-slate-400'}>
-                                ₹{(driver.freightBalance || 0).toLocaleString('en-IN')} {isDue ? 'देय' : 'Nil'}
+                                ₹{(driver.freightBalance || 0).toLocaleString('en-IN')} {isDue ? t('Due', 'देय') : 'Nil'}
                               </span>
                             </td>
                             <td className="py-3 px-4 text-center font-mono font-bold">
@@ -1047,7 +1047,7 @@ export default function BahiKhata() {
                                   }}
                                   className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold cursor-pointer shadow-xs"
                                 >
-                                  भुगतान 💳
+                                  {t('Pay 💳', 'भुगतान 💳')}
                                 </button>
                                 <button
                                   type="button"
@@ -1164,7 +1164,7 @@ export default function BahiKhata() {
 
           <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
             <div className="p-4 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-gray-600">Daily Rokad Transactions / रोकड़ बही</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-gray-600">{t('Daily Rokad Transactions', 'दैनिक रोकड़ बही')}</span>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setShowOpeningCashModal(true)}
@@ -1238,7 +1238,7 @@ export default function BahiKhata() {
           <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h3 className="text-base font-bold text-indigo-950 flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-indigo-600" /> {t('Double-Entry General Journal (रोजनामचा)', 'द्वि-प्रविष्टि रोजनामचा (General Journal)')}
+                <ShieldCheck className="w-5 h-5 text-indigo-600" /> {t('Double-Entry General Journal', 'द्वि-प्रविष्टि रोजनामचा')}
               </h3>
               <p className="text-xs text-indigo-800 mt-1 max-w-2xl leading-relaxed">
                 {t(
@@ -1301,8 +1301,8 @@ export default function BahiKhata() {
                 <tr>
                   <th className="py-3.5 px-4">Voucher No</th>
                   <th className="py-3.5 px-4">Date</th>
-                  <th className="py-3.5 px-4">Debit Account (नाम / Dr)</th>
-                  <th className="py-3.5 px-4">Credit Account (जमा / Cr)</th>
+                  <th className="py-3.5 px-4">{t('Debit Account (Dr)', 'डेबिट खाता (नाम / Dr)')}</th>
+                  <th className="py-3.5 px-4">{t('Credit Account (Cr)', 'क्रेडिट खाता (जमा / Cr)')}</th>
                   <th className="py-3.5 px-4">Narration / Trade Ref</th>
                   <th className="py-3.5 px-4 text-right">Amount (₹)</th>
                   <th className="py-3.5 px-4 text-center">Type</th>
@@ -1360,7 +1360,7 @@ export default function BahiKhata() {
               <div className="flex items-center gap-2">
                 <Scale className="w-6 h-6 text-emerald-300" />
                 <h3 className="text-xl font-bold tracking-tight">
-                  {t('Mandi Trial Balance (तलपट)', 'मंडी तलपट (Trial Balance - Dr = Cr)')}
+                  {t('Mandi Trial Balance', 'मंडी तलपट (Dr = Cr)')}
                 </h3>
               </div>
               <p className="text-emerald-200 text-xs mt-1">
@@ -1379,7 +1379,7 @@ export default function BahiKhata() {
                 trialBalance?.isBalanced ? 'bg-emerald-500/30 text-emerald-100 border border-emerald-400' : 'bg-rose-500/40 text-rose-100 border border-rose-400'
               }`}>
                 <CheckCircle className="w-4 h-4" />
-                {trialBalance?.isBalanced ? 'Dr = Cr Equilibrium Balanced (संतुलित)' : 'Unbalanced Difference'}
+                {trialBalance?.isBalanced ? t('Dr = Cr Equilibrium Balanced', 'Dr = Cr संतुलित') : t('Unbalanced Difference', 'असंतुलित अंतर')}
               </div>
               <button
                 onClick={() => {
@@ -1414,11 +1414,11 @@ export default function BahiKhata() {
             <table className="w-full text-left text-xs sm:text-sm text-slate-700">
               <thead className="bg-slate-100 text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
                 <tr>
-                  <th className="py-3 px-4 w-20">Code</th>
-                  <th className="py-3 px-4">Account Particulars (खाता विवरण)</th>
-                  <th className="py-3 px-4">Account Group (समूह)</th>
-                  <th className="py-3 px-4 text-right">Debit (नाम / Dr ₹)</th>
-                  <th className="py-3 px-4 text-right">Credit (जमा / Cr ₹)</th>
+                  <th className="py-3 px-4 w-20">{t('Code', 'कोड')}</th>
+                  <th className="py-3 px-4">{t('Account Particulars', 'खाता विवरण')}</th>
+                  <th className="py-3 px-4">{t('Account Group', 'समूह')}</th>
+                  <th className="py-3 px-4 text-right">{t('Debit (Dr ₹)', 'डेबिट (नाम / Dr ₹)')}</th>
+                  <th className="py-3 px-4 text-right">{t('Credit (Cr ₹)', 'क्रेडिट (जमा / Cr ₹)')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-sans">
@@ -1490,7 +1490,7 @@ export default function BahiKhata() {
                   <tr>
                     <td className="py-4 px-4 font-mono text-slate-400">TOTAL</td>
                     <td colSpan="2" className="py-4 px-4 uppercase tracking-wider">
-                      Grand Total (कुल योग - Dr = Cr Equilibrium)
+                      {t('Grand Total (Dr = Cr Equilibrium)', 'कुल योग (Dr = Cr संतुलन)')}
                     </td>
                     <td className="py-4 px-4 text-right font-mono text-emerald-400 text-base">
                       ₹{trialBalance.totalDebit?.toLocaleString()}
@@ -1534,7 +1534,7 @@ export default function BahiKhata() {
                 balanceSheet?.isBalanced ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
               }`}>
                 <CheckCircle className="w-4 h-4" />
-                {balanceSheet?.isBalanced ? 'Tally Balanced (संतुलित)' : 'Review Required'}
+                {balanceSheet?.isBalanced ? t('Tally Balanced', 'संतुलित') : t('Review Required', 'जांच आवश्यक')}
               </div>
               <button
                 onClick={() => {
@@ -1574,16 +1574,16 @@ export default function BahiKhata() {
               <div>
                 <div className="bg-rose-50/80 px-5 py-3.5 border-b border-rose-100 flex items-center justify-between">
                   <span className="font-black text-rose-950 text-sm uppercase tracking-wider">
-                    {t('Liabilities & Capital', 'देनदारियां और पूंजी (Liabilities & Equity)')}
+                    {t('Liabilities & Capital', 'देनदारियां और पूंजी')}
                   </span>
-                  <span className="text-xs text-rose-800 font-bold">दायित्व पक्ष</span>
+                  <span className="text-xs text-rose-800 font-bold">{t('Liabilities Side', 'दायित्व पक्ष')}</span>
                 </div>
 
                 <div className="p-5 space-y-5">
                   {/* Current Liabilities */}
                   <div>
                     <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-2">
-                      1. Current Liabilities (चालू देनदारियां)
+                      1. {t('Current Liabilities', 'चालू देनदारियां')}
                     </h4>
                     <div className="divide-y divide-slate-100">
                       {(balanceSheet?.liabilities?.currentLiabilities || []).map((item, idx) => (
@@ -1605,7 +1605,7 @@ export default function BahiKhata() {
                   {/* Owner's Capital & Equity */}
                   <div>
                     <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-2">
-                      2. Capital & Retained Earnings (मालिक की पूंजी व संचित लाभ)
+                      2. {t('Capital & Retained Earnings', 'मालिक की पूंजी व संचित लाभ')}
                     </h4>
                     <div className="divide-y divide-slate-100">
                       {(balanceSheet?.equity?.capital || []).map((item, idx) => (
@@ -1628,7 +1628,7 @@ export default function BahiKhata() {
 
               {/* Liabilities Total Footer */}
               <div className="bg-slate-900 text-white p-4 flex justify-between items-center border-t border-slate-900">
-                <span className="font-black text-xs uppercase tracking-wider">Total Liabilities & Equity (कुल देनदारियां)</span>
+                <span className="font-black text-xs uppercase tracking-wider">{t('Total Liabilities & Equity', 'कुल देनदारियां व पूंजी')}</span>
                 <span className="font-mono font-black text-base text-rose-300">
                   ₹{(balanceSheet?.totalLiabilitiesAndEquity || 0).toLocaleString()}
                 </span>
@@ -1640,16 +1640,16 @@ export default function BahiKhata() {
               <div>
                 <div className="bg-emerald-50/80 px-5 py-3.5 border-b border-emerald-100 flex items-center justify-between">
                   <span className="font-black text-emerald-950 text-sm uppercase tracking-wider">
-                    {t('Assets & Inventory', 'संपत्तियां व स्टॉक (Assets & Inventory)')}
+                    {t('Assets & Inventory', 'संपत्तियां व स्टॉक')}
                   </span>
-                  <span className="text-xs text-emerald-800 font-bold">संपत्ति पक्ष</span>
+                  <span className="text-xs text-emerald-800 font-bold">{t('Assets Side', 'संपत्ति पक्ष')}</span>
                 </div>
 
                 <div className="p-5 space-y-5">
                   {/* Current Assets */}
                   <div>
                     <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-2">
-                      1. Current Assets (चालू परिसंपत्तियां)
+                      1. {t('Current Assets', 'चालू परिसंपत्तियां')}
                     </h4>
                     <div className="divide-y divide-slate-100">
                       {(balanceSheet?.assets?.currentAssets || []).map((item, idx) => (
@@ -1671,7 +1671,7 @@ export default function BahiKhata() {
                   {/* Fixed Assets */}
                   <div>
                     <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-2">
-                      2. Fixed / Mandi Assets (स्थाई परिसंपत्तियां)
+                      2. {t('Fixed / Mandi Assets', 'स्थाई परिसंपत्तियां')}
                     </h4>
                     <div className="divide-y divide-slate-100">
                       {(balanceSheet?.assets?.fixedAssets || []).map((item, idx) => (
@@ -1694,7 +1694,7 @@ export default function BahiKhata() {
 
               {/* Assets Total Footer */}
               <div className="bg-slate-900 text-white p-4 flex justify-between items-center border-t border-slate-900">
-                <span className="font-black text-xs uppercase tracking-wider">Total Assets (कुल संपत्तियां)</span>
+                <span className="font-black text-xs uppercase tracking-wider">{t('Total Assets', 'कुल संपत्तियां')}</span>
                 <span className="font-mono font-black text-base text-emerald-400">
                   ₹{(balanceSheet?.totalAssets || 0).toLocaleString()}
                 </span>
@@ -2007,7 +2007,7 @@ export default function BahiKhata() {
                   type="submit"
                   className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-sm cursor-pointer"
                 >
-                  Save (सुरक्षित करें)
+                  {t('Save', 'सुरक्षित करें')}
                 </button>
               </div>
             </form>
@@ -2044,7 +2044,7 @@ export default function BahiKhata() {
                   >
                     {driversData.drivers.map((d, i) => (
                       <option key={d.truckNo || i} value={d.truckNo}>
-                        {d.truckNo} — {d.driverName} (बाकी ₹{d.freightBalance?.toLocaleString()})
+                        {d.truckNo} — {d.driverName} ({t('Due', 'बाकी')} ₹{d.freightBalance?.toLocaleString()})
                       </option>
                     ))}
                   </select>
@@ -2091,11 +2091,11 @@ export default function BahiKhata() {
                   onChange={(e) => setDriverPaymentForm({ ...driverPaymentForm, paymentMode: e.target.value })}
                   className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
                 >
-                  <option value="Cash">💵 Cash in Hand / Rokad (रोकड़ बही से)</option>
-                  <option value="Bank / UPI">📱 Bank Transfer / UPI (बैंक खाता)</option>
-                  <option value="Cheque">📜 Cheque (चेक)</option>
+                  <option value="Cash">💵 {t('Cash in Hand / Rokad', 'रोकड़ बही से')}</option>
+                  <option value="Bank / UPI">📱 {t('Bank Transfer / UPI', 'बैंक खाता / UPI')}</option>
+                  <option value="Cheque">📜 {t('Cheque', 'चेक')}</option>
                 </select>
-                <span className="text-[10px] text-slate-400 mt-1 block">नकद भुगतान स्वतः रोकड़ बही (Cashbook) में खर्च दर्ज करेगा।</span>
+                <span className="text-[10px] text-slate-400 mt-1 block">{t('Cash payment automatically logs an expense in Rokad Cashbook.', 'नकद भुगतान स्वतः रोकड़ बही में खर्च दर्ज करेगा।')}</span>
               </div>
 
               <div>
@@ -2124,7 +2124,7 @@ export default function BahiKhata() {
                   disabled={submitting}
                   className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
                 >
-                  {submitting ? 'Processing...' : 'Confirm Freight Payment (पुष्टि करें)'}
+                  {submitting ? t('Processing...', 'प्रक्रिया जारी...') : t('Confirm Freight Payment', 'भुगतान की पुष्टि करें')}
                 </button>
               </div>
             </form>
@@ -2184,11 +2184,11 @@ export default function BahiKhata() {
                   onChange={(e) => setPaymentForm({ ...paymentForm, paymentMode: e.target.value })}
                   className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
                 >
-                  <option value="Cash">💵 Cash in Hand / Counter Rokad (गल्ला रोकड़ आवक)</option>
-                  <option value="Bank / UPI">📱 Bank Transfer / UPI / QR (सीधा बैंक खाता)</option>
-                  <option value="Cheque">📜 Cheque (चेक)</option>
+                  <option value="Cash">💵 {t('Cash in Hand / Counter Rokad', 'गल्ला रोकड़ आवक')}</option>
+                  <option value="Bank / UPI">📱 {t('Bank Transfer / UPI / QR', 'सीधा बैंक खाता / UPI')}</option>
+                  <option value="Cheque">📜 {t('Cheque', 'चेक')}</option>
                 </select>
-                <span className="text-[10px] text-slate-400 mt-1 block">नकद प्राप्ति स्वतः रोकड़ बही (Cashbook) में जमा दर्ज होगी।</span>
+                <span className="text-[10px] text-slate-400 mt-1 block">{t('Cash receipt automatically logs a deposit in Rokad Cashbook.', 'नकद प्राप्ति स्वतः रोकड़ बही में जमा दर्ज होगी।')}</span>
               </div>
 
               <div>
@@ -2217,7 +2217,7 @@ export default function BahiKhata() {
                   disabled={submitting}
                   className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
                 >
-                  {submitting ? 'Recording...' : 'Record Payment (वसूली दर्ज करें)'}
+                  {submitting ? t('Recording...', 'दर्ज हो रहा है...') : t('Record Payment', 'वसूली दर्ज करें')}
                 </button>
               </div>
             </form>
@@ -2241,7 +2241,7 @@ export default function BahiKhata() {
             <form onSubmit={handleCrateMovementSubmit} className="p-5 space-y-3.5 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">{t('Date (दिनांक) *', 'दिनांक *')}</label>
+                  <label className="block font-bold text-slate-700 mb-1">{t('Date *', 'दिनांक *')}</label>
                   <input
                     type="date"
                     required
@@ -2297,9 +2297,9 @@ export default function BahiKhata() {
                     onChange={(e) => setCrateForm({ ...crateForm, partyType: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-amber-500 outline-none"
                   >
-                    <option value="Buyer">🛒 Buyer / Wholesale Trader (खरीदार)</option>
-                    <option value="Farmer">🌾 Farmer / Grower Supplier (किसान)</option>
-                    <option value="Agent">🤝 Commission Agent (आढ़ती)</option>
+                    <option value="Buyer">🛒 {t('Buyer / Wholesale Trader', 'खरीदार / व्यापारी')}</option>
+                    <option value="Farmer">🌾 {t('Farmer / Grower Supplier', 'किसान / उत्पादक')}</option>
+                    <option value="Agent">🤝 {t('Commission Agent', 'आढ़ती / दलाल')}</option>
                   </select>
                 </div>
               )}
@@ -2312,8 +2312,8 @@ export default function BahiKhata() {
                     onChange={(e) => setCrateForm({ ...crateForm, movementType: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl font-black bg-white focus:ring-2 focus:ring-amber-500 outline-none"
                   >
-                    <option value="RECEIVED">📥 Received / Inward (प्राप्त क्रेट)</option>
-                    <option value="GIVEN">📤 Issued / Returned (दी गई क्रेट)</option>
+                    <option value="RECEIVED">📥 {t('Received / Inward', 'प्राप्त क्रेट (आवक)')}</option>
+                    <option value="GIVEN">📤 {t('Issued / Returned', 'दी गई क्रेट (जावक)')}</option>
                   </select>
                 </div>
                 <div>
@@ -2337,10 +2337,10 @@ export default function BahiKhata() {
                   onChange={(e) => setCrateForm({ ...crateForm, referenceType: e.target.value })}
                   className="w-full px-3 py-2 border border-slate-300 rounded-xl font-medium bg-white focus:ring-2 focus:ring-amber-500 outline-none"
                 >
-                  <option value="empty_return">🔄 Empty Crate Return (खाली क्रेट वापसी)</option>
-                  <option value="manual_adjustment">📝 Manual Crate Adjustment (समायोजन)</option>
-                  <option value="new_issue">📦 New Crates Dispatched (नई क्रेट निकासी)</option>
-                  <option value="damage_loss">⚠️ Damage / Breakage Loss (टूट-फूट)</option>
+                  <option value="empty_return">🔄 {t('Empty Crate Return', 'खाली क्रेट वापसी')}</option>
+                  <option value="manual_adjustment">📝 {t('Manual Crate Adjustment', 'समायोजन')}</option>
+                  <option value="new_issue">📦 {t('New Crates Dispatched', 'नई क्रेट निकासी')}</option>
+                  <option value="damage_loss">⚠️ {t('Damage / Breakage Loss', 'टूट-फूट')}</option>
                 </select>
               </div>
 
@@ -2348,7 +2348,7 @@ export default function BahiKhata() {
                 <label className="block font-bold text-slate-700 mb-1">{t('Challan / Remarks', 'चालान नं. / टिप्पणी')}</label>
                 <input
                   type="text"
-                  placeholder="उदा. Challan #104 - 50 empty crates returned"
+                  placeholder={t('e.g. Challan #104 - 50 empty crates returned', 'उदा. चालान #104 - 50 खाली क्रेट वापस')}
                   value={crateForm.notes}
                   onChange={(e) => setCrateForm({ ...crateForm, notes: e.target.value })}
                   className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none"
@@ -2368,7 +2368,7 @@ export default function BahiKhata() {
                   disabled={submitting}
                   className="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold shadow-xs cursor-pointer"
                 >
-                  {submitting ? 'Saving...' : 'Save Crate Voucher (सुरक्षित करें)'}
+                  {submitting ? t('Saving...', 'सुरक्षित हो रहा है...') : t('Save Crate Voucher', 'क्रेट वाउचर सुरक्षित करें')}
                 </button>
               </div>
             </form>

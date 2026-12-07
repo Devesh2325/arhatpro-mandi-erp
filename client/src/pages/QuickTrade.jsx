@@ -413,7 +413,7 @@ export default function QuickTrade() {
               <div>
                 <label className="font-bold text-slate-800 text-xs block mb-1 flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-emerald-700" />
-                  {t('Entry Date (सौदा दिनांक) *', 'सौदा दिनांक *')}
+                  {t('Entry Date *', 'सौदा दिनांक *')}
                 </label>
                 <input
                   type="date"
@@ -454,7 +454,7 @@ export default function QuickTrade() {
                 >
                   <div>
                     <span className="font-black">⚡ Direct Yard Auction / Phad</span>
-                    <span className="text-[10px] text-slate-500 block">सीधी मंडी नीलामी व बिक्री</span>
+                    <span className="text-[10px] text-slate-500 block">{t('Direct Mandi Auction & Sale', 'सीधी मंडी नीलामी व बिक्री')}</span>
                   </div>
                   {inwardType === 'direct' && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
                 </button>
@@ -471,7 +471,7 @@ export default function QuickTrade() {
                   >
                     <div>
                       <span className="font-black">❄️ Storage / Ripening Chamber</span>
-                      <span className="text-[10px] text-slate-500 block">स्टोरेज / राइपनिंग चैंबर (Banana/Cold Store)</span>
+                      <span className="text-[10px] text-slate-500 block">{t('Storage / Ripening Chamber (Banana / Cold Store)', 'स्टोरेज / राइपनिंग चैंबर (केला/कोल्ड स्टोर)')}</span>
                     </div>
                     {inwardType === 'storage' && <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0" />}
                   </button>
@@ -499,7 +499,7 @@ export default function QuickTrade() {
           <div className="p-4 bg-slate-50/70 rounded-2xl border border-slate-200 space-y-3">
             <span className="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
               <Truck className="w-4 h-4 text-emerald-700" />
-              <span>{t('Transporter & Driver Freight Head (चालक व गाड़ी भाड़ा)', 'चालक व गाड़ी भाड़ा')}</span>
+              <span>{t('Transporter & Driver Freight Head', 'चालक व गाड़ी भाड़ा')}</span>
             </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -570,9 +570,9 @@ export default function QuickTrade() {
                   onChange={(e) => setFreightPaymentMode(e.target.value)}
                   className="w-full p-2 border border-slate-300 rounded-xl font-bold bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none text-xs"
                 >
-                  <option value="cash">💵 Cash / Rokad (रोकड़ से दिया)</option>
-                  <option value="driver_ledger">🚚 Driver Ledger (चालक खाता बाकी)</option>
-                  <option value="deduct_farmer">🌾 Deduct from Farmer (किसान से काटा)</option>
+                  <option value="cash">💵 {t('Cash / Rokad (Paid in Cash)', 'रोकड़ से दिया')}</option>
+                  <option value="driver_ledger">🚚 {t('Driver Ledger (Payable)', 'चालक खाता बाकी')}</option>
+                  <option value="deduct_farmer">🌾 {t('Deduct from Farmer', 'किसान से काटा')}</option>
                 </select>
               </div>
             </div>
@@ -582,7 +582,7 @@ export default function QuickTrade() {
               <div className="bg-amber-50/80 p-3 rounded-xl border border-amber-200/80 space-y-2 mt-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
-                    <span>📦 Driver Crate Tracking (चालक क्रेट हिसाब)</span>
+                    <span>📦 {t('Driver Crate Tracking', 'चालक क्रेट हिसाब')}</span>
                   </span>
                   <span className="text-[10px] text-amber-700 font-mono">
                     {t('In / Out / Balance', 'आवक क्रेट / वापसी / शेष')}
@@ -631,7 +631,7 @@ export default function QuickTrade() {
           <div className="p-4 bg-emerald-50/40 rounded-2xl border border-emerald-200/80 space-y-3">
             <span className="text-xs font-bold text-emerald-950 uppercase tracking-wide flex items-center gap-1.5">
               <UserCheck className="w-4 h-4 text-emerald-700" />
-              <span>{t('Farmer & Produce Details (किसान व फसल विवरण)', 'किसान व फसल विवरण')}</span>
+              <span>{t('Farmer & Produce Details', 'किसान व फसल विवरण')}</span>
             </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -641,7 +641,7 @@ export default function QuickTrade() {
                   label={t('Farmer / Producer Name *', 'किसान / उत्पादक का नाम *')}
                   required
                   value={farmerName}
-                  placeholder="किसान खोजें या नया जोड़ें..."
+                  placeholder={t('Search or add farmer...', 'किसान खोजें या नया जोड़ें...')}
                   onChange={(name, party) => {
                     setFarmerName(name);
                     if (party?.mobile) setFarmerPhone(party.mobile);
@@ -666,9 +666,9 @@ export default function QuickTrade() {
                 <div>
                   <PartySearchSelect
                     partyType="Agent"
-                    label={t('Agent / Broker (दलाल / एजेंट - यदि हो)', 'दलाल / एजेंट (वैकल्पिक)')}
+                    label={t('Agent / Broker (Optional)', 'दलाल / एजेंट (वैकल्पिक)')}
                     value={agentName}
-                    placeholder="दलाल खोजें या नया जोड़ें..."
+                    placeholder={t('Search or add agent...', 'दलाल खोजें या नया जोड़ें...')}
                     onChange={(name, party) => {
                       setAgentName(name);
                       if (party?.mobile) setAgentPhone(party.mobile);
@@ -715,7 +715,7 @@ export default function QuickTrade() {
                   type="number"
                   value={arrivalRate}
                   onChange={(e) => setArrivalRate(e.target.value)}
-                  placeholder="उदा. ₹550 प्रति क्रेट"
+                  placeholder={t('e.g. ₹550 per crate', 'उदा. ₹550 प्रति क्रेट')}
                   className="w-full p-2 border border-slate-300 rounded-xl font-mono font-bold focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none bg-white text-emerald-900"
                 />
               </div>
@@ -726,7 +726,7 @@ export default function QuickTrade() {
             <div className="bg-emerald-100/60 p-3 rounded-xl border border-emerald-200 space-y-2 mt-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
-                  <span>🌾 Grower Crate Tracking (किसान क्रेट हिसाब)</span>
+                  <span>🌾 {t('Grower Crate Tracking', 'किसान क्रेट हिसाब')}</span>
                 </span>
                 <span className="text-[10px] text-emerald-800 font-mono">
                   {t('Farmer In / Out / Bal', 'किसान क्रेट आवक / वापसी / बाकी')}
@@ -778,14 +778,14 @@ export default function QuickTrade() {
                 <span className="font-bold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
                   <span className="text-emerald-700">⚖️</span> {t('Applicable Mandi Expenses & Deductions', 'लागू मंडी खर्चे व कटौतियां (Farmer & Buyer Expenses)')}
                 </span>
-                <span className="text-[11px] text-slate-500">Settings से स्वतः लोड (जरूरत अनुसार बदलें)</span>
+                <span className="text-[11px] text-slate-500">{t('Auto-loaded from Settings (editable)', 'Settings से स्वतः लोड (जरूरत अनुसार बदलें)')}</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Farmer Deductions */}
                 {farmerExpenses.length > 0 && (
                   <div className="space-y-1.5">
-                    <span className="font-bold text-slate-600 text-[11px] block">किसान कटौतियां (Farmer Deductions):</span>
+                    <span className="font-bold text-slate-600 text-[11px] block">{t('Farmer Deductions:', 'किसान कटौतियां:')}</span>
                     <div className="space-y-1.5">
                       {farmerExpenses.map((exp, idx) => (
                         <div key={exp.id || idx} className="bg-white p-2 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
@@ -804,7 +804,7 @@ export default function QuickTrade() {
                           </label>
                           <div className="flex items-center gap-1">
                             <span className="text-slate-400 font-mono text-[10px]">
-                              {exp.type === 'per_unit' ? '₹/नग' : exp.type === 'percentage' ? '%' : '₹'}
+                              {exp.type === 'per_unit' ? t('₹/Unit', '₹/नग') : exp.type === 'percentage' ? '%' : '₹'}
                             </span>
                             <input
                               type="number"
@@ -827,7 +827,7 @@ export default function QuickTrade() {
                 {/* Buyer Charges */}
                 {buyerExpenses.length > 0 && (
                   <div className="space-y-1.5">
-                    <span className="font-bold text-slate-600 text-[11px] block">खरीदार खर्चे (Buyer Charges):</span>
+                    <span className="font-bold text-slate-600 text-[11px] block">{t('Buyer Charges:', 'खरीदार खर्चे:')}</span>
                     <div className="space-y-1.5">
                       {buyerExpenses.map((exp, idx) => (
                         <div key={exp.id || idx} className="bg-white p-2 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
@@ -846,7 +846,7 @@ export default function QuickTrade() {
                           </label>
                           <div className="flex items-center gap-1">
                             <span className="text-slate-400 font-mono text-[10px]">
-                              {exp.type === 'per_unit' ? '₹/नग' : exp.type === 'percentage' ? '%' : '₹'}
+                              {exp.type === 'per_unit' ? t('₹/Unit', '₹/नग') : exp.type === 'percentage' ? '%' : '₹'}
                             </span>
                             <input
                               type="number"
@@ -873,10 +873,10 @@ export default function QuickTrade() {
           <div className="bg-emerald-50/70 p-3.5 rounded-2xl border border-emerald-200">
             <div className="flex items-center justify-between mb-1.5">
               <label className="font-bold text-emerald-950 text-xs block">
-                {t('Kisan Arrival Rate (किसान आवक भाव ₹ / नग)', 'किसान आवक भाव / खरीद दर (₹/नग)')}
+                {t('Kisan Arrival Rate (₹ / Unit)', 'किसान आवक भाव / खरीद दर (₹/नग)')}
               </label>
               <span className="text-[11px] text-emerald-700 font-semibold">
-                {parseFloat(arrivalRate) > 0 ? 'पक्की आढ़त / व्यापारी खरीद' : 'खाली छोड़ें = कच्ची आढ़त (Commission)'}
+                {parseFloat(arrivalRate) > 0 ? t('Pakki Arhat / Merchant Purchase', 'पक्की आढ़त / व्यापारी खरीद') : t('Leave blank = Kachchi Arhat (Commission)', 'खाली छोड़ें = कच्ची आढ़त (Commission)')}
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">

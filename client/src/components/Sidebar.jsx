@@ -86,10 +86,10 @@ export default function Sidebar({ activeTab, setActiveTab }) {
                   setActiveTab('settings');
                 }}
                 className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wide border cursor-pointer hover:shadow-xs hover:scale-105 transition-all flex items-center gap-1 ${planStyles[subPlan] || 'bg-slate-100 text-slate-700'}`}
-                title="Click to upgrade subscription / प्लान अपग्रेड करें"
+                title={t('Click to upgrade subscription', 'प्लान अपग्रेड करें')}
               >
                 <span>⭐ {subPlan.toUpperCase()}</span>
-                <span className="text-[8px] bg-black/10 px-1 rounded uppercase font-mono">Buy Plan ↗</span>
+                <span className="text-[8px] bg-black/10 px-1 rounded uppercase font-mono">{t('Buy Plan', 'प्लान लें')} ↗</span>
               </button>
             </div>
             
@@ -114,41 +114,41 @@ export default function Sidebar({ activeTab, setActiveTab }) {
                   type="button"
                   onClick={() => setIsOnboardingModalOpen(true)}
                   className="w-full flex items-center justify-between p-2 rounded-xl bg-emerald-50/80 hover:bg-emerald-100/80 border border-emerald-200 transition text-left cursor-pointer group"
-                  title="Super Admin: Change Mandi Business Type & Simplify Screens / व्यापार श्रेणी बदलें"
+                  title={t('Super Admin: Change Mandi Business Type & Simplify Screens', 'सुपर एडमिन: व्यापार श्रेणी बदलें')}
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="text-base">{workspaceConfig?.icon || '🏢'}</span>
                     <div className="min-w-0">
                       <div className="text-[11px] font-bold text-slate-800 truncate leading-tight">
-                        {workspaceConfig?.businessTitle || 'Mandi Mode'}
+                        {isHindi ? (workspaceConfig?.businessTitleHi || workspaceConfig?.businessTitle || 'मंडी मोड') : (workspaceConfig?.businessTitle || 'Mandi Mode')}
                       </div>
                       <div className="text-[9px] text-emerald-700 font-semibold truncate">
-                        {workspaceConfig?.businessTitleHi || 'कार्यक्षेत्र सेटिंग्स'}
+                        {t('Workspace Settings', 'कार्यक्षेत्र सेटिंग्स')}
                       </div>
                     </div>
                   </div>
                   <span className="text-[10px] text-emerald-700 font-bold bg-white px-1.5 py-0.5 rounded border border-emerald-300 shadow-2xs group-hover:scale-105 transition-transform">
-                    बदलें ⚙️
+                    {t('Change', 'बदलें')} ⚙️
                   </span>
                 </button>
               ) : (
                 <div
                   className="w-full flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 text-left"
-                  title={workspaceConfig?.businessTitle || 'Mandi Mode'}
+                  title={isHindi ? (workspaceConfig?.businessTitleHi || workspaceConfig?.businessTitle) : (workspaceConfig?.businessTitle || 'Mandi Mode')}
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="text-base">{workspaceConfig?.icon || '🏢'}</span>
                     <div className="min-w-0">
                       <div className="text-[11px] font-bold text-slate-800 truncate leading-tight">
-                        {workspaceConfig?.businessTitle || 'Mandi Mode'}
+                        {isHindi ? (workspaceConfig?.businessTitleHi || workspaceConfig?.businessTitle || 'मंडी मोड') : (workspaceConfig?.businessTitle || 'Mandi Mode')}
                       </div>
                       <div className="text-[9px] text-slate-500 font-medium truncate">
-                        {workspaceConfig?.businessTitleHi || 'कार्यक्षेत्र सेटिंग्स'}
+                        {t('Workspace Settings', 'कार्यक्षेत्र सेटिंग्स')}
                       </div>
                     </div>
                   </div>
                   <span className="text-[9px] text-slate-500 bg-white px-1.5 py-0.5 rounded border border-slate-200 font-medium">
-                    ✓ सक्रिय
+                    ✓ {t('Active', 'सक्रिय')}
                   </span>
                 </div>
               )}

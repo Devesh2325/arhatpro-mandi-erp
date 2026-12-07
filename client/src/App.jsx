@@ -178,14 +178,14 @@ function MandiApp() {
             <div className="flex items-center gap-1.5 shrink-0">
 
               {/* Language Selector */}
-              <div className="hidden sm:flex items-center bg-slate-100 hover:bg-slate-200 transition-colors px-2 py-1.5 rounded-xl border border-slate-200">
+              <div className="flex items-center bg-slate-100 hover:bg-slate-200 transition-colors px-2 py-1.5 rounded-xl border border-slate-200">
                 <Languages className="w-3.5 h-3.5 text-slate-500 mr-1 shrink-0" />
                 <select
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
                   className="bg-transparent text-xs font-bold text-slate-700 focus:outline-none cursor-pointer pr-0.5"
                   aria-label="Select Language"
-                  title="Switch Language / भाषा बदलें"
+                  title={t('Switch Language', 'भाषा बदलें')}
                 >
                   {SUPPORTED_LANGUAGES.map(lang => (
                     <option key={lang.code} value={lang.code} className="text-slate-900 bg-white">
@@ -201,18 +201,20 @@ function MandiApp() {
                   type="button"
                   onClick={() => setIsOnboardingModalOpen(true)}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-100 hover:bg-emerald-50 hover:border-emerald-300 text-slate-800 rounded-xl text-xs font-bold border border-slate-200 transition-all cursor-pointer"
-                  title="Super Admin: Change Mandi Business Type & Personalize Screens / व्यापार श्रेणी बदलें"
+                  title={t('Super Admin: Change Mandi Business Type & Personalize Screens', 'सुपर एडमिन: व्यापार श्रेणी बदलें')}
                 >
                   <span>{workspaceConfig?.icon || '🏢'}</span>
-                  <span className="hidden lg:inline text-slate-700">{workspaceConfig?.businessTitle || 'Mandi Mode'}</span>
+                  <span className="hidden lg:inline text-slate-700">
+                    {language === 'hi' ? (workspaceConfig?.businessTitleHi || workspaceConfig?.businessTitle || 'मंडी मोड') : (workspaceConfig?.businessTitle || 'Mandi Mode')}
+                  </span>
                   <span className="text-[10px] text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded font-bold">
-                    ⚡ Mode
+                    ⚡ {t('Mode', 'मोड')}
                   </span>
                 </button>
               ) : (
                 <div
                   className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-100 text-slate-700 rounded-xl text-xs font-bold border border-slate-200"
-                  title={workspaceConfig?.businessTitle || 'Mandi Mode'}
+                  title={language === 'hi' ? (workspaceConfig?.businessTitleHi || workspaceConfig?.businessTitle || 'मंडी मोड') : (workspaceConfig?.businessTitle || 'Mandi Mode')}
                 >
                   <span>{workspaceConfig?.icon || '🏢'}</span>
                   <span className="hidden lg:inline text-slate-700">{workspaceConfig?.businessTitle || 'Mandi Mode'}</span>
