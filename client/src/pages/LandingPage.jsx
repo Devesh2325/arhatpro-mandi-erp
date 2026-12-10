@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage, SUPPORTED_LANGUAGES } from '../context/LanguageContext';
 import AuthModal from './AuthModal';
+import { sanitizeText, isValidPhone } from '../utils/sanitize';
 import { 
   Sparkles, 
   CheckCircle2, 
@@ -55,10 +56,23 @@ export default function LandingPage() {
 
   const handleContactSubmit = (e) => {
     e.preventDefault();
-    if (!contactForm.name || !contactForm.phone) {
+    const cleanName = sanitizeText(contactForm.name, 100);
+    const cleanPhone = sanitizeText(contactForm.phone, 20);
+    if (!cleanName || !cleanPhone) {
       alert('Please fill your Name and Mobile Number.');
       return;
     }
+    if (!isValidPhone(cleanPhone)) {
+      alert('Please enter a valid Mobile Number (8-15 digits).');
+      return;
+    }
+    setContactForm({
+      ...contactForm,
+      name: cleanName,
+      phone: cleanPhone,
+      mandiName: sanitizeText(contactForm.mandiName, 120),
+      message: sanitizeText(contactForm.message, 500)
+    });
     setContactSubmitted(true);
   };
 

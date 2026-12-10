@@ -28,7 +28,26 @@
  *   GET  /api/trade/audit-logs    (audit logs in trade router)
  */
 
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+try {
+  const envPath = path.resolve(__dirname, '../server/.env');
+  if (fs.existsSync(envPath)) {
+    for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+      if (m && !process.env[m[1]]) {
+        process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+      }
+    }
+  }
+} catch {}
+
 const BASE = 'http://localhost:5000/api';
+const SUPER_ADMIN_EMAIL = process.env.SUPER_ADMIN_EMAIL || '';
+const SUPER_ADMIN_PASSWORD = process.env.SUPER_ADMIN_PASSWORD || '';
 
 // ── Colour helpers ──────────────────────────────────────────────────────────
 const GREEN  = (s) => `\x1b[32m✓ ${s}\x1b[0m`;
@@ -134,9 +153,12 @@ await test('POST /auth/login — valid shop admin (email + PIN)', async () => {
 });
 
 await test('POST /auth/login — valid super admin (email + password)', async () => {
+  if (!SUPER_ADMIN_EMAIL || !SUPER_ADMIN_PASSWORD) {
+    throw new Error('SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD env vars must be configured in server/.env');
+  }
   const { status, body } = await post('/auth/login', {
-    identifier: 'dmchaturvedi@gmail.com',
-    pinOrPassword: 'Devesh@23251995'
+    identifier: SUPER_ADMIN_EMAIL,
+    pinOrPassword: SUPER_ADMIN_PASSWORD
   });
   assert(status === 200, `Expected 200 got ${status}: ${body.error || ''}`);
   assert(body.token, 'No super admin token');
@@ -773,6 +795,70 @@ await test('POST /trade/varieties — missing name returns 400', async () => {
     // no name!
   }, adminToken);
   assert(status === 400, `Expected 400 got ${status}`);
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  15. SECURITY & HARDENING VERIFICATION
+// ═══════════════════════════════════════════════════════════════════════════
+console.log(CYAN('15. SECURITY & HARDENING'));
+
+await test('Hidden admin routes return 404 for unauthenticated and non-super-admin users', async () => {
+  const unauth = await get('/admin/tenants');
+  assert(unauth.status === 404, `Expected 404 unauthenticated got ${unauth.status}`);
+  const nonSuper = await get('/admin/tenants', adminToken);
+  assert(nonSuper.status === 404, `Expected 404 for shop_admin got ${nonSuper.status}`);
+});
+
+await test('Exposed sensitive paths (/.env, /admin.html, /server/index.js) return 404', async () => {
+  for (const probe of ['/.env', '/admin.html', '/server/index.js', '/package.json']) {
+    const res = await fetch(`http://localhost:5000${probe}`);
+    assert(res.status === 404, `Expected 404 for ${probe}, got ${res.status}`);
+  }
+});
+
+await test('Security headers present and X-Powered-By disabled', async () => {
+  const res = await fetch(`${BASE}/health`);
+  assert(res.headers.get('x-content-type-options') === 'nosniff', 'Missing X-Content-Type-Options: nosniff');
+  assert(res.headers.get('x-frame-options') === 'DENY', 'Missing X-Frame-Options: DENY');
+  assert(!res.headers.get('x-powered-by'), 'X-Powered-By header should be hidden');
+  const body = await res.json();
+  assert(!('database' in body), '/health should not disclose internal DB engine');
+});
+
+await test('GET /auth/me does not leak hashed or plain secrets', async () => {
+  const { status, body } = await get('/auth/me', adminToken);
+  assert(status === 200, `Expected 200 got ${status}`);
+  assert(!('pin' in body.user), 'User payload leaked pin field');
+  assert(!('password' in body.user), 'User payload leaked password field');
+});
+
+await test('Cross-tenant IDOR on /tenants/:otherId/team returns 403', async () => {
+  const { body: allTenants } = await get('/admin/tenants', superToken);
+  const tenants = Array.isArray(allTenants) ? allTenants : (allTenants.tenants || []);
+  const other = tenants.find(t => t.id !== tenantId);
+  if (!other) return skip('Cross-tenant IDOR check', 'Only 1 tenant present');
+  const { status } = await get(`/tenants/${other.id}/team`, adminToken);
+  assert(status === 403, `Expected 403 for cross-tenant team access, got ${status}`);
+});
+
+await test('XSS script tag in party name is sanitized before persistence', async () => {
+  const uniqueSuffix = Date.now().toString().slice(-5);
+  const { status, body } = await post('/trade/parties', {
+    name: `<script>alert(1)</script>XSS Buyer ${uniqueSuffix}`,
+    type: 'Buyer'
+  }, adminToken);
+  assert(status === 201, `Expected 201 got ${status}: ${body.error || ''}`);
+  const { body: list } = await get('/trade/parties', adminToken);
+  const saved = Array.isArray(list) ? list.find(p => p.id === body.id) : null;
+  assert(saved, 'Saved party not found');
+  assert(!/<script>/i.test(saved.name), `XSS payload was not sanitized: ${saved.name}`);
+  if (body.id) await del(`/trade/parties/${body.id}`, adminToken);
+});
+
+await test('Disallowed CORS origin does not receive Access-Control-Allow-Origin', async () => {
+  const res = await fetch(`${BASE}/health`, { headers: { Origin: 'https://evil.example' } });
+  const allowOrigin = res.headers.get('access-control-allow-origin');
+  assert(!allowOrigin, `Unexpected CORS allow header for evil origin: ${allowOrigin}`);
 });
 
 // ═══════════════════════════════════════════════════════════════════════════

@@ -1,4 +1,23 @@
 import puppeteer from 'puppeteer-core';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+try {
+  const envPath = path.resolve(__dirname, '../server/.env');
+  if (fs.existsSync(envPath)) {
+    for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+      if (m && !process.env[m[1]]) {
+        process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+      }
+    }
+  }
+} catch {}
+
+const SUPER_ADMIN_EMAIL = process.env.SUPER_ADMIN_EMAIL || '';
+const SUPER_ADMIN_PASSWORD = process.env.SUPER_ADMIN_PASSWORD || '';
 
 const BASE_URL = 'http://localhost:5000';
 const CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
@@ -259,16 +278,19 @@ async function main() {
     // 10. Super Admin View & Impersonation
     console.log(CYAN('10. SUPER ADMIN CONSOLE & IMPERSONATION AUDIT'));
     await runTest('Switch context to Super Admin and inspect platform control', async () => {
-      await page.evaluate(async () => {
+      if (!SUPER_ADMIN_EMAIL || !SUPER_ADMIN_PASSWORD) {
+        throw new Error('SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD must be configured in server/.env');
+      }
+      await page.evaluate(async (email, pwd) => {
         const res = await fetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ identifier: 'dmchaturvedi@gmail.com', pinOrPassword: 'Devesh@23251995' })
+          body: JSON.stringify({ identifier: email, pinOrPassword: pwd })
         });
         const data = await res.json();
         localStorage.setItem('mandi_jwt_token', data.token);
         localStorage.removeItem('mandi_active_tenant_id');
-      });
+      }, SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD);
       await page.reload({ waitUntil: 'networkidle2' });
       await page.waitForFunction(() => document.body.innerText.includes('Platform Super Admin') || document.body.innerText.includes('National APMC') || document.body.innerText.includes('Super Admin Console'), { timeout: 15000 });
     });

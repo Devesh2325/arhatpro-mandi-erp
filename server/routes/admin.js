@@ -1,11 +1,13 @@
 const express = require('express');
 const router = express.Router();
+const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const { query, queryOne, run } = require('../database/db');
-const { authenticate, requireRole } = require('../middleware/auth');
+const { requireHiddenRole } = require('../middleware/auth');
+const { sendSafeError } = require('../middleware/security');
 
-// Require Super Admin for all endpoints in this router
-router.use(authenticate);
-router.use(requireRole('super_admin'));
+// Hide all admin endpoints behind 404 unless verified as Platform Super Admin
+router.use(requireHiddenRole('super_admin'));
 
 // 1. Super Admin Overview Metrics
 router.get('/metrics', async (req, res) => {
@@ -19,7 +21,6 @@ router.get('/metrics', async (req, res) => {
     const yearlyCount = tenants.filter(t => t.plan === 'Yearly').length;
     const enterpriseCount = tenants.filter(t => t.plan === 'Enterprise').length;
 
-    // Estimated MRR calculation
     const mrr = (monthlyCount * 1999) + (yearlyCount * (19999 / 12)) + (enterpriseCount * (49999 / 12));
 
     res.json({
@@ -32,7 +33,7 @@ router.get('/metrics', async (req, res) => {
       pendingCount: pendingReqs[0] ? pendingReqs[0].count : 0
     });
   } catch (err) {
-    res.status(500).json({ error: 'Could not fetch admin metrics.' });
+    return sendSafeError(res, err, 'Could not fetch admin metrics.');
   }
 });
 
@@ -47,7 +48,7 @@ router.get('/tenants', async (req, res) => {
     `);
     res.json(list);
   } catch (err) {
-    res.status(500).json({ error: 'Could not fetch tenants.' });
+    return sendSafeError(res, err, 'Could not fetch tenants.');
   }
 });
 
@@ -57,8 +58,11 @@ router.put('/subscriptions/:tenantId', async (req, res) => {
     const { plan } = req.body;
     const tenantId = req.params.tenantId;
 
-    const prices = { Monthly: 1999, Yearly: 19999, Enterprise: 49999 };
-    const price = prices[plan] || 1999;
+    const prices = { Monthly: 1999, Yearly: 19999, Enterprise: 49999, Starter: 999, Pro: 2499, Free: 0 };
+    if (!Object.prototype.hasOwnProperty.call(prices, plan)) {
+      return res.status(400).json({ error: 'Invalid subscription plan.' });
+    }
+    const price = prices[plan];
 
     await run(`
       UPDATE subscriptions SET plan = ?, price = ?, status = 'Active' WHERE tenant_id = ?
@@ -66,14 +70,14 @@ router.put('/subscriptions/:tenantId', async (req, res) => {
 
     res.json({ message: `Subscription for agency updated to ${plan} (₹${price.toLocaleString('en-IN')})!` });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to update subscription.' });
+    return sendSafeError(res, err, 'Failed to update subscription.');
   }
 });
 
 // 4. Extend Subscription Validity
 router.post('/subscriptions/:tenantId/extend', async (req, res) => {
   try {
-    const { days } = req.body;
+    const days = Math.min(Math.max(parseInt(req.body.days, 10) || 30, 1), 3650);
     const tenantId = req.params.tenantId;
 
     const sub = await queryOne(`SELECT * FROM subscriptions WHERE tenant_id = ?`, [tenantId]);
@@ -82,7 +86,7 @@ router.post('/subscriptions/:tenantId/extend', async (req, res) => {
       currentExpiry = new Date();
     }
 
-    currentExpiry.setDate(currentExpiry.getDate() + (parseInt(days) || 30));
+    currentExpiry.setDate(currentExpiry.getDate() + days);
     const newValidUntil = currentExpiry.toISOString().split('T')[0];
 
     await run(`
@@ -91,7 +95,7 @@ router.post('/subscriptions/:tenantId/extend', async (req, res) => {
 
     res.json({ message: `Extended subscription by +${days} days! Valid till: ${newValidUntil}`, newValidUntil });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to extend subscription.' });
+    return sendSafeError(res, err, 'Failed to extend subscription.');
   }
 });
 
@@ -108,7 +112,7 @@ router.put('/tenants/:tenantId/status', async (req, res) => {
 
     res.json({ message: `Agency status changed to ${newStatus}.`, newStatus });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to toggle agency status.' });
+    return sendSafeError(res, err, 'Failed to toggle agency status.');
   }
 });
 
@@ -118,7 +122,7 @@ router.get('/requests', async (req, res) => {
     const list = await query(`SELECT * FROM pending_requests WHERE status = 'Pending' ORDER BY requested_at DESC`);
     res.json(list);
   } catch (err) {
-    res.status(500).json({ error: 'Could not fetch requests.' });
+    return sendSafeError(res, err, 'Could not fetch requests.');
   }
 });
 
@@ -135,6 +139,10 @@ router.post('/requests/:id/approve', async (req, res) => {
     now.setDate(now.getDate() + 30);
     const validUntil = now.toISOString().split('T')[0];
 
+    // Generate random 6-digit temporary PIN and hash with bcrypt
+    const tempPin = String(crypto.randomInt(100000, 999999));
+    const hashedPin = await bcrypt.hash(tempPin, 10);
+
     // Create Tenant
     await run(`
       INSERT INTO tenants (id, firm_name, proprietor, shop_no, mandi_name, apmc_license_no, phone, theme_color, status, owner_user_id)
@@ -147,18 +155,21 @@ router.post('/requests/:id/approve', async (req, res) => {
       VALUES (?, ?, 'Monthly', 'Active', ?, 1999)
     `, ['sub-' + Date.now(), tenantId, validUntil]);
 
-    // Create Shop Admin User
+    // Create Shop Admin User with hashed PIN
     await run(`
       INSERT INTO users (id, tenant_id, name, email, phone, pin, password, role, role_label, permissions)
-      VALUES (?, ?, ?, ?, ?, '1234', '1234', 'shop_admin', 'Agency Owner / Partner', 'Full Control')
-    `, [userId, tenantId, `${reqItem.proprietor} (${reqItem.firm_name})`, `${reqItem.phone}@mandi.in`, reqItem.phone]);
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'shop_admin', 'Agency Owner / Partner', 'Full Control')
+    `, [userId, tenantId, `${reqItem.proprietor} (${reqItem.firm_name})`, `${reqItem.phone}@mandi.in`, reqItem.phone, hashedPin, hashedPin]);
 
     // Update request status
     await run(`UPDATE pending_requests SET status = 'Approved' WHERE id = ?`, [req.params.id]);
 
-    res.json({ message: `Approved! Workspace for "${reqItem.firm_name}" is live.`, tenantId });
+    res.json({
+      message: `Approved! Workspace for "${reqItem.firm_name}" is live. Temporary PIN: ${tempPin}`,
+      tenantId
+    });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to approve application: ' + err.message });
+    return sendSafeError(res, err, 'Failed to approve application.');
   }
 });
 

@@ -17,7 +17,7 @@ import {
 export default function Sidebar({ activeTab, setActiveTab }) {
   const { user, isImpersonating, logout } = useAuth();
   const { tenants, activeTenant, currentTenant, switchTenant, workspaceConfig, setIsOnboardingModalOpen } = useTenant();
-  const { t } = useLanguage();
+  const { t, isHindi } = useLanguage();
   const tenant = currentTenant || activeTenant;
 
   const subPlan = tenant?.plan || 'Monthly';

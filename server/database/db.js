@@ -1,5 +1,6 @@
 const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
+const bcrypt = require('bcryptjs');
 const { Pool, types } = require('pg');
 
 // Parse PostgreSQL NUMERIC/DECIMAL (OID 1700) and BIGINT (OID 20) as JS Numbers
@@ -65,21 +66,12 @@ function normalizeDdl(sql) {
 
 // Ensure schema is auto-initialized on first execution (critical for Vercel Serverless)
 let schemaInitialized = false;
+let isInitializingSchema = false;
 let schemaInitPromise = null;
 async function ensureSchema() {
-  if (schemaInitialized) return;
+  if (schemaInitialized || isInitializingSchema) return;
   if (schemaInitPromise) return schemaInitPromise;
-  schemaInitPromise = (async () => {
-    try {
-      await initSchema();
-      schemaInitialized = true;
-    } catch (err) {
-      console.error('Schema initialization error:', err.message);
-    } finally {
-      schemaInitPromise = null;
-    }
-  })();
-  return schemaInitPromise;
+  return initSchema();
 }
 
 // Promisified query helper (SELECT)
@@ -97,13 +89,14 @@ async function query(sql, params = []) {
           return query(sql, params);
         }
       }
-      throw new Error(`Database Query Error: ${err.message}. If deploying on Vercel, please check DATABASE_URL in Vercel Settings -> Environment Variables.`);
+      console.error('Database Query Error:', err.message);
+      throw new Error('Database query failed.');
     }
   }
   if (!sqliteDb) {
     const ok = initSqlite();
     if (!ok) {
-      throw new Error('Database Error: No active PostgreSQL connection (DATABASE_URL missing or unreachable) and SQLite is not available on this server.');
+      throw new Error('Database unavailable.');
     }
   }
   return new Promise((resolve, reject) => {
@@ -129,13 +122,14 @@ async function queryOne(sql, params = []) {
           return queryOne(sql, params);
         }
       }
-      throw new Error(`Database Query Error: ${err.message}. If deploying on Vercel, please check DATABASE_URL in Vercel Settings -> Environment Variables.`);
+      console.error('Database QueryOne Error:', err.message);
+      throw new Error('Database query failed.');
     }
   }
   if (!sqliteDb) {
     const ok = initSqlite();
     if (!ok) {
-      throw new Error('Database Error: No active PostgreSQL connection (DATABASE_URL missing or unreachable) and SQLite is not available on this server.');
+      throw new Error('Database unavailable.');
     }
   }
   return new Promise((resolve, reject) => {
@@ -164,13 +158,14 @@ async function run(sql, params = []) {
           return run(sql, params);
         }
       }
-      throw new Error(`Database Run Error: ${err.message}. If deploying on Vercel, please check DATABASE_URL in Vercel Settings -> Environment Variables.`);
+      console.error('Database Run Error:', err.message);
+      throw new Error('Database operation failed.');
     }
   }
   if (!sqliteDb) {
     const ok = initSqlite();
     if (!ok) {
-      throw new Error('Database Error: No active PostgreSQL connection (DATABASE_URL missing or unreachable) and SQLite is not available on this server.');
+      throw new Error('Database unavailable.');
     }
   }
   return new Promise((resolve, reject) => {
@@ -183,7 +178,12 @@ async function run(sql, params = []) {
 
 // Initialize Relational SQL Schema
 async function initSchema() {
-  await run(`PRAGMA foreign_keys = ON;`);
+  if (schemaInitialized || isInitializingSchema) return;
+  if (schemaInitPromise) return schemaInitPromise;
+  isInitializingSchema = true;
+  schemaInitPromise = (async () => {
+    try {
+      await run(`PRAGMA foreign_keys = ON;`);
 
   // 1. Tenants (Agencies)
   await run(`
@@ -567,18 +567,59 @@ async function initSchema() {
   await safeAlter('subscriptions', 'amount_paid REAL DEFAULT 0');
   await safeAlter('subscriptions', "payment_method TEXT DEFAULT 'UPI'");
 
-  await seedInitialData();
+      await seedInitialData();
+      // Upgrade any pre-existing plaintext credentials in DB to bcrypt hashes
+      await migratePlaintextPasswords();
+      schemaInitialized = true;
+    } finally {
+      isInitializingSchema = false;
+      schemaInitPromise = null;
+    }
+  })();
+  return schemaInitPromise;
+}
+
+function isBcryptHash(val) {
+  return typeof val === 'string' && /^\$2[aby]\$\d{2}\$/.test(val);
+}
+
+// Automatically migrate any existing plaintext passwords/PINs to bcrypt hashes
+async function migratePlaintextPasswords() {
+  try {
+    const rows = await query(`SELECT id, pin, password FROM users`);
+    for (const u of rows || []) {
+      const secret = u.password || u.pin;
+      const pinNeedsHash = u.pin && !isBcryptHash(u.pin);
+      const passNeedsHash = u.password && !isBcryptHash(u.password);
+      if (pinNeedsHash || passNeedsHash) {
+        const hashedPin = pinNeedsHash ? await bcrypt.hash(String(u.pin).trim(), 10) : u.pin;
+        const hashedPass = passNeedsHash
+          ? (u.password === u.pin && pinNeedsHash ? hashedPin : await bcrypt.hash(String(u.password).trim(), 10))
+          : (u.password || hashedPin);
+        await run(`UPDATE users SET pin = ?, password = ? WHERE id = ?`, [hashedPin, hashedPass || hashedPin, u.id]);
+      } else if (!u.password && secret && isBcryptHash(secret)) {
+        await run(`UPDATE users SET password = ? WHERE id = ?`, [secret, u.id]);
+      }
+    }
+  } catch (err) {
+    console.error('Password migration check warning:', err.message);
+  }
 }
 
 // Seed Initial Platform Data
 async function seedInitialData() {
-  // Check if super admin exists
-  const superAdmin = await queryOne(`SELECT * FROM users WHERE email = 'dmchaturvedi@gmail.com'`);
-  if (!superAdmin) {
-    await run(`
-      INSERT INTO users (id, tenant_id, name, email, phone, pin, password, role, role_label, permissions)
-      VALUES ('usr-superadmin', NULL, 'Devesh Chaturvedi', 'dmchaturvedi@gmail.com', '9999999999', 'Devesh@23251995', 'Devesh@23251995', 'super_admin', 'Platform Super Admin', 'Full Oversight');
-    `);
+  // Check if super admin exists (seed from environment variables, NEVER hardcoded credentials)
+  const superEmail = (process.env.SUPER_ADMIN_EMAIL || '').trim();
+  const superPass = (process.env.SUPER_ADMIN_PASSWORD || '').trim();
+  if (superEmail && superPass) {
+    const superAdmin = await queryOne(`SELECT id FROM users WHERE LOWER(email) = LOWER(?) OR id = 'usr-superadmin'`, [superEmail]);
+    if (!superAdmin) {
+      const hashedSuper = await bcrypt.hash(superPass, 10);
+      await run(`
+        INSERT INTO users (id, tenant_id, name, email, phone, pin, password, role, role_label, permissions)
+        VALUES ('usr-superadmin', NULL, 'Devesh Chaturvedi', ?, '9999999999', ?, ?, 'super_admin', 'Platform Super Admin', 'Full Oversight');
+      `, [superEmail, hashedSuper, hashedSuper]);
+    }
   }
 
   // Check if tenant-sgfc exists
@@ -596,14 +637,17 @@ async function seedInitialData() {
       VALUES ('sub-sgfc', 'tenant-sgfc', 'Monthly', 'Active', '2026-10-21', 1999);
     `);
 
-    // Users
+    // Users (hashed with bcrypt)
+    const sgfcAdminHash = await bcrypt.hash('1234', 10);
+    const sgfcMunshiHash = await bcrypt.hash('1111', 10);
+    const sgfcAccHash = await bcrypt.hash('2222', 10);
     await run(`
       INSERT INTO users (id, tenant_id, name, email, phone, pin, password, role, role_label, permissions)
       VALUES 
-        ('usr-sgfc-admin', 'tenant-sgfc', 'Ganesh Shanker', 'ganesh@shreeganesh.com', '9810012345', '1234', '1234', 'shop_admin', 'Agency Owner / Partner', 'Full Control'),
-        ('usr-sgfc-munshi', 'tenant-sgfc', 'Radhe Shyam', 'radhe@shreeganesh.com', '9816612345', '1111', '1111', 'munshi', 'Munshi (Data Entry)', 'Arrivals, Sales & Slips'),
-        ('usr-sgfc-accountant', 'tenant-sgfc', 'Mohan Lal', 'mohan@shreeganesh.com', '9817712345', '2222', '2222', 'accountant', 'Accountant (Cashier)', 'Bahi-Khata & Rokad');
-    `);
+        ('usr-sgfc-admin', 'tenant-sgfc', 'Ganesh Shanker', 'ganesh@shreeganesh.com', '9810012345', ?, ?, 'shop_admin', 'Agency Owner / Partner', 'Full Control'),
+        ('usr-sgfc-munshi', 'tenant-sgfc', 'Radhe Shyam', 'radhe@shreeganesh.com', '9816612345', ?, ?, 'munshi', 'Munshi (Data Entry)', 'Arrivals, Sales & Slips'),
+        ('usr-sgfc-accountant', 'tenant-sgfc', 'Mohan Lal', 'mohan@shreeganesh.com', '9817712345', ?, ?, 'accountant', 'Accountant (Cashier)', 'Bahi-Khata & Rokad');
+    `, [sgfcAdminHash, sgfcAdminHash, sgfcMunshiHash, sgfcMunshiHash, sgfcAccHash, sgfcAccHash]);
 
     // Commodities
     await run(`
@@ -662,11 +706,12 @@ async function seedInitialData() {
       VALUES ('sub-rat', 'tenant-rat', 'Yearly', 'Active', '2027-09-21', 19999);
     `);
 
-    // User
+    // User (hashed with bcrypt)
+    const ratHash = await bcrypt.hash('1234', 10);
     await run(`
       INSERT INTO users (id, tenant_id, name, email, phone, pin, password, role, role_label, permissions)
-      VALUES ('usr-rat-admin', 'tenant-rat', 'Balwinder Singh', 'balwinder@mandi.in', '9811012345', '1234', '1234', 'shop_admin', 'Agency Owner / Partner', 'Full Control');
-    `);
+      VALUES ('usr-rat-admin', 'tenant-rat', 'Balwinder Singh', 'balwinder@mandi.in', '9811012345', ?, ?, 'shop_admin', 'Agency Owner / Partner', 'Full Control');
+    `, [ratHash, ratHash]);
 
     // Commodities
     await run(`

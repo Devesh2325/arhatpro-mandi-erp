@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
+import { sanitizeText, sanitizeSafeUrl } from '../utils/sanitize';
 import { useTenant, THEME_PRESETS } from '../context/TenantContext';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -730,8 +731,22 @@ export default function Settings() {
     e.preventDefault();
     if (!tenant) return;
     setMessage(null);
+    const cleanedLogo = profileForm.logo_url
+      ? sanitizeSafeUrl(profileForm.logo_url, { allowDataImage: true })
+      : '';
+    if (profileForm.logo_url && !cleanedLogo) {
+      setMessage({ type: 'error', text: 'Invalid logo URL. Use https://, http://, or PNG/JPG/WebP image upload.' });
+      return;
+    }
     try {
-      await api.updateTenant(tenant.id, profileForm);
+      await api.updateTenant(tenant.id, {
+        ...profileForm,
+        name: sanitizeText(profileForm.name, 150),
+        shop_no: sanitizeText(profileForm.shop_no, 100),
+        mandi_name: sanitizeText(profileForm.mandi_name, 150),
+        apmc_license_no: sanitizeText(profileForm.apmc_license_no, 100),
+        logo_url: cleanedLogo
+      });
       setMessage({ type: 'success', text: 'Firm identity and banking details saved successfully!' });
       refreshTenant();
     } catch (err) {
@@ -792,13 +807,22 @@ export default function Settings() {
   const handleLogoUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
+      setMessage({ type: 'error', text: 'Only PNG, JPG, WebP, or GIF images are allowed.' });
+      return;
+    }
     if (file.size > 2 * 1024 * 1024) {
       setMessage({ type: 'error', text: 'Logo image must be smaller than 2MB.' });
       return;
     }
     const reader = new FileReader();
     reader.onload = (event) => {
-      setProfileForm(prev => ({ ...prev, logo_url: event.target.result }));
+      const safeDataUrl = sanitizeSafeUrl(event.target.result, { allowDataImage: true });
+      if (!safeDataUrl) {
+        setMessage({ type: 'error', text: 'Unsupported image format.' });
+        return;
+      }
+      setProfileForm(prev => ({ ...prev, logo_url: safeDataUrl }));
       setMessage({ type: 'success', text: 'Logo image loaded! Click "Save Profile & Banking" to apply permanently.' });
     };
     reader.readAsDataURL(file);
@@ -956,16 +980,22 @@ export default function Settings() {
   const handleAddMemberSubmit = async (e) => {
     e.preventDefault();
     setMessage(null);
+    const cleanName = sanitizeText(memberForm.name, 100);
+    const cleanPin = String(memberForm.pin || '').trim();
+    if (!cleanName || cleanPin.length < 4) {
+      setMessage({ type: 'error', text: 'Staff name and a PIN/Password of at least 4 characters are required.' });
+      return;
+    }
     try {
       await api.addTenantMember({
-        name: memberForm.name,
+        name: cleanName,
         role: memberForm.role,
-        phone: memberForm.mobile,
-        password: memberForm.pin
+        phone: sanitizeText(memberForm.mobile, 30),
+        pin: cleanPin
       });
-      setMessage({ type: 'success', text: `Staff member "${memberForm.name}" added with PIN ${memberForm.pin}!` });
+      setMessage({ type: 'success', text: `Staff member "${cleanName}" added successfully!` });
       setShowAddMemberModal(false);
-      setMemberForm({ name: '', role: 'Munshi (Data Entry)', mobile: '', pin: '1234' });
+      setMemberForm({ name: '', role: 'Munshi (Data Entry)', mobile: '', pin: '' });
       loadMembers();
     } catch (err) {
       setMessage({ type: 'error', text: err.message || 'Failed to add member.' });
@@ -1079,8 +1109,8 @@ export default function Settings() {
                 className="w-16 h-16 rounded-2xl flex items-center justify-center font-black text-3xl shadow-sm border border-slate-300 overflow-hidden shrink-0"
                 style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#ffffff' }}
               >
-                {profileForm.logo_url ? (
-                  <img src={profileForm.logo_url} alt="Logo" className="w-full h-full object-contain p-1" />
+                {sanitizeSafeUrl(profileForm.logo_url, { allowDataImage: true }) ? (
+                  <img src={sanitizeSafeUrl(profileForm.logo_url, { allowDataImage: true })} alt="Logo" className="w-full h-full object-contain p-1" />
                 ) : (
                   <span>{profileForm.logo_icon || '🍎'}</span>
                 )}

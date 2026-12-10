@@ -49,13 +49,13 @@ npm run client
 ## 🔑 Default Credentials
 
 ### 1. Platform Super Admin (Master HQ)
-- **Email**: `dmchaturvedi@gmail.com`
-- **Password**: `Devesh@23251995`
+- **Email**: Configured via `SUPER_ADMIN_EMAIL` environment variable
+- **Password**: Configured via `SUPER_ADMIN_PASSWORD` environment variable (bcrypt-hashed in DB; never store real secrets in repo docs)
 - **Capabilities**: Full platform overview, multi-tier subscription management (`Monthly`, `Yearly`, `Enterprise`), subscription validity extensions (`+30D`, `+1Y`), agency onboarding approval, and **View-Only Audit Impersonation** (mutation-locked).
 
-### 2. Agency Owner / Shop Admin
+### 2. Agency Owner / Shop Admin (Local Dev Seed)
 - **Email / Phone**: `balwinder@mandi.in` / `9811012345`
-- **Password / PIN**: `1234`
+- **Password / PIN**: Seeded locally for dev testing (stored hashed with bcrypt)
 - **Firm**: Royal Apple Traders (APMC Azadpur, Delhi)
 
 ---

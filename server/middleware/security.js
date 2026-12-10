@@ -1,0 +1,163 @@
+const { rateLimit } = require('express-rate-limit');
+
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/**
+ * Sanitize an untrusted string to mitigate Stored/Reflected XSS and control-char attacks
+ * while preserving normal business text (e.g., '&', Hindi Devanagari, numbers).
+ */
+function sanitizeString(val, maxLen = 4000) {
+  if (typeof val !== 'string') return val;
+  let clean = val
+    .replace(/\0/g, '')
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+    .replace(/<\/?[a-zA-Z!/?][^>]*>/g, '')
+    .replace(/\b(javascript|vbscript|data\s*:\s*text\/html|data\s*:\s*image\/svg\+xml)\s*:/gi, '')
+    .replace(/\bon\w+\s*=\s*(['"]).*?\1/gi, '');
+  if (clean.length > maxLen) {
+    clean = clean.slice(0, maxLen);
+  }
+  return clean;
+}
+
+/**
+ * Recursively sanitize objects/arrays and strip prototype-pollution keys.
+ */
+function sanitizeValue(input, depth = 0) {
+  if (depth > 8 || input === null || input === undefined) return input;
+  if (typeof input === 'string') return sanitizeString(input);
+  if (Array.isArray(input)) {
+    return input.slice(0, 1000).map((item) => sanitizeValue(item, depth + 1));
+  }
+  if (typeof input === 'object') {
+    const out = {};
+    for (const [key, value] of Object.entries(input)) {
+      if (DANGEROUS_KEYS.has(key)) continue;
+      // Preserve password/PIN fields without tag stripping so passwords aren't silently mutated,
+      // only strip NUL bytes and enforce max length
+      if (key === 'password' || key === 'pin' || key === 'pinOrPassword' || key === 'newPin' || key === 'currentPin') {
+        out[key] = typeof value === 'string' ? value.replace(/\0/g, '').slice(0, 128) : value;
+      } else {
+        out[key] = sanitizeValue(value, depth + 1);
+      }
+    }
+    return out;
+  }
+  return input;
+}
+
+function sanitizeInputMiddleware(req, res, next) {
+  if (req.body && typeof req.body === 'object') {
+    req.body = sanitizeValue(req.body);
+  }
+  if (req.query && typeof req.query === 'object') {
+    req.query = sanitizeValue(req.query);
+  }
+  if (req.params && typeof req.params === 'object') {
+    req.params = sanitizeValue(req.params);
+  }
+  next();
+}
+
+/**
+ * Validate image/logo URLs to block javascript: or SVG/HTML injection URIs.
+ */
+function sanitizeSafeUrl(url) {
+  if (!url || typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('/')) return trimmed.slice(0, 500);
+  if (/^https?:\/\//i.test(trimmed)) return trimmed.slice(0, 1000);
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed.slice(0, 200000);
+  }
+  return null;
+}
+
+/**
+ * Production-safe error responder: never leaks DB schema, stack traces, or internal details when debug mode is off.
+ */
+function sendSafeError(res, err, publicMessage = 'An internal error occurred.', status = 500) {
+  const isDebug = process.env.NODE_ENV === 'development' && process.env.DEBUG === 'true';
+  console.error(`[API Error ${status}] ${publicMessage}:`, err?.message || err);
+  return res.status(status).json({
+    error: isDebug && err?.message ? `${publicMessage} (${err.message})` : publicMessage
+  });
+}
+
+/**
+ * CORS allowlist checker.
+ */
+function buildCorsOptions() {
+  const envOrigins = (process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  const allowedOrigins = new Set([
+    'http://localhost:5000',
+    'http://127.0.0.1:5000',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'https://arhatpro-book.vercel.app',
+    ...envOrigins
+  ]);
+
+  if (process.env.VERCEL_URL) {
+    allowedOrigins.add(`https://${process.env.VERCEL_URL}`);
+  }
+
+  return {
+    origin(origin, callback) {
+      // Allow same-origin requests, server-to-server calls, and CLI/health probes (no Origin header)
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.has(origin)) return callback(null, true);
+      return callback(new Error('CORS policy: Origin not allowed'), false);
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-tenant-id'],
+    maxAge: 600
+  };
+}
+
+/**
+ * Rate limiters
+ */
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 500,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many requests from this IP. Please try again later.' }
+});
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  skipSuccessfulRequests: true,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many failed authentication attempts. Please wait 15 minutes and try again.' }
+});
+
+const signupLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 15,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many account creation attempts from this IP. Please try again later.' }
+});
+
+module.exports = {
+  sanitizeString,
+  sanitizeValue,
+  sanitizeInputMiddleware,
+  sanitizeSafeUrl,
+  sendSafeError,
+  buildCorsOptions,
+  apiLimiter,
+  authLimiter,
+  signupLimiter
+};

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { sanitizeText, isValidPhone } from '../utils/sanitize';
 import { KeyRound, Rocket, AlertTriangle, Building2, Sparkles, CheckCircle2, ChevronRight, X } from 'lucide-react';
 
 export default function AuthModal({
@@ -106,14 +107,36 @@ export default function AuthModal({
     e.preventDefault();
     setError('');
 
-    if (!signupForm.firmName.trim() || !signupForm.proprietor.trim() || !signupForm.phone.trim() || !signupForm.pin.trim()) {
+    const cleanFirm = sanitizeText(signupForm.firmName, 150);
+    const cleanProp = sanitizeText(signupForm.proprietor, 120);
+    const cleanPhone = sanitizeText(signupForm.phone, 30);
+    const cleanPin = String(signupForm.pin || '').trim();
+
+    if (!cleanFirm || !cleanProp || !cleanPhone || !cleanPin) {
       setError(t('Firm Name, Proprietor Name, Mobile Number, and 4-Digit PIN are required.', 'फर्म का नाम, प्रोपराइटर का नाम, मोबाइल नंबर और 4-अंकीय पिन आवश्यक हैं।'));
+      return;
+    }
+    if (!isValidPhone(cleanPhone)) {
+      setError(t('Please enter a valid mobile number (8-15 digits).', 'कृपया एक मान्य मोबाइल नंबर (8-15 अंक) दर्ज करें।'));
+      return;
+    }
+    if (cleanPin.length < 4) {
+      setError(t('PIN / Password must be at least 4 characters long.', 'पिन / पासवर्ड कम से कम 4 अक्षरों का होना चाहिए।'));
       return;
     }
 
     setLoading(true);
     try {
-      await signup(signupForm);
+      await signup({
+        ...signupForm,
+        firmName: cleanFirm,
+        proprietor: cleanProp,
+        phone: cleanPhone,
+        pin: cleanPin,
+        shopNo: sanitizeText(signupForm.shopNo, 100),
+        mandiName: sanitizeText(signupForm.mandiName, 150),
+        apmcLicenseNo: sanitizeText(signupForm.apmcLicenseNo, 100)
+      });
     } catch (err) {
       setError(err.message || t('Registration failed. Please try again.', 'पंजीकरण विफल रहा। कृपया पुन: प्रयास करें।'));
     } finally {

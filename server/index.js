@@ -1,22 +1,97 @@
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '.env') });
+
 const express = require('express');
 const cors = require('cors');
-const path = require('path');
+const helmet = require('helmet');
 const { initSchema } = require('./database/db');
+const {
+  sanitizeInputMiddleware,
+  buildCorsOptions,
+  apiLimiter,
+  sendSafeError
+} = require('./middleware/security');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
 
-// Middlewares
-app.use(cors({
-  origin: true,
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-tenant-id']
+// Disable Express fingerprinting and configure proxy trust for rate limiting
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+if (isProd) {
+  app.set('env', 'production');
+}
+
+// 1. Security Headers (Helmet + Strict CSP)
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+      fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+      imgSrc: ["'self'", 'data:', 'https:', 'blob:'],
+      connectSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      frameAncestors: ["'none'"],
+      upgradeInsecureRequests: process.env.VERCEL ? [] : null
+    }
+  },
+  crossOriginEmbedderPolicy: false,
+  frameguard: { action: 'deny' },
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  hsts: process.env.VERCEL ? { maxAge: 31536000, includeSubDomains: true, preload: true } : false
 }));
-app.options('*', cors());
-app.use(express.json());
 
-// Middleware to ensure full original path is preserved across Vercel Serverless rewrites
+// Permissions Policy Header
+app.use((req, res, next) => {
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  next();
+});
+
+// 2. Strict CORS Allowlist
+const corsOptions = buildCorsOptions();
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
+
+// 3. Body size limits & input sanitization (XSS / Prototype Pollution Defense)
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: false, limit: '1mb' }));
+app.use(sanitizeInputMiddleware);
+
+// 4. Block direct probes to sensitive files, dotfiles, internal server/test folders, and legacy paths
+app.use((req, res, next) => {
+  const p = (req.path || '').toLowerCase();
+  if (
+    p.includes('/.') ||
+    p.endsWith('.env') ||
+    p.includes('.sqlite') ||
+    p.endsWith('.sql') ||
+    p.endsWith('.ps1') ||
+    p.endsWith('.bat') ||
+    p.endsWith('.log') ||
+    p.startsWith('/server') ||
+    p.startsWith('/tests') ||
+    p.startsWith('/node_modules') ||
+    p === '/package.json' ||
+    p === '/package-lock.json' ||
+    p === '/vercel.json' ||
+    p.endsWith('.md') ||
+    p.endsWith('.yml') ||
+    p.endsWith('.yaml') ||
+    p === '/admin.html' ||
+    p === '/admin' ||
+    p.startsWith('/admin/')
+  ) {
+    return res.status(404).json({ error: 'Not found.' });
+  }
+  next();
+});
+
+// 5. Preserve original path across Vercel Serverless rewrites
 app.use((req, res, next) => {
   const orig = req.headers['x-matched-path'] || req.headers['x-forwarded-uri'] || req.originalUrl;
   if (orig && (req.url === '/api' || req.url === '/api/' || req.url.startsWith('/api?')) && orig.startsWith('/api')) {
@@ -26,7 +101,10 @@ app.use((req, res, next) => {
   next();
 });
 
-// API Routes (mounted with and without /api prefix for Vercel serverless compatibility)
+// 6. Rate Limiting across /api endpoints
+app.use('/api', apiLimiter);
+
+// 7. API Routes
 const authRoutes = require('./routes/auth');
 const tenantRoutes = require('./routes/tenants');
 const tradeRoutes = require('./routes/trade');
@@ -34,26 +112,16 @@ const ledgerRoutes = require('./routes/ledger');
 const adminRoutes = require('./routes/admin');
 
 app.use('/api/auth', authRoutes);
-app.use('/auth', authRoutes);
-
 app.use('/api/tenants', tenantRoutes);
-app.use('/tenants', tenantRoutes);
-
 app.use('/api/trade', tradeRoutes);
-app.use('/trade', tradeRoutes);
-
 app.use('/api/ledger', ledgerRoutes);
-app.use('/ledger', ledgerRoutes);
-
 app.use('/api/admin', adminRoutes);
-app.use('/admin', adminRoutes);
 
-// Health Check
+// Health Check (no internal infra details exposed)
 const healthHandler = (req, res) => {
   res.json({
     status: 'healthy',
-    system: 'ArhatPro Mandi ERP Cloud Backend',
-    database: 'Supabase Cloud PostgreSQL',
+    service: 'ArhatPro API',
     timestamp: new Date().toISOString()
   });
 };
@@ -62,41 +130,47 @@ app.get('/health', healthHandler);
 app.get('/api', healthHandler);
 
 // Handle routing based on environment
-if (process.env.VERCEL) {
-  // On Vercel, unhandled routes under /api return JSON 404
-  app.all('/api/*', (req, res) => {
-    res.status(404).json({ error: `API route not found: ${req.method} ${req.url}` });
-  });
-} else {
-  // Optional static serve of React build when in standalone mode
-  const clientBuildPath = path.resolve(__dirname, '../client/dist');
-  app.use(express.static(clientBuildPath));
+app.all('/api/*', (req, res) => {
+  res.status(404).json({ error: 'Not found.' });
+});
 
-  app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api/') || req.path.startsWith('/auth') || req.path.startsWith('/tenants') || req.path.startsWith('/trade') || req.path.startsWith('/ledger')) return next();
+if (!process.env.VERCEL) {
+  const clientBuildPath = path.resolve(__dirname, '../client/dist');
+  app.use(express.static(clientBuildPath, {
+    dotfiles: 'deny',
+    etag: true,
+    index: 'index.html'
+  }));
+
+  app.get('*', (req, res) => {
     res.sendFile(path.join(clientBuildPath, 'index.html'), (err) => {
       if (err) {
-        res.status(200).send(`
-          <h1>ArhatPro Mandi ERP API Server Running on Port ${PORT}</h1>
-          <p>API endpoints active at <code>/api/...</code></p>
-        `);
+        res.status(404).json({ error: 'Frontend build not found.' });
       }
     });
   });
 }
 
-// Start Server if running directly as main entry point (standalone / local / VPS)
+// 8. Global Production-Safe Error Handler (turns off debug stack/CORS leaks)
+app.use((err, req, res, next) => {
+  if (err && err.message && err.message.startsWith('CORS policy')) {
+    return res.status(403).json({ error: 'Origin not allowed.' });
+  }
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Malformed JSON request payload.' });
+  }
+  return sendSafeError(res, err, 'Unable to process request.', err.status || 500);
+});
+
+// Start Server if running directly as main entry point
 if (require.main === module && !process.env.VERCEL) {
-  const server = app.listen(PORT, () => {
-    console.log(`====================================================`);
-    console.log(`🚀 ArhatPro Backend API Running on http://localhost:${PORT}`);
-    console.log(`⚡ Database: Connected to Supabase Cloud PostgreSQL`);
-    console.log(`====================================================`);
+  app.listen(PORT, () => {
+    console.log(`🚀 ArhatPro Backend API Running on http://localhost:${PORT} (mode: ${isProd ? 'production' : 'development'})`);
   });
 
   initSchema()
     .then(() => {
-      console.log(`📦 Relational SQL Schema: Verified`);
+      console.log('📦 Relational SQL Schema: Verified');
     })
     .catch(async (err) => {
       console.warn('Database Initialization Warning:', err.message);
@@ -114,4 +188,3 @@ if (require.main === module && !process.env.VERCEL) {
 }
 
 module.exports = app;
-

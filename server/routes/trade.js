@@ -1,7 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const { query, queryOne, run, auditLog } = require('../database/db');
-const { authenticate } = require('../middleware/auth');
+const { authenticate, requireRole } = require('../middleware/auth');
+const { sendSafeError } = require('../middleware/security');
 
 const uid = (prefix) => `${prefix}-${Date.now().toString(36).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
@@ -54,20 +55,30 @@ router.post('/commodities', authenticate, async (req, res) => {
   try {
     const tenantId = req.user.tenantId;
     const { nameEn, nameHi, category, defaultUnit, unitWeightKg, tareDeductionKg, standardCommissionPct, palledariRatePerUnit } = req.body;
+    const cleanName = String(nameEn || '').trim();
+    if (!cleanName || cleanName.length > 120) {
+      return res.status(400).json({ error: 'Commodity name is required (max 120 characters).' });
+    }
+    const unitWt = parseFloat(unitWeightKg);
+    const tare = parseFloat(tareDeductionKg);
+    const commPct = parseFloat(standardCommissionPct);
+    const palledari = parseFloat(palledariRatePerUnit);
     const id = 'COMM-' + Date.now();
 
     await run(`
       INSERT INTO commodities (id, tenant_id, name_en, name_hi, category, default_unit, unit_weight_kg, tare_deduction_kg, standard_commission_pct, palledari_rate_per_unit, active)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
     `, [
-      id, tenantId, nameEn.trim(), nameHi || '', category || 'Fruit', defaultUnit || 'Box (20kg)',
-      parseFloat(unitWeightKg) || 20, parseFloat(tareDeductionKg) || 1.0,
-      parseFloat(standardCommissionPct) || 2.5, parseFloat(palledariRatePerUnit) || 10
+      id, tenantId, cleanName, String(nameHi || '').slice(0, 120), String(category || 'Fruit').slice(0, 60), String(defaultUnit || 'Box (20kg)').slice(0, 60),
+      Number.isFinite(unitWt) && unitWt > 0 ? unitWt : 20,
+      Number.isFinite(tare) && tare >= 0 ? tare : 1.0,
+      Number.isFinite(commPct) && commPct >= 0 && commPct <= 100 ? commPct : 2.5,
+      Number.isFinite(palledari) && palledari >= 0 ? palledari : 10
     ]);
 
     res.status(201).json({ message: 'Commodity added!', id });
   } catch (err) {
-    res.status(500).json({ error: 'Could not add commodity.' });
+    return sendSafeError(res, err, 'Could not add commodity.');
   }
 });
 
@@ -110,18 +121,18 @@ router.put('/commodities/:id', authenticate, async (req, res) => {
 
     res.json({ message: 'Commodity configuration updated successfully!', id });
   } catch (err) {
-    res.status(500).json({ error: 'Could not update commodity: ' + err.message });
+    return sendSafeError(res, err, 'Could not update commodity.');
   }
 });
 
-router.delete('/commodities/:id', authenticate, async (req, res) => {
+router.delete('/commodities/:id', authenticate, requireRole('shop_admin', 'super_admin'), async (req, res) => {
   try {
     const tenantId = req.user.tenantId;
     const { id } = req.params;
     await run(`DELETE FROM commodities WHERE id = ? AND tenant_id = ?`, [id, tenantId]);
     res.json({ message: 'Commodity deleted successfully.' });
   } catch (err) {
-    res.status(500).json({ error: 'Could not delete commodity: ' + err.message });
+    return sendSafeError(res, err, 'Could not delete commodity.');
   }
 });
 
@@ -139,17 +150,19 @@ router.post('/varieties', authenticate, async (req, res) => {
   try {
     const tenantId = req.user.tenantId;
     const { commodityId, commodityName, name, nameHi, grade, defaultRate } = req.body;
-    if (!name) return res.status(400).json({ error: 'Variety name is required.' });
+    const cleanVar = String(name || '').trim();
+    if (!cleanVar || cleanVar.length > 120) return res.status(400).json({ error: 'Variety name is required (max 120 characters).' });
 
+    const defRate = parseFloat(defaultRate);
     const id = 'VAR-' + Date.now();
     await run(`
       INSERT INTO varieties (id, tenant_id, commodity_id, commodity_name, name, name_hi, grade, default_rate)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `, [id, tenantId, commodityId || null, commodityName || '', name.trim(), nameHi || '', grade || 'Grade A', parseFloat(defaultRate) || 0]);
+    `, [id, tenantId, commodityId || null, commodityName || '', cleanVar, nameHi || '', grade || 'Grade A', Number.isFinite(defRate) && defRate >= 0 ? defRate : 0]);
 
     res.status(201).json({ message: 'Variety added successfully!', id });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to add variety: ' + err.message });
+    return sendSafeError(res, err, 'Failed to add variety.');
   }
 });
 
@@ -168,20 +181,20 @@ router.put('/varieties/:id', authenticate, async (req, res) => {
         grade = COALESCE(?, grade),
         default_rate = COALESCE(?, default_rate)
       WHERE id = ? AND tenant_id = ?
-    `, [commodityId || null, commodityName || null, name ? name.trim() : null, nameHi || null, grade || null, defaultRate !== undefined ? parseFloat(defaultRate) : null, id, tenantId]);
+    `, [commodityId || null, commodityName || null, name ? name.trim().slice(0, 120) : null, nameHi || null, grade || null, defaultRate !== undefined ? parseFloat(defaultRate) : null, id, tenantId]);
 
     res.json({ message: 'Variety updated successfully!' });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to update variety: ' + err.message });
+    return sendSafeError(res, err, 'Failed to update variety.');
   }
 });
 
-router.delete('/varieties/:id', authenticate, async (req, res) => {
+router.delete('/varieties/:id', authenticate, requireRole('shop_admin', 'super_admin'), async (req, res) => {
   try {
     await run(`DELETE FROM varieties WHERE id = ? AND tenant_id = ?`, [req.params.id, req.user.tenantId]);
     res.json({ message: 'Variety removed successfully.' });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to delete variety.' });
+    return sendSafeError(res, err, 'Failed to delete variety.');
   }
 });
 
@@ -199,17 +212,19 @@ router.post('/expenses', authenticate, async (req, res) => {
   try {
     const tenantId = req.user.tenantId;
     const { name, hindiName, target, type, defaultAmount, isMandatory } = req.body;
-    if (!name) return res.status(400).json({ error: 'Expense head name is required.' });
+    const cleanExp = String(name || '').trim();
+    if (!cleanExp || cleanExp.length > 120) return res.status(400).json({ error: 'Expense head name is required (max 120 characters).' });
 
+    const defAmt = parseFloat(defaultAmount);
     const id = 'EXP-' + Date.now();
     await run(`
       INSERT INTO expense_heads (id, tenant_id, name, hindi_name, target, type, default_amount, is_mandatory, is_active)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
-    `, [id, tenantId, name.trim(), hindiName || '', target || 'farmer', type || 'per_unit', parseFloat(defaultAmount) || 0, isMandatory ? 1 : 0]);
+    `, [id, tenantId, cleanExp, hindiName || '', target || 'farmer', type || 'per_unit', Number.isFinite(defAmt) && defAmt >= 0 ? defAmt : 0, isMandatory ? 1 : 0]);
 
     res.status(201).json({ message: 'Expense head created!', id });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to create expense head: ' + err.message });
+    return sendSafeError(res, err, 'Failed to create expense head.');
   }
 });
 
@@ -230,7 +245,7 @@ router.put('/expenses/:id', authenticate, async (req, res) => {
         is_active = COALESCE(?, is_active)
       WHERE id = ? AND tenant_id = ?
     `, [
-      name ? name.trim() : null,
+      name ? name.trim().slice(0, 120) : null,
       hindiName || null,
       target || null,
       type || null,
@@ -243,16 +258,16 @@ router.put('/expenses/:id', authenticate, async (req, res) => {
 
     res.json({ message: 'Expense head updated!' });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to update expense head: ' + err.message });
+    return sendSafeError(res, err, 'Failed to update expense head.');
   }
 });
 
-router.delete('/expenses/:id', authenticate, async (req, res) => {
+router.delete('/expenses/:id', authenticate, requireRole('shop_admin', 'super_admin'), async (req, res) => {
   try {
     await run(`DELETE FROM expense_heads WHERE id = ? AND tenant_id = ?`, [req.params.id, req.user.tenantId]);
     res.json({ message: 'Expense head deleted.' });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to delete expense head.' });
+    return sendSafeError(res, err, 'Failed to delete expense head.');
   }
 });
 
@@ -277,8 +292,8 @@ router.post('/parties', authenticate, async (req, res) => {
       paymentTermsDays, openingBalance, balanceType
     } = req.body;
 
-    if (!name || !name.trim()) {
-      return res.status(400).json({ error: 'Party name is required.' });
+    if (!name || !name.trim() || name.trim().length > 150) {
+      return res.status(400).json({ error: 'Party name is required (max 150 characters).' });
     }
 
     const rawType = String(type || 'Buyer').trim();
@@ -345,7 +360,7 @@ router.post('/parties', authenticate, async (req, res) => {
 
     res.status(201).json({ message: 'Party registered successfully!', id, shortCode: cleanCode });
   } catch (err) {
-    res.status(500).json({ error: 'Could not create party: ' + err.message });
+    return sendSafeError(res, err, 'Could not create party.');
   }
 });
 
@@ -355,6 +370,9 @@ router.post('/parties/import', authenticate, async (req, res) => {
     const { parties } = req.body;
     if (!Array.isArray(parties) || parties.length === 0) {
       return res.status(400).json({ error: 'No parties provided for import.' });
+    }
+    if (parties.length > 500) {
+      return res.status(400).json({ error: 'Maximum 500 parties allowed per import batch.' });
     }
 
     let importedCount = 0;
@@ -436,7 +454,7 @@ router.post('/parties/import', authenticate, async (req, res) => {
 
     res.json({ message: `Successfully imported ${importedCount} parties!`, importedCount });
   } catch (err) {
-    res.status(500).json({ error: 'Party import failed: ' + err.message });
+    return sendSafeError(res, err, 'Party import failed.');
   }
 });
 
@@ -537,11 +555,11 @@ router.put('/parties/:id', authenticate, async (req, res) => {
 
     res.json({ message: 'Party details updated successfully!', id });
   } catch (err) {
-    res.status(500).json({ error: 'Could not update party: ' + err.message });
+    return sendSafeError(res, err, 'Could not update party.');
   }
 });
 
-router.delete('/parties/:id', authenticate, async (req, res) => {
+router.delete('/parties/:id', authenticate, requireRole('shop_admin', 'super_admin'), async (req, res) => {
   try {
     const tenantId = req.user.tenantId;
     await run(`DELETE FROM parties WHERE id = ? AND tenant_id = ?`, [req.params.id, tenantId]);
@@ -560,7 +578,7 @@ router.delete('/parties/:id', authenticate, async (req, res) => {
 
     res.json({ message: 'Party deleted successfully.' });
   } catch (err) {
-    res.status(500).json({ error: 'Could not delete party.' });
+    return sendSafeError(res, err, 'Could not delete party.');
   }
 });
 
@@ -587,12 +605,15 @@ router.post('/arrivals', authenticate, async (req, res) => {
     const agentPhone = (req.body.agentPhone || req.body.agent_phone || '').trim();
     const comm = req.body.commodity || req.body.commodity_name || 'Produce';
     const varName = req.body.variety || '';
-    const qty = parseInt(req.body.quantity || req.body.bags, 10) || 1;
+    const qty = Math.max(1, parseInt(req.body.quantity || req.body.bags, 10) || 1);
     const u = req.body.unit || 'Box (20kg)';
-    const totalF = parseFloat(req.body.totalFreight || req.body.freight_amount) || 0;
-    const advF = parseFloat(req.body.freightAdvance || req.body.advance_paid) || 0;
+    const rawTotalF = parseFloat(req.body.totalFreight || req.body.freight_amount);
+    const rawAdvF = parseFloat(req.body.freightAdvance || req.body.advance_paid);
+    const rawArrRate = parseFloat(req.body.arrivalRate || req.body.arrival_rate);
+    const totalF = Number.isFinite(rawTotalF) && rawTotalF >= 0 ? rawTotalF : 0;
+    const advF = Number.isFinite(rawAdvF) && rawAdvF >= 0 ? rawAdvF : 0;
     const balF = Math.max(0, totalF - advF);
-    const arrRate = parseFloat(req.body.arrivalRate || req.body.arrival_rate) || 0;
+    const arrRate = Number.isFinite(rawArrRate) && rawArrRate >= 0 ? rawArrRate : 0;
     const totalArrAmount = qty * arrRate;
     const id = uid('ARV');
     const manualLotNo = (req.body.manualLotNo || req.body.lotNumber || req.body.manual_lot_no || '').trim();
@@ -696,7 +717,7 @@ router.post('/arrivals', authenticate, async (req, res) => {
 
     res.status(201).json({ message: 'Truck arrival logged & Sales Lot created!', id, lotId, arrivalRate: arrRate, totalArrivalAmount: totalArrAmount, manualLotNo, entryDate });
   } catch (err) {
-    res.status(500).json({ error: 'Could not log truck arrival: ' + err.message });
+    return sendSafeError(res, err, 'Could not log truck arrival.');
   }
 });
 
@@ -727,7 +748,10 @@ router.post('/lots/:id/split', authenticate, async (req, res) => {
     if (!lot) return res.status(404).json({ error: 'Lot not found.' });
 
     const qty = parseInt(quantity !== undefined ? quantity : req.body.qty, 10) || 0;
-    const r = parseFloat(rate) || 0;
+    const r = parseFloat(rate);
+    if (!Number.isFinite(r) || r < 0) {
+      return res.status(400).json({ error: 'Valid non-negative rate is required.' });
+    }
     const lotArrRate = parseFloat(lot.arrival_rate) || 0;
     if (qty <= 0 || qty > lot.remaining_quantity) {
       return res.status(400).json({ error: `Quantity must be between 1 and ${lot.remaining_quantity}` });
@@ -839,7 +863,7 @@ router.post('/lots/:id/split', authenticate, async (req, res) => {
 
     res.json({ message: `Sold ${qty} units to ${buyerName} at ₹${r}! Journal Voucher ${autoVoucherNo} posted.`, saleId, remaining: newRemaining, voucherNo: autoVoucherNo });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to record split sale: ' + err.message });
+    return sendSafeError(res, err, 'Failed to record split sale.');
   }
 });
 
@@ -861,8 +885,9 @@ router.post('/quick-trade', authenticate, async (req, res) => {
     const validSales = rawSales
       .map(s => {
         const qty = parseInt(s.quantity !== undefined ? s.quantity : s.qty, 10) || 0;
-        const rate = parseFloat(s.rate) || 0;
-        const bName = (s.buyerName || '').trim();
+        const parsedRate = parseFloat(s.rate);
+        const rate = Number.isFinite(parsedRate) && parsedRate >= 0 ? parsedRate : 0;
+        const bName = (s.buyerName || '').trim().slice(0, 150);
         return {
           ...s,
           buyerName: bName,
@@ -1074,7 +1099,7 @@ router.post('/quick-trade', authenticate, async (req, res) => {
       entryDate
     });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to process quick trade: ' + err.message });
+    return sendSafeError(res, err, 'Failed to process quick trade.');
   }
 });
 
@@ -1148,12 +1173,12 @@ router.get('/reports/data', authenticate, async (req, res) => {
       parties
     });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch reports data: ' + err.message });
+    return sendSafeError(res, err, 'Failed to fetch reports data.');
   }
 });
 
 // ================= 7. AUDIT LOGS (ऑडिट लॉग्स) =================
-router.get('/audit-logs', authenticate, async (req, res) => {
+router.get('/audit-logs', authenticate, requireRole('shop_admin', 'super_admin'), async (req, res) => {
   try {
     const tenantId = req.user.tenantId;
     const { fromDate, toDate, userId, action } = req.query;
@@ -1179,7 +1204,7 @@ router.get('/audit-logs', authenticate, async (req, res) => {
     const logs = await query(q, params);
     res.json(logs);
   } catch (err) {
-    res.status(500).json({ error: 'Could not fetch audit logs: ' + err.message });
+    return sendSafeError(res, err, 'Could not fetch audit logs.');
   }
 });
 

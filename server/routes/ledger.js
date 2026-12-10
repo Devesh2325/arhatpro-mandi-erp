@@ -1,7 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const { query, queryOne, run, auditLog } = require('../database/db');
-const { authenticate } = require('../middleware/auth');
+const { authenticate, requireRole } = require('../middleware/auth');
+const { sendSafeError } = require('../middleware/security');
 
 const uid = (prefix) => `${prefix}-${Date.now().toString(36)}-${Math.floor(1000 + Math.random() * 9000)}`;
 
@@ -28,7 +29,7 @@ router.get('/accounts', authenticate, async (req, res) => {
 
     res.json(enriched);
   } catch (err) {
-    res.status(500).json({ error: 'Could not fetch accounts ledger.' });
+    return sendSafeError(res, err, 'Could not fetch accounts ledger.');
   }
 });
 
@@ -39,7 +40,7 @@ router.post('/payment', authenticate, async (req, res) => {
     const { accountId, amount, mode } = req.body;
 
     const amt = parseFloat(amount);
-    if (!amt || amt <= 0) return res.status(400).json({ error: 'Invalid payment amount.' });
+    if (!Number.isFinite(amt) || amt <= 0 || amt > 1e12) return res.status(400).json({ error: 'Invalid payment amount.' });
 
     const acc = await queryOne(`SELECT * FROM accounts WHERE id = ? AND tenant_id = ?`, [accountId, tenantId]);
     if (!acc) return res.status(404).json({ error: 'Account not found.' });
@@ -82,7 +83,7 @@ router.post('/payment', authenticate, async (req, res) => {
 
     res.json({ message: `Payment of ₹${amt} received from ${acc.party_name}!`, balanceRemaining: newOutstanding });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to record payment: ' + err.message });
+    return sendSafeError(res, err, 'Failed to record payment.');
   }
 });
 
@@ -113,15 +114,19 @@ router.get('/cashbook', authenticate, async (req, res) => {
       entries: list
     });
   } catch (err) {
-    res.status(500).json({ error: 'Could not fetch cashbook.' });
+    return sendSafeError(res, err, 'Could not fetch cashbook.');
   }
 });
 
-router.post('/opening-cash', authenticate, async (req, res) => {
+router.post('/opening-cash', authenticate, requireRole('shop_admin', 'accountant', 'super_admin'), async (req, res) => {
   try {
     const tenantId = req.user.tenantId;
     const { amount } = req.body;
-    const parsedAmount = Math.max(0, parseFloat(amount) || 0);
+    const rawAmount = parseFloat(amount);
+    if (!Number.isFinite(rawAmount) || rawAmount < 0 || rawAmount > 1e12) {
+      return res.status(400).json({ error: 'Please provide a valid non-negative opening cash amount.' });
+    }
+    const parsedAmount = rawAmount;
 
     await run(`UPDATE tenants SET opening_cash = ? WHERE id = ?`, [parsedAmount, tenantId]);
 
@@ -139,7 +144,7 @@ router.post('/opening-cash', authenticate, async (req, res) => {
 
     res.json({ message: `Opening Cash set to ₹${parsedAmount}`, openingCash: parsedAmount });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to update opening cash: ' + err.message });
+    return sendSafeError(res, err, 'Failed to update opening cash.');
   }
 });
 
@@ -149,7 +154,8 @@ router.post('/cashbook', authenticate, async (req, res) => {
     const { type, title, amount } = req.body;
 
     const amt = parseFloat(amount);
-    if (!amt || amt <= 0 || !title) {
+    const cleanTitle = String(title || '').trim();
+    if (!Number.isFinite(amt) || amt <= 0 || amt > 1e12 || !cleanTitle || cleanTitle.length > 250) {
       return res.status(400).json({ error: 'Valid title and amount greater than 0 are required.' });
     }
 
@@ -158,7 +164,7 @@ router.post('/cashbook', authenticate, async (req, res) => {
     await run(`
       INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
       VALUES (?, ?, ?, ?, ?, ?)
-    `, [id, tenantId, type === 'JAMA' ? 'JAMA' : 'KHARCH', title.trim(), amt, currentTime]);
+    `, [id, tenantId, type === 'JAMA' ? 'JAMA' : 'KHARCH', cleanTitle, amt, currentTime]);
 
     await auditLog({
       tenantId,
@@ -168,13 +174,13 @@ router.post('/cashbook', authenticate, async (req, res) => {
       action: type === 'JAMA' ? 'CASH_RECEIPT' : 'CASH_PAYMENT',
       entityType: 'cash_transaction',
       entityId: id,
-      details: `${type}: ₹${amt} - ${title.trim()}`,
+      details: `${type === 'JAMA' ? 'JAMA' : 'KHARCH'}: ₹${amt} - ${cleanTitle}`,
       ipAddress: req.ip
     });
 
     res.status(201).json({ message: `${type === 'JAMA' ? 'Receipt' : 'Payment'} of ₹${amt} logged in Rokad!`, id });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to log cashbook entry.' });
+    return sendSafeError(res, err, 'Failed to log cashbook entry.');
   }
 });
 
@@ -184,7 +190,7 @@ router.get('/journal', authenticate, async (req, res) => {
     const list = await query(`SELECT * FROM journal_entries WHERE tenant_id = ? ORDER BY date DESC, created_at DESC`, [req.user.tenantId]);
     res.json(list);
   } catch (err) {
-    res.status(500).json({ error: 'Could not fetch journal register.' });
+    return sendSafeError(res, err, 'Could not fetch journal register.');
   }
 });
 
@@ -202,7 +208,7 @@ router.post('/journal', authenticate, async (req, res) => {
     if (debitAccount === creditAccount) {
       return res.status(400).json({ error: 'Debit and Credit accounts cannot be identical.' });
     }
-    if (!drAmt || drAmt <= 0) {
+    if (!Number.isFinite(drAmt) || drAmt <= 0 || drAmt > 1e12 || !Number.isFinite(crAmt)) {
       return res.status(400).json({ error: 'Debit amount must be greater than 0.' });
     }
     // Strict Double-Entry Balancing Check: Dr = Cr
@@ -273,7 +279,7 @@ router.post('/journal', authenticate, async (req, res) => {
       amount: drAmt
     });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to post journal voucher: ' + err.message });
+    return sendSafeError(res, err, 'Failed to post journal voucher.');
   }
 });
 
@@ -469,7 +475,7 @@ router.get('/trial-balance', authenticate, async (req, res) => {
       rows
     });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to generate trial balance: ' + err.message });
+    return sendSafeError(res, err, 'Failed to generate trial balance.');
   }
 });
 
@@ -573,7 +579,7 @@ router.get('/balance-sheet', authenticate, async (req, res) => {
       isBalanced: totalAssets === totalLiabilitiesAndEquity
     });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to generate balance sheet: ' + err.message });
+    return sendSafeError(res, err, 'Failed to generate balance sheet.');
   }
 });
 
@@ -691,7 +697,7 @@ router.get('/drivers', authenticate, async (req, res) => {
       drivers: driversList
     });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch driver ledger: ' + err.message });
+    return sendSafeError(res, err, 'Failed to fetch driver ledger.');
   }
 });
 
@@ -701,7 +707,7 @@ router.post('/drivers/payment', authenticate, async (req, res) => {
     const { driverName, truckNo, amount, paymentMode, narration, arrivalId } = req.body;
 
     const amt = parseFloat(amount);
-    if (!amt || amt <= 0) {
+    if (!Number.isFinite(amt) || amt <= 0 || amt > 1e12) {
       return res.status(400).json({ error: 'Please enter a valid payment amount greater than 0.' });
     }
 
@@ -779,7 +785,7 @@ router.post('/drivers/payment', authenticate, async (req, res) => {
 
     res.json({ message: `Successfully paid ₹${amt} to driver ${dName}!`, voucherNo: autoVoucherNo });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to record driver payment: ' + err.message });
+    return sendSafeError(res, err, 'Failed to record driver payment.');
   }
 });
 
@@ -903,7 +909,7 @@ router.get('/crates', authenticate, async (req, res) => {
       recentTransactions: transactions
     });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch crate ledger: ' + err.message });
+    return sendSafeError(res, err, 'Failed to fetch crate ledger.');
   }
 });
 
@@ -924,13 +930,16 @@ router.post('/crates/movement', authenticate, async (req, res) => {
     } = req.body;
 
     const count = parseInt(cratesCount, 10);
-    if (!count || count <= 0) {
+    if (!Number.isFinite(count) || count <= 0 || count > 1000000) {
       return res.status(400).json({ error: 'Please enter a valid crates count greater than 0.' });
     }
-    if (!entityName || !entityName.trim()) {
-      return res.status(400).json({ error: 'Party or Driver name is required.' });
+    const cleanEntity = String(entityName || '').trim();
+    if (!cleanEntity || cleanEntity.length > 150) {
+      return res.status(400).json({ error: 'Party or Driver name is required (max 150 characters).' });
     }
 
+    const safeEntityType = entityType === 'driver' ? 'driver' : 'party';
+    const safeMovement = String(movementType || 'RECEIVED').toUpperCase() === 'GIVEN' ? 'GIVEN' : 'RECEIVED';
     const txId = 'CTX-' + Date.now() + '-' + Math.floor(100 + Math.random() * 900);
     const entryDate = date || new Date().toISOString().split('T')[0];
 
@@ -941,19 +950,19 @@ router.post('/crates/movement', authenticate, async (req, res) => {
       )
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
-      txId, tenantId, entryDate, entityType || 'party', entityName.trim(), entityPhone || '',
+      txId, tenantId, entryDate, safeEntityType, cleanEntity, entityPhone || '',
       partyType || 'Buyer', vehicleNo ? vehicleNo.trim().toUpperCase() : null,
-      movementType || 'RECEIVED', count, referenceType || 'manual_adjustment', notes || ''
+      safeMovement, count, referenceType || 'manual_adjustment', notes || ''
     ]);
 
     // Update parties table crates_balance if applicable
-    if (entityType === 'party') {
-      const delta = movementType === 'GIVEN' ? count : -count;
+    if (safeEntityType === 'party') {
+      const delta = safeMovement === 'GIVEN' ? count : -count;
       await run(`
         UPDATE parties 
         SET crates_balance = COALESCE(crates_balance, 0) + ? 
         WHERE tenant_id = ? AND name = ?
-      `, [delta, tenantId, entityName.trim()]);
+      `, [delta, tenantId, cleanEntity]);
     }
 
     await auditLog({
@@ -964,13 +973,13 @@ router.post('/crates/movement', authenticate, async (req, res) => {
       action: 'RECORD_CRATE_MOVEMENT',
       entityType: 'crate',
       entityId: txId,
-      details: `Recorded ${count} crates ${movementType} for ${entityName.trim()} (${entityType}) [${notes || 'Crate Movement'}]`,
+      details: `Recorded ${count} crates ${safeMovement} for ${cleanEntity} (${safeEntityType}) [${notes || 'Crate Movement'}]`,
       ipAddress: req.ip
     });
 
-    res.status(201).json({ message: `Successfully recorded ${count} crates ${movementType.toLowerCase()} for ${entityName}!`, txId });
+    res.status(201).json({ message: `Successfully recorded ${count} crates ${safeMovement.toLowerCase()} for ${cleanEntity}!`, txId });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to record crate movement: ' + err.message });
+    return sendSafeError(res, err, 'Failed to record crate movement.');
   }
 });
 

@@ -4,7 +4,7 @@ let app;
 try {
   app = require('../server/index');
 } catch (loadErr) {
-  console.error('Fatal: Failed to load Express backend in Vercel Serverless Function:', loadErr);
+  console.error('Fatal: Failed to load Express backend in Vercel Serverless Function:', loadErr?.message || loadErr);
 }
 
 module.exports = (req, res) => {
@@ -12,8 +12,7 @@ module.exports = (req, res) => {
     if (!app) {
       res.writeHead(500, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({
-        error: 'Backend initialization failed. Check server logs and verify DATABASE_URL in Vercel Settings -> Environment Variables.',
-        system: 'ArhatPro Vercel Gateway'
+        error: 'Service temporarily unavailable. Please verify server configuration.'
       }));
     }
 
@@ -25,14 +24,12 @@ module.exports = (req, res) => {
     }
     return app(req, res);
   } catch (err) {
-    console.error('Vercel API Invocation Error:', err);
+    console.error('Vercel API Invocation Error:', err?.message || err);
     if (!res.headersSent) {
       res.writeHead(500, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
-        error: `Serverless Function Error: ${err.message || String(err)}`,
-        hint: 'Please ensure DATABASE_URL is configured in Vercel Settings -> Environment Variables.'
+        error: 'Internal server error.'
       }));
     }
   }
 };
-

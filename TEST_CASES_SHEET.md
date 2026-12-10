@@ -33,9 +33,9 @@ Before executing manual or automated runs, verify the following baseline prerequ
 2. **Server Status:** Backend API online on port `5000` (`GET /api/health` returns `{"status":"healthy"}`).
 3. **Frontend Client:** React 18 client running on port `5173` or port `5000` with production bundle built.
 4. **Pre-seeded Test Credentials:**
-   - **Platform Super Admin:** `dmchaturvedi@gmail.com` / `Devesh@23251995`
-   - **Shop Admin (Tenant 1):** `balwinder@mandi.in` / `1234` (Royal Apple Traders, Shop D-1102)
-   - **Munshi / Data Entry:** `munshi@mandi.in` / `1234`
+   - **Platform Super Admin:** Set via `TEST_SUPER_EMAIL` / `TEST_SUPER_PASS` env vars (see `server/.env`)
+   - **Shop Admin (Tenant 1):** `balwinder@mandi.in` (Royal Apple Traders, Shop D-1102)
+   - **Munshi / Data Entry:** `munshi@mandi.in`
    - **Fresh Clean Tenant:** Tenant with zero initial transactions for testing Opening Cash = ₹0.
 
 ---
@@ -67,7 +67,7 @@ Before executing manual or automated runs, verify the following baseline prerequ
 | TC ID | Test Scenario | Preconditions | Test Steps | Expected Result | Priority |
 | :--- | :--- | :--- | :--- | :--- | :---: |
 | **TC-AUTH-01** | Shop Admin Login via Phone & PIN | User exists in DB (`9811012345` / `1234`) | 1. Navigate to `/`.<br>2. Enter identifier `9811012345`.<br>3. Enter PIN `1234`.<br>4. Submit form. | Receives HTTP 200 with JWT token, stores token in `localStorage`, loads Dashboard with firm details. | **P0** |
-| **TC-AUTH-02** | Super Admin Login via Email & Password | Master admin credentials | 1. Enter `dmchaturvedi@gmail.com`.<br>2. Enter `Devesh@23251995`.<br>3. Submit form. | Receives HTTP 200, JWT with `role: "super_admin"`, defaults directly to `Super Admin` control tab. | **P0** |
+| **TC-AUTH-02** | Super Admin Login via Email & Password | Master admin credentials | 1. Enter Super Admin email.<br>2. Enter Master Password.<br>3. Submit form. | Receives HTTP 200, JWT with `role: "super_admin"`, defaults directly to `Super Admin` control tab. | **P0** |
 | **TC-AUTH-03** | Invalid Password / PIN rejection | Existing user record | 1. Enter `balwinder@mandi.in`.<br>2. Enter incorrect PIN `9999`.<br>3. Submit form. | Returns HTTP 401: *"Incorrect PIN or Password. Please check and try again."* Login denied. | **P0** |
 | **TC-AUTH-04** | Non-existent User rejection | Clean session | 1. Enter `random_user@fake.com`.<br>2. Enter any password.<br>3. Submit. | Returns HTTP 401: *"Account not found. Please check your Email / Mobile Number."* | **P1** |
 | **TC-AUTH-05** | Missing credentials validation | Clean session | 1. Leave PIN empty.<br>2. Click Login. | Returns HTTP 400 validation error; login request not submitted or rejected cleanly. | **P2** |

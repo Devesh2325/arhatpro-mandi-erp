@@ -1,8 +1,30 @@
 const express = require('express');
 const router = express.Router();
-const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
 const { queryOne, query, run } = require('../database/db');
-const { JWT_SECRET, authenticate } = require('../middleware/auth');
+const { authenticate, signAuthToken } = require('../middleware/auth');
+const { authLimiter, signupLimiter, sendSafeError } = require('../middleware/security');
+
+function isBcryptHash(val) {
+  return typeof val === 'string' && /^\$2[aby]\$\d{2}\$/.test(val);
+}
+
+async function verifySecretAndUpgrade(user, plainSecret) {
+  const candidates = [user.pin, user.password].filter(Boolean);
+  for (const stored of candidates) {
+    if (isBcryptHash(stored)) {
+      if (await bcrypt.compare(plainSecret, stored)) {
+        return true;
+      }
+    } else if (stored.trim() === plainSecret) {
+      // Auto-upgrade legacy plaintext record to bcrypt
+      const hashed = await bcrypt.hash(plainSecret, 10);
+      await run(`UPDATE users SET pin = ?, password = ? WHERE id = ?`, [hashed, hashed, user.id]).catch(() => {});
+      return true;
+    }
+  }
+  return false;
+}
 
 function normalizePhoneDigits(val = '') {
   const digits = String(val).replace(/[^0-9]/g, '');
@@ -75,44 +97,47 @@ const DEFAULT_WORKSPACE_PRESETS = {
 };
 
 // 1. User Login (Email or Phone + PIN/Password)
-router.post('/login', async (req, res) => {
+router.post('/login', authLimiter, async (req, res) => {
   try {
     const { identifier, pinOrPassword } = req.body;
     if (!identifier || !pinOrPassword) {
       return res.status(400).json({ error: 'Identifier (Email/Phone) and PIN/Password are required.' });
     }
 
-    const cleanId = identifier.trim().toLowerCase();
+    const cleanId = String(identifier).trim().toLowerCase();
     const digitsOnly = normalizePhoneDigits(identifier);
-    const cleanSecret = pinOrPassword.trim();
+    const cleanSecret = String(pinOrPassword).trim();
 
     // Look up user by Email, Phone, normalized 10-digit Phone, or ID
     let user = await queryOne(
-      `SELECT u.*, t.firm_name, t.shop_no, t.theme_color 
+      `SELECT u.id, u.tenant_id, u.name, u.email, u.phone, u.pin, u.password, u.role, u.role_label, t.firm_name, t.shop_no, t.theme_color, t.status as tenant_status
        FROM users u 
        LEFT JOIN tenants t ON u.tenant_id = t.id 
        WHERE LOWER(u.email) = ? OR u.phone = ? OR (LENGTH(?) >= 10 AND (u.phone = ? OR u.phone LIKE '%' || ?)) OR u.id = ?`,
-      [cleanId, identifier.trim(), digitsOnly, digitsOnly, digitsOnly, identifier.trim()]
+      [cleanId, String(identifier).trim(), digitsOnly, digitsOnly, digitsOnly, String(identifier).trim()]
     );
 
     if (!user) {
-      return res.status(401).json({ error: 'Account not found. Please check your Email / Mobile Number.' });
+      return res.status(401).json({ error: 'Invalid credentials. Please check your Email / Mobile Number and PIN / Password.' });
     }
 
-    const isPinMatch = user.pin && (user.pin.trim() === cleanSecret);
-    const isPassMatch = user.password && (user.password.trim() === cleanSecret);
-
-    if (!isPinMatch && !isPassMatch) {
-      return res.status(401).json({ error: 'Incorrect PIN or Password. Please check and try again.' });
+    const isValidSecret = await verifySecretAndUpgrade(user, cleanSecret);
+    if (!isValidSecret) {
+      return res.status(401).json({ error: 'Invalid credentials. Please check your Email / Mobile Number and PIN / Password.' });
     }
 
-    // Strict Super Admin Check: Only dmchaturvedi@gmail.com can be super_admin
-    if (user.role === 'super_admin' && user.email !== 'dmchaturvedi@gmail.com' && user.id !== 'usr-superadmin') {
-      return res.status(403).json({ error: 'Security Exception: Unauthorized Super Admin role.' });
+    // Strict Super Admin Check
+    const configuredSuperEmail = (process.env.SUPER_ADMIN_EMAIL || 'dmchaturvedi@gmail.com').toLowerCase();
+    if (user.role === 'super_admin' && (user.email || '').toLowerCase() !== configuredSuperEmail && user.id !== 'usr-superadmin') {
+      return res.status(403).json({ error: 'Security Exception: Unauthorized role.' });
     }
 
-    // Sign JWT
-    const token = jwt.sign(
+    if (user.role !== 'super_admin' && user.tenant_status === 'Suspended') {
+      return res.status(403).json({ error: 'This agency workspace has been suspended. Please contact support.' });
+    }
+
+    // Sign JWT (HS256)
+    const token = signAuthToken(
       {
         id: user.id,
         name: user.name,
@@ -123,8 +148,7 @@ router.post('/login', async (req, res) => {
         tenantId: user.tenant_id,
         isImpersonating: false
       },
-      JWT_SECRET,
-      { expiresIn: '7d' }
+      '7d'
     );
 
     res.json({
@@ -143,26 +167,30 @@ router.post('/login', async (req, res) => {
       }
     });
   } catch (err) {
-    console.error('Login error:', err);
-    res.status(500).json({ error: 'Internal server error during authentication.' });
+    return sendSafeError(res, err, 'Internal server error during authentication.');
   }
 });
 
-// 2. Self-Serve Tenant Admin Sign-Up (नया आढ़त खाता)
-router.post('/signup', async (req, res) => {
+// 2. Self-Serve Tenant Admin Sign-Up
+router.post('/signup', signupLimiter, async (req, res) => {
   try {
     const { firmName, proprietor, phone, pin, shopNo, mandiName, apmcLicenseNo, theme, businessType, logoIcon } = req.body;
 
-    if (!firmName || !proprietor || !phone) {
-      return res.status(400).json({ error: 'Firm Name, Proprietor Name, and Mobile are required.' });
+    if (!firmName || !proprietor || !phone || !pin) {
+      return res.status(400).json({ error: 'Firm Name, Proprietor Name, Mobile, and PIN/Password are required.' });
     }
 
     const cleanPhone = normalizePhoneDigits(phone);
-    if (!cleanPhone || cleanPhone.length < 6) {
-      return res.status(400).json({ error: 'Please enter a valid mobile number (minimum 6 digits).' });
+    if (!cleanPhone || cleanPhone.length < 6 || cleanPhone.length > 15) {
+      return res.status(400).json({ error: 'Please enter a valid mobile number (6 to 15 digits).' });
     }
 
-    const cleanPin = (pin || '1234').trim();
+    const cleanPin = String(pin).trim();
+    if (cleanPin.length < 4 || cleanPin.length > 128) {
+      return res.status(400).json({ error: 'PIN / Password must be at least 4 characters.' });
+    }
+    const hashedSecret = await bcrypt.hash(cleanPin, 10);
+
     const rawType = businessType || 'fruit_vegetable';
     const bType = rawType === 'general' ? 'general_wholesale' : rawType;
     const presetConfig = DEFAULT_WORKSPACE_PRESETS[bType] || DEFAULT_WORKSPACE_PRESETS.fruit_vegetable;
@@ -209,7 +237,7 @@ router.post('/signup', async (req, res) => {
       VALUES (?, ?, 'Monthly', 'Active', ?, 1999)
     `, ['sub-' + uniq, tenantId, validUntil]);
 
-    // Create Tenant Admin User (shop_admin)
+    // Create Tenant Admin User (shop_admin strictly, bcrypt hashed)
     await run(`
       INSERT INTO users (id, tenant_id, name, email, phone, pin, password, role, role_label, permissions)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'shop_admin', 'Agency Owner / Partner', 'Full Control')
@@ -219,8 +247,8 @@ router.post('/signup', async (req, res) => {
       `${proprietor.trim()} (${firmName.trim()})`,
       `${cleanPhone}@mandi.in`,
       cleanPhone,
-      cleanPin,
-      cleanPin
+      hashedSecret,
+      hashedSecret
     ]);
 
     // Seed tailored commodities based on business type
@@ -275,7 +303,7 @@ router.post('/signup', async (req, res) => {
     }
 
     // Sign JWT
-    const token = jwt.sign(
+    const token = signAuthToken(
       {
         id: userId,
         name: `${proprietor.trim()} (${firmName.trim()})`,
@@ -286,8 +314,7 @@ router.post('/signup', async (req, res) => {
         tenantId: tenantId,
         isImpersonating: false
       },
-      JWT_SECRET,
-      { expiresIn: '7d' }
+      '7d'
     );
 
     res.status(201).json({
@@ -305,8 +332,7 @@ router.post('/signup', async (req, res) => {
       }
     });
   } catch (err) {
-    console.error('Sign-up error:', err);
-    res.status(500).json({ error: 'Failed to provision agency workspace: ' + err.message });
+    return sendSafeError(res, err, 'Failed to provision agency workspace.');
   }
 });
 
@@ -314,7 +340,7 @@ router.post('/signup', async (req, res) => {
 router.post('/impersonate/start', authenticate, async (req, res) => {
   try {
     if (req.user.role !== 'super_admin') {
-      return res.status(403).json({ error: 'Access denied: Only Platform Super Admin can impersonate agencies.' });
+      return res.status(404).json({ error: 'Not found.' });
     }
 
     const { targetTenantId } = req.body;
@@ -323,8 +349,7 @@ router.post('/impersonate/start', authenticate, async (req, res) => {
       return res.status(404).json({ error: 'Target agency not found.' });
     }
 
-    // Sign impersonation token with isImpersonating flag set to true
-    const token = jwt.sign(
+    const token = signAuthToken(
       {
         id: req.user.id,
         name: req.user.name,
@@ -334,8 +359,7 @@ router.post('/impersonate/start', authenticate, async (req, res) => {
         isImpersonating: true,
         auditedFirmName: targetTenant.firm_name
       },
-      JWT_SECRET,
-      { expiresIn: '4h' }
+      '4h'
     );
 
     res.json({
@@ -344,7 +368,7 @@ router.post('/impersonate/start', authenticate, async (req, res) => {
       targetTenant
     });
   } catch (err) {
-    res.status(500).json({ error: 'Could not initiate impersonation.' });
+    return sendSafeError(res, err, 'Could not initiate impersonation.');
   }
 });
 
@@ -352,11 +376,10 @@ router.post('/impersonate/start', authenticate, async (req, res) => {
 router.post('/impersonate/stop', authenticate, async (req, res) => {
   try {
     if (req.user.role !== 'super_admin') {
-      return res.status(403).json({ error: 'Unauthorized.' });
+      return res.status(404).json({ error: 'Not found.' });
     }
 
-    // Restore standard Super Admin token
-    const token = jwt.sign(
+    const token = signAuthToken(
       {
         id: req.user.id,
         name: req.user.name,
@@ -366,8 +389,7 @@ router.post('/impersonate/stop', authenticate, async (req, res) => {
         tenantId: null,
         isImpersonating: false
       },
-      JWT_SECRET,
-      { expiresIn: '7d' }
+      '7d'
     );
 
     res.json({
@@ -375,14 +397,17 @@ router.post('/impersonate/stop', authenticate, async (req, res) => {
       token
     });
   } catch (err) {
-    res.status(500).json({ error: 'Could not exit impersonation.' });
+    return sendSafeError(res, err, 'Could not exit impersonation.');
   }
 });
 
-// 5. Get Active Profile
+// 5. Get Active Profile (NEVER expose pin or password hashes)
 router.get('/me', authenticate, async (req, res) => {
   try {
-    const user = await queryOne(`SELECT * FROM users WHERE id = ?`, [req.user.id]);
+    const user = await queryOne(
+      `SELECT id, tenant_id, name, email, phone, role, role_label, permissions, created_at FROM users WHERE id = ?`,
+      [req.user.id]
+    );
     let tenant = null;
     let subscription = null;
 
@@ -413,7 +438,31 @@ router.get('/me', authenticate, async (req, res) => {
       isImpersonating: req.user.isImpersonating || false
     });
   } catch (err) {
-    res.status(500).json({ error: 'Could not fetch profile.' });
+    return sendSafeError(res, err, 'Could not fetch profile.');
+  }
+});
+
+// 6. Secure PIN / Password Change
+router.post('/change-pin', authenticate, async (req, res) => {
+  try {
+    const { currentPin, newPin } = req.body;
+    if (!currentPin || !newPin || String(newPin).trim().length < 4) {
+      return res.status(400).json({ error: 'Current secret and new PIN/Password (min 4 chars) are required.' });
+    }
+    const user = await queryOne(`SELECT id, pin, password FROM users WHERE id = ?`, [req.user.id]);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+
+    const validCurrent = await verifySecretAndUpgrade(user, String(currentPin).trim());
+    if (!validCurrent) {
+      return res.status(401).json({ error: 'Current PIN / Password is incorrect.' });
+    }
+
+    const hashedNew = await bcrypt.hash(String(newPin).trim(), 10);
+    await run(`UPDATE users SET pin = ?, password = ? WHERE id = ?`, [hashedNew, hashedNew, req.user.id]);
+
+    res.json({ message: 'Security PIN / Password updated securely.' });
+  } catch (err) {
+    return sendSafeError(res, err, 'Failed to update security credentials.');
   }
 });
 
