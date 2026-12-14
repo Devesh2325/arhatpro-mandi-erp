@@ -24,6 +24,14 @@
   background: #94a3b8;
 }
 
+/* Dialogs (components/Modal.jsx) */
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay,
+  .modal-panel {
+    animation: none !important;
+  }
+}
+
 /* Print Optimization for Thermal & Legal APMC Slips */
 @media print {
   .no-print {
@@ -32,5 +40,29 @@
   body {
     background: #ffffff !important;
     color: #000000 !important;
+  }
+
+  /* A printable dialog (gate pass, purcha) prints alone, not on top of the page */
+  body.modal-printing > *:not(.modal-printable) {
+    display: none !important;
+  }
+  body.modal-printing .modal-printable {
+    position: static !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    animation: none !important;
+  }
+  body.modal-printing .modal-printable .modal-frame {
+    display: block !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+  }
+  body.modal-printing .modal-printable .modal-panel {
+    max-width: none !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    animation: none !important;
   }
 }

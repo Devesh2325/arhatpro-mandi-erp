@@ -4,6 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { CASH_ACCOUNT } from '../constants/accounts';
 import { useTenant } from '../context/TenantContext';
 import { getTenantRates, formatPct } from '../utils/rates';
+import Modal from '../components/Modal';
 import { 
   BookOpen, 
   DollarSign, 
@@ -1781,619 +1782,607 @@ export default function BahiKhata() {
 
       {/* Cash Modal */}
       {showCashModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col">
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-emerald-50">
-              <h2 className="text-base font-bold text-emerald-950">{t('bahiKhata.recordRokadEntry')}</h2>
-              <button onClick={() => setShowCashModal(false)} className="text-gray-400 hover:text-gray-600 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleCashSubmit} className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.transactionType')}</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setCashForm({ ...cashForm, entry_type: 'cash_in' })}
-                    className={`py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
-                      cashForm.entry_type === 'cash_in' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-gray-50 text-gray-700 border-gray-300'
-                    }`}
-                  >
-                    {t('bahiKhata.cashReceipt')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCashForm({ ...cashForm, entry_type: 'cash_out' })}
-                    className={`py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
-                      cashForm.entry_type === 'cash_out' ? 'bg-rose-600 text-white border-rose-600' : 'bg-gray-50 text-gray-700 border-gray-300'
-                    }`}
-                  >
-                    {t('bahiKhata.cashOutPayment')}
-                  </button>
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.amount2')}</label>
-                <input
-                  type="number"
-                  required
-                  step="0.01"
-                  placeholder="₹ 0.00"
-                  value={cashForm.amount}
-                  onChange={(e) => setCashForm({ ...cashForm, amount: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-bold font-mono focus:ring-2 focus:ring-emerald-500 outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.relatedPartyAccount')}</label>
-                <select
-                  value={cashForm.account_id}
-                  onChange={(e) => setCashForm({ ...cashForm, account_id: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                >
-                  <option value="">{t('bahiKhata.counterCashMiscellaneous')}</option>
-                  {accounts.map(a => (
-                    <option key={a.id} value={a.id}>{a.name} ({a.account_type})</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.narrationDetails')}</label>
-                <input
-                  type="text"
-                  placeholder={t('bahiKhata.eGReceivedTokenAdvance')}
-                  value={cashForm.description}
-                  onChange={(e) => setCashForm({ ...cashForm, description: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                />
-              </div>
-              <div className="flex justify-end gap-3 pt-2">
+        <Modal onClose={() => setShowCashModal(false)} className="max-w-md rounded-2xl border border-gray-100 overflow-hidden flex flex-col">
+          <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-emerald-50">
+            <h2 className="text-base font-bold text-emerald-950">{t('bahiKhata.recordRokadEntry')}</h2>
+            <button onClick={() => setShowCashModal(false)} className="text-gray-400 hover:text-gray-600 cursor-pointer">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <form onSubmit={handleCashSubmit} className="p-6 space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.transactionType')}</label>
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowCashModal(false)}
-                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm"
+                  onClick={() => setCashForm({ ...cashForm, entry_type: 'cash_in' })}
+                  className={`py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                      cashForm.entry_type === 'cash_in' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-gray-50 text-gray-700 border-gray-300'
+                    }`}
                 >
-                  {t('common.cancel')}
+                  {t('bahiKhata.cashReceipt')}
                 </button>
                 <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-sm"
+                  type="button"
+                  onClick={() => setCashForm({ ...cashForm, entry_type: 'cash_out' })}
+                  className={`py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                      cashForm.entry_type === 'cash_out' ? 'bg-rose-600 text-white border-rose-600' : 'bg-gray-50 text-gray-700 border-gray-300'
+                    }`}
                 >
-                  {submitting ? t('common.saving') : t('bahiKhata.postRokadEntry')}
+                  {t('bahiKhata.cashOutPayment')}
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.amount2')}</label>
+              <input
+                type="number"
+                required
+                step="0.01"
+                placeholder="₹ 0.00"
+                value={cashForm.amount}
+                onChange={(e) => setCashForm({ ...cashForm, amount: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-bold font-mono focus:ring-2 focus:ring-emerald-500 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.relatedPartyAccount')}</label>
+              <select
+                value={cashForm.account_id}
+                onChange={(e) => setCashForm({ ...cashForm, account_id: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+              >
+                <option value="">{t('bahiKhata.counterCashMiscellaneous')}</option>
+                {accounts.map(a => (
+                  <option key={a.id} value={a.id}>{a.name} ({a.account_type})</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.narrationDetails')}</label>
+              <input
+                type="text"
+                placeholder={t('bahiKhata.eGReceivedTokenAdvance')}
+                value={cashForm.description}
+                onChange={(e) => setCashForm({ ...cashForm, description: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+              />
+            </div>
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowCashModal(false)}
+                className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-sm"
+              >
+                {submitting ? t('common.saving') : t('bahiKhata.postRokadEntry')}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* Journal Modal */}
       {showJournalModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-indigo-50">
-              <h2 className="text-base font-bold text-indigo-950">{t('bahiKhata.doubleEntryJournalVoucherDr')}</h2>
-              <button onClick={() => setShowJournalModal(false)} className="text-gray-400 hover:text-gray-600">
-                <X className="w-5 h-5" />
+        <Modal onClose={() => setShowJournalModal(false)} className="max-w-2xl rounded-2xl border border-gray-100 overflow-hidden flex flex-col">
+          <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-indigo-50">
+            <h2 className="text-base font-bold text-indigo-950">{t('bahiKhata.doubleEntryJournalVoucherDr')}</h2>
+            <button onClick={() => setShowJournalModal(false)} className="text-gray-400 hover:text-gray-600">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <form onSubmit={handleJournalSubmit} className="p-6 space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.voucherDate')}</label>
+                <input
+                  type="date"
+                  required
+                  value={journalDate}
+                  onChange={(e) => setJournalDate(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.narrationVoucherNote')}</label>
+                <input
+                  type="text"
+                  required
+                  placeholder={t('bahiKhata.eGBankSettlementAgainst')}
+                  value={journalNarration}
+                  onChange={(e) => setJournalNarration(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Rows */}
+            <div className="space-y-2">
+              <div className="grid grid-cols-12 gap-2 text-xs font-bold text-gray-700 uppercase tracking-wider">
+                <div className="col-span-6">{t('bahiKhata.accountName')}</div>
+                <div className="col-span-3 text-right">{t('bahiKhata.debitDr')}</div>
+                <div className="col-span-3 text-right">{t('bahiKhata.creditCr')}</div>
+              </div>
+              {journalRows.map((row, idx) => (
+                <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                  <div className="col-span-6">
+                    <select
+                      value={row.account_id}
+                      onChange={(e) => handleJournalRowChange(idx, 'account_id', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                    >
+                      <option value="">{t('bahiKhata.chooseAccount')}</option>
+                      {journalAccountOptions.map(a => (
+                        <option key={a.id} value={a.id}>{a.name} ({a.type})</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-span-3">
+                    <input
+                      type="number"
+                      step="0.01"
+                      placeholder="0.00"
+                      value={row.debit_amount}
+                      onChange={(e) => handleJournalRowChange(idx, 'debit_amount', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs text-right font-mono font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
+                    />
+                  </div>
+                  <div className="col-span-3">
+                    <input
+                      type="number"
+                      step="0.01"
+                      placeholder="0.00"
+                      value={row.credit_amount}
+                      onChange={(e) => handleJournalRowChange(idx, 'credit_amount', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs text-right font-mono font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-between items-center pt-2">
+              <button
+                type="button"
+                onClick={handleAddJournalRow}
+                className="text-xs text-indigo-600 font-bold hover:underline flex items-center gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" /> {t('bahiKhata.addAnotherRow')}
+              </button>
+              <div className="text-right space-y-1">
+                <div className="text-xs text-gray-500">
+                  {t('bahiKhata.totalDr')} <b className="font-mono text-gray-900">₹{totalDebit.toFixed(2)}</b> {t('bahiKhata.totalCr')} <b className="font-mono text-gray-900">₹{totalCredit.toFixed(2)}</b>
+                </div>
+                <div className={`text-xs font-bold ${isBalanced ? 'text-emerald-600' : 'text-rose-600'}`}>
+                  {isBalanced ? t('bahiKhata.balancedDrCr') : t('bahiKhata.unbalancedDifference2', { value: Math.abs(totalDebit - totalCredit).toFixed(2) })}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-3 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => setShowJournalModal(false)}
+                className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="submit"
+                disabled={!isBalanced || submitting}
+                className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-sm disabled:opacity-50"
+              >
+                {submitting ? t('bahiKhata.validatingPosting') : t('bahiKhata.postBalancedVoucher')}
               </button>
             </div>
-            <form onSubmit={handleJournalSubmit} className="p-6 overflow-y-auto space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.voucherDate')}</label>
-                  <input
-                    type="date"
-                    required
-                    value={journalDate}
-                    onChange={(e) => setJournalDate(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.narrationVoucherNote')}</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder={t('bahiKhata.eGBankSettlementAgainst')}
-                    value={journalNarration}
-                    onChange={(e) => setJournalNarration(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Rows */}
-              <div className="space-y-2">
-                <div className="grid grid-cols-12 gap-2 text-xs font-bold text-gray-700 uppercase tracking-wider">
-                  <div className="col-span-6">{t('bahiKhata.accountName')}</div>
-                  <div className="col-span-3 text-right">{t('bahiKhata.debitDr')}</div>
-                  <div className="col-span-3 text-right">{t('bahiKhata.creditCr')}</div>
-                </div>
-                {journalRows.map((row, idx) => (
-                  <div key={idx} className="grid grid-cols-12 gap-2 items-center">
-                    <div className="col-span-6">
-                      <select
-                        value={row.account_id}
-                        onChange={(e) => handleJournalRowChange(idx, 'account_id', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
-                      >
-                        <option value="">{t('bahiKhata.chooseAccount')}</option>
-                        {journalAccountOptions.map(a => (
-                          <option key={a.id} value={a.id}>{a.name} ({a.type})</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="col-span-3">
-                      <input
-                        type="number"
-                        step="0.01"
-                        placeholder="0.00"
-                        value={row.debit_amount}
-                        onChange={(e) => handleJournalRowChange(idx, 'debit_amount', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs text-right font-mono font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
-                      />
-                    </div>
-                    <div className="col-span-3">
-                      <input
-                        type="number"
-                        step="0.01"
-                        placeholder="0.00"
-                        value={row.credit_amount}
-                        onChange={(e) => handleJournalRowChange(idx, 'credit_amount', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs text-right font-mono font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex justify-between items-center pt-2">
-                <button
-                  type="button"
-                  onClick={handleAddJournalRow}
-                  className="text-xs text-indigo-600 font-bold hover:underline flex items-center gap-1"
-                >
-                  <Plus className="w-3.5 h-3.5" /> {t('bahiKhata.addAnotherRow')}
-                </button>
-                <div className="text-right space-y-1">
-                  <div className="text-xs text-gray-500">
-                    {t('bahiKhata.totalDr')} <b className="font-mono text-gray-900">₹{totalDebit.toFixed(2)}</b> {t('bahiKhata.totalCr')} <b className="font-mono text-gray-900">₹{totalCredit.toFixed(2)}</b>
-                  </div>
-                  <div className={`text-xs font-bold ${isBalanced ? 'text-emerald-600' : 'text-rose-600'}`}>
-                    {isBalanced ? t('bahiKhata.balancedDrCr') : t('bahiKhata.unbalancedDifference2', { value: Math.abs(totalDebit - totalCredit).toFixed(2) })}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-3 pt-3 border-t border-gray-100">
-                <button
-                  type="button"
-                  onClick={() => setShowJournalModal(false)}
-                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={!isBalanced || submitting}
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-sm disabled:opacity-50"
-                >
-                  {submitting ? t('bahiKhata.validatingPosting') : t('bahiKhata.postBalancedVoucher')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </Modal>
       )}
 
       {/* Opening Cash Setup Modal */}
       {showOpeningCashModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
-            <div className="flex justify-between items-center border-b pb-3">
-              <h3 className="font-bold text-slate-900 text-sm">{t('bahiKhata.configureOpeningCash')}</h3>
-              <button onClick={() => setShowOpeningCashModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
-            </div>
-            <form onSubmit={handleSaveOpeningCash} className="space-y-4">
-              <div>
-                <label className="font-bold text-slate-700 text-xs block mb-1">
-                  {t('bahiKhata.openingCashHand2')}
-                </label>
-                <input
-                  type="number"
-                  step="1"
-                  min="0"
-                  required
-                  value={openingCashInput}
-                  onChange={(e) => setOpeningCashInput(e.target.value)}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-bold font-mono text-emerald-800 text-base focus:ring-2 focus:ring-emerald-600 outline-none"
-                  placeholder="0"
-                />
-                <span className="text-[10px] text-slate-400 mt-1 block">
-                  {t('bahiKhata.setInitialCashBalanceShop')}
-                </span>
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowOpeningCashModal(false)}
-                  className="px-4 py-2 border border-slate-300 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-sm cursor-pointer"
-                >
-                  {t('bahiKhata.save')}
-                </button>
-              </div>
-            </form>
+        <Modal onClose={() => setShowOpeningCashModal(false)} className="rounded-3xl max-w-sm p-6 space-y-4">
+          <div className="flex justify-between items-center border-b pb-3">
+            <h3 className="font-bold text-slate-900 text-sm">{t('bahiKhata.configureOpeningCash')}</h3>
+            <button onClick={() => setShowOpeningCashModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
           </div>
-        </div>
+          <form onSubmit={handleSaveOpeningCash} className="space-y-4">
+            <div>
+              <label className="font-bold text-slate-700 text-xs block mb-1">
+                {t('bahiKhata.openingCashHand2')}
+              </label>
+              <input
+                type="number"
+                step="1"
+                min="0"
+                required
+                value={openingCashInput}
+                onChange={(e) => setOpeningCashInput(e.target.value)}
+                className="w-full p-2.5 border border-slate-300 rounded-xl font-bold font-mono text-emerald-800 text-base focus:ring-2 focus:ring-emerald-600 outline-none"
+                placeholder="0"
+              />
+              <span className="text-[10px] text-slate-400 mt-1 block">
+                {t('bahiKhata.setInitialCashBalanceShop')}
+              </span>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowOpeningCashModal(false)}
+                className="px-4 py-2 border border-slate-300 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-sm cursor-pointer"
+              >
+                {t('bahiKhata.save')}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* Driver Freight Payment Modal */}
       {showDriverPaymentModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col">
-            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-indigo-50">
-              <h2 className="text-sm font-bold text-indigo-950 flex items-center gap-2">
-                <Truck className="w-4 h-4 text-indigo-600" />
-                <span>{t('bahiKhata.payFreightDriver2')}</span>
-              </h2>
-              <button onClick={() => setShowDriverPaymentModal(false)} className="text-gray-400 hover:text-gray-600 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleDriverPaymentSubmit} className="p-5 space-y-3.5">
-              {driversData.drivers && driversData.drivers.length > 1 && (
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    {t('bahiKhata.selectTransporterDriver')}
-                  </label>
-                  <select
-                    value={selectedDriver?.truckNo || ''}
-                    onChange={(e) => {
-                      const match = driversData.drivers.find(d => d.truckNo === e.target.value);
-                      if (match) setSelectedDriver(match);
-                    }}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
-                  >
-                    {driversData.drivers.map((d, i) => (
-                      <option key={d.truckNo || i} value={d.truckNo}>
-                        {d.truckNo} — {d.driverName} ({t('bahiKhata.due3')} ₹{d.freightBalance?.toLocaleString()})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-bold">{t('bahiKhata.vehicleTruck')}:</span>
-                  <span className="font-mono font-black text-slate-800 text-sm">{selectedDriver?.truckNo || '—'}</span>
-                </div>
-                <div className="flex justify-between items-center mt-1">
-                  <span className="text-slate-500 font-bold">{t('bahiKhata.driverName')}:</span>
-                  <span className="font-bold text-slate-700">{selectedDriver?.driverName || t('bahiKhata.driver')}</span>
-                </div>
-                <div className="flex justify-between items-center mt-1 border-t border-slate-200 pt-1">
-                  <span className="text-rose-600 font-bold">{t('bahiKhata.outstandingFreight')}:</span>
-                  <span className="font-mono font-black text-rose-700 text-sm">₹{(selectedDriver?.freightBalance || 0).toLocaleString('en-IN')}</span>
-                </div>
-              </div>
-
+        <Modal onClose={() => setShowDriverPaymentModal(false)} className="max-w-md rounded-2xl border border-gray-100 overflow-hidden flex flex-col">
+          <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-indigo-50">
+            <h2 className="text-sm font-bold text-indigo-950 flex items-center gap-2">
+              <Truck className="w-4 h-4 text-indigo-600" />
+              <span>{t('bahiKhata.payFreightDriver2')}</span>
+            </h2>
+            <button onClick={() => setShowDriverPaymentModal(false)} className="text-gray-400 hover:text-gray-600 cursor-pointer">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <form onSubmit={handleDriverPaymentSubmit} className="p-5 space-y-3.5">
+            {driversData.drivers && driversData.drivers.length > 1 && (
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {t('bahiKhata.paymentAmount')}
-                </label>
-                <input
-                  type="number"
-                  required
-                  step="any"
-                  min="1"
-                  placeholder="₹ 0"
-                  value={driverPaymentForm.amount}
-                  onChange={(e) => setDriverPaymentForm({ ...driverPaymentForm, amount: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-base font-mono font-black text-emerald-800 focus:ring-2 focus:ring-indigo-500 outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {t('bahiKhata.paymentMode')}
+                  {t('bahiKhata.selectTransporterDriver')}
                 </label>
                 <select
-                  value={driverPaymentForm.paymentMode}
-                  onChange={(e) => setDriverPaymentForm({ ...driverPaymentForm, paymentMode: e.target.value })}
+                  value={selectedDriver?.truckNo || ''}
+                  onChange={(e) => {
+                    const match = driversData.drivers.find(d => d.truckNo === e.target.value);
+                    if (match) setSelectedDriver(match);
+                  }}
                   className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
                 >
-                  <option value="Cash">💵 {t('bahiKhata.cashHandRokad')}</option>
-                  <option value="Bank / UPI">📱 {t('bahiKhata.bankTransferUpi')}</option>
-                  <option value="Cheque">📜 {t('bahiKhata.cheque')}</option>
+                  {driversData.drivers.map((d, i) => (
+                    <option key={d.truckNo || i} value={d.truckNo}>
+                      {d.truckNo} — {d.driverName} ({t('bahiKhata.due3')} ₹{d.freightBalance?.toLocaleString()})
+                    </option>
+                  ))}
                 </select>
-                <span className="text-[10px] text-slate-400 mt-1 block">{t('bahiKhata.cashPaymentAutomaticallyLogsExpense')}</span>
               </div>
+            )}
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {t('bahiKhata.narrationVoucherRemark')}
-                </label>
-                <input
-                  type="text"
-                  placeholder={t('bahiKhata.eGClearedFreightBalance')}
-                  value={driverPaymentForm.narration}
-                  onChange={(e) => setDriverPaymentForm({ ...driverPaymentForm, narration: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 outline-none"
-                />
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500 font-bold">{t('bahiKhata.vehicleTruck')}:</span>
+                <span className="font-mono font-black text-slate-800 text-sm">{selectedDriver?.truckNo || '—'}</span>
               </div>
+              <div className="flex justify-between items-center mt-1">
+                <span className="text-slate-500 font-bold">{t('bahiKhata.driverName')}:</span>
+                <span className="font-bold text-slate-700">{selectedDriver?.driverName || t('bahiKhata.driver')}</span>
+              </div>
+              <div className="flex justify-between items-center mt-1 border-t border-slate-200 pt-1">
+                <span className="text-rose-600 font-bold">{t('bahiKhata.outstandingFreight')}:</span>
+                <span className="font-mono font-black text-rose-700 text-sm">₹{(selectedDriver?.freightBalance || 0).toLocaleString('en-IN')}</span>
+              </div>
+            </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowDriverPaymentModal(false)}
-                  className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
-                >
-                  {submitting ? t('bahiKhata.processing') : t('bahiKhata.confirmFreightPayment')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                {t('bahiKhata.paymentAmount')}
+              </label>
+              <input
+                type="number"
+                required
+                step="any"
+                min="1"
+                placeholder="₹ 0"
+                value={driverPaymentForm.amount}
+                onChange={(e) => setDriverPaymentForm({ ...driverPaymentForm, amount: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-base font-mono font-black text-emerald-800 focus:ring-2 focus:ring-indigo-500 outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                {t('bahiKhata.paymentMode')}
+              </label>
+              <select
+                value={driverPaymentForm.paymentMode}
+                onChange={(e) => setDriverPaymentForm({ ...driverPaymentForm, paymentMode: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+              >
+                <option value="Cash">💵 {t('bahiKhata.cashHandRokad')}</option>
+                <option value="Bank / UPI">📱 {t('bahiKhata.bankTransferUpi')}</option>
+                <option value="Cheque">📜 {t('bahiKhata.cheque')}</option>
+              </select>
+              <span className="text-[10px] text-slate-400 mt-1 block">{t('bahiKhata.cashPaymentAutomaticallyLogsExpense')}</span>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                {t('bahiKhata.narrationVoucherRemark')}
+              </label>
+              <input
+                type="text"
+                placeholder={t('bahiKhata.eGClearedFreightBalance')}
+                value={driverPaymentForm.narration}
+                onChange={(e) => setDriverPaymentForm({ ...driverPaymentForm, narration: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 outline-none"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowDriverPaymentModal(false)}
+                className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
+              >
+                {submitting ? t('bahiKhata.processing') : t('bahiKhata.confirmFreightPayment')}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* Buyer Payment Receipt Modal */}
       {showPaymentModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col">
-            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-emerald-50">
-              <h2 className="text-sm font-bold text-emerald-950 flex items-center gap-2">
-                <Receipt className="w-4 h-4 text-emerald-700" />
-                <span>{t('bahiKhata.recordBuyerPaymentReceipt')}</span>
-              </h2>
-              <button onClick={() => setShowPaymentModal(false)} className="text-gray-400 hover:text-gray-600 cursor-pointer">
-                <X className="w-5 h-5" />
+        <Modal onClose={() => setShowPaymentModal(false)} className="max-w-md rounded-2xl border border-gray-100 overflow-hidden flex flex-col">
+          <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-emerald-50">
+            <h2 className="text-sm font-bold text-emerald-950 flex items-center gap-2">
+              <Receipt className="w-4 h-4 text-emerald-700" />
+              <span>{t('bahiKhata.recordBuyerPaymentReceipt')}</span>
+            </h2>
+            <button onClick={() => setShowPaymentModal(false)} className="text-gray-400 hover:text-gray-600 cursor-pointer">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <form onSubmit={handleBuyerPaymentSubmit} className="p-5 space-y-3.5">
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500 font-bold">{t('bahiKhata.buyerParty')}:</span>
+                <span className="font-bold text-slate-900 text-sm">{selectedBuyerForPayment?.name}</span>
+              </div>
+              <div className="flex justify-between items-center mt-1 border-t border-slate-200 pt-1">
+                <span className="text-rose-600 font-bold">{t('bahiKhata.currentOutstandingUdhaar')}:</span>
+                <span className="font-mono font-black text-rose-700 text-sm">
+                  ₹{(selectedBuyerForPayment?.balance || 0).toLocaleString('en-IN')}
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                {t('bahiKhata.amountReceived')}
+              </label>
+              <input
+                type="number"
+                required
+                step="any"
+                min="1"
+                placeholder="₹ 0.00"
+                value={paymentForm.amount}
+                onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-base font-mono font-black text-emerald-800 focus:ring-2 focus:ring-emerald-500 outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                {t('bahiKhata.paymentMode')}
+              </label>
+              <select
+                value={paymentForm.paymentMode}
+                onChange={(e) => setPaymentForm({ ...paymentForm, paymentMode: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
+              >
+                <option value="Cash">💵 {t('bahiKhata.cashHandCounterRokad')}</option>
+                <option value="Bank / UPI">📱 {t('bahiKhata.bankTransferUpiQr')}</option>
+                <option value="Cheque">📜 {t('bahiKhata.cheque')}</option>
+              </select>
+              <span className="text-[10px] text-slate-400 mt-1 block">{t('bahiKhata.cashReceiptAutomaticallyLogsDeposit')}</span>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                {t('bahiKhata.narrationNotes')}
+              </label>
+              <input
+                type="text"
+                placeholder={t('bahiKhata.eGClearedBillVia')}
+                value={paymentForm.narration}
+                onChange={(e) => setPaymentForm({ ...paymentForm, narration: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowPaymentModal(false)}
+                className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
+              >
+                {submitting ? t('bahiKhata.recording') : t('bahiKhata.recordPayment')}
               </button>
             </div>
-            <form onSubmit={handleBuyerPaymentSubmit} className="p-5 space-y-3.5">
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-bold">{t('bahiKhata.buyerParty')}:</span>
-                  <span className="font-bold text-slate-900 text-sm">{selectedBuyerForPayment?.name}</span>
-                </div>
-                <div className="flex justify-between items-center mt-1 border-t border-slate-200 pt-1">
-                  <span className="text-rose-600 font-bold">{t('bahiKhata.currentOutstandingUdhaar')}:</span>
-                  <span className="font-mono font-black text-rose-700 text-sm">
-                    ₹{(selectedBuyerForPayment?.balance || 0).toLocaleString('en-IN')}
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {t('bahiKhata.amountReceived')}
-                </label>
-                <input
-                  type="number"
-                  required
-                  step="any"
-                  min="1"
-                  placeholder="₹ 0.00"
-                  value={paymentForm.amount}
-                  onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-base font-mono font-black text-emerald-800 focus:ring-2 focus:ring-emerald-500 outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {t('bahiKhata.paymentMode')}
-                </label>
-                <select
-                  value={paymentForm.paymentMode}
-                  onChange={(e) => setPaymentForm({ ...paymentForm, paymentMode: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
-                >
-                  <option value="Cash">💵 {t('bahiKhata.cashHandCounterRokad')}</option>
-                  <option value="Bank / UPI">📱 {t('bahiKhata.bankTransferUpiQr')}</option>
-                  <option value="Cheque">📜 {t('bahiKhata.cheque')}</option>
-                </select>
-                <span className="text-[10px] text-slate-400 mt-1 block">{t('bahiKhata.cashReceiptAutomaticallyLogsDeposit')}</span>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {t('bahiKhata.narrationNotes')}
-                </label>
-                <input
-                  type="text"
-                  placeholder={t('bahiKhata.eGClearedBillVia')}
-                  value={paymentForm.narration}
-                  onChange={(e) => setPaymentForm({ ...paymentForm, narration: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowPaymentModal(false)}
-                  className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
-                >
-                  {submitting ? t('bahiKhata.recording') : t('bahiKhata.recordPayment')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </Modal>
       )}
 
       {/* Crate Movement / Voucher Modal */}
       {showCrateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col">
-            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-amber-50">
-              <h2 className="text-sm font-bold text-amber-950 flex items-center gap-2">
-                <Package className="w-4 h-4 text-amber-700" />
-                <span>{t('bahiKhata.recordCrateMovementVoucher')}</span>
-              </h2>
-              <button onClick={() => setShowCrateModal(false)} className="text-gray-400 hover:text-gray-600 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleCrateMovementSubmit} className="p-5 space-y-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">{t('bahiKhata.date')}</label>
-                  <input
-                    type="date"
-                    required
-                    value={crateForm.date || new Date().toISOString().split('T')[0]}
-                    onChange={(e) => setCrateForm({ ...crateForm, date: e.target.value })}
-                    className="w-full px-3 py-1.5 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-amber-500 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">{t('bahiKhata.entityCategory')}</label>
-                  <select
-                    value={crateForm.entityType}
-                    onChange={(e) => setCrateForm({ ...crateForm, entityType: e.target.value })}
-                    className="w-full px-3 py-1.5 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-amber-500 outline-none"
-                  >
-                    <option value="party">{t('bahiKhata.partyFarmerBuyerStore')}</option>
-                    <option value="driver">{t('bahiKhata.driverVehicleTransporter')}</option>
-                  </select>
-                </div>
-              </div>
-
+        <Modal onClose={() => setShowCrateModal(false)} className="max-w-md rounded-2xl border border-gray-100 overflow-hidden flex flex-col">
+          <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-amber-50">
+            <h2 className="text-sm font-bold text-amber-950 flex items-center gap-2">
+              <Package className="w-4 h-4 text-amber-700" />
+              <span>{t('bahiKhata.recordCrateMovementVoucher')}</span>
+            </h2>
+            <button onClick={() => setShowCrateModal(false)} className="text-gray-400 hover:text-gray-600 cursor-pointer">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <form onSubmit={handleCrateMovementSubmit} className="p-5 space-y-3.5 text-xs">
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  {crateForm.entityType === 'driver' ? t('bahiKhata.driverNameTransporter') : t('bahiKhata.partyNameFarmerBuyer')}
-                </label>
+                <label className="block font-bold text-slate-700 mb-1">{t('bahiKhata.date')}</label>
+                <input
+                  type="date"
+                  required
+                  value={crateForm.date || new Date().toISOString().split('T')[0]}
+                  onChange={(e) => setCrateForm({ ...crateForm, date: e.target.value })}
+                  className="w-full px-3 py-1.5 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">{t('bahiKhata.entityCategory')}</label>
+                <select
+                  value={crateForm.entityType}
+                  onChange={(e) => setCrateForm({ ...crateForm, entityType: e.target.value })}
+                  className="w-full px-3 py-1.5 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                >
+                  <option value="party">{t('bahiKhata.partyFarmerBuyerStore')}</option>
+                  <option value="driver">{t('bahiKhata.driverVehicleTransporter')}</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">
+                {crateForm.entityType === 'driver' ? t('bahiKhata.driverNameTransporter') : t('bahiKhata.partyNameFarmerBuyer')}
+              </label>
+              <input
+                type="text"
+                required
+                placeholder={crateForm.entityType === 'driver' ? "e.g. Gurmel Singh" : "e.g. Azad Fruits or Ramesh Grower"}
+                value={crateForm.entityName}
+                onChange={(e) => setCrateForm({ ...crateForm, entityName: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold focus:ring-2 focus:ring-amber-500 outline-none"
+              />
+            </div>
+
+            {crateForm.entityType === 'driver' ? (
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">{t('bahiKhata.vehicleTruckNo')}</label>
                 <input
                   type="text"
                   required
-                  placeholder={crateForm.entityType === 'driver' ? "e.g. Gurmel Singh" : "e.g. Azad Fruits or Ramesh Grower"}
-                  value={crateForm.entityName}
-                  onChange={(e) => setCrateForm({ ...crateForm, entityName: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold focus:ring-2 focus:ring-amber-500 outline-none"
+                  placeholder={t('bahiKhata.eGDl01Ab')}
+                  value={crateForm.vehicleNo}
+                  onChange={(e) => setCrateForm({ ...crateForm, vehicleNo: e.target.value.toUpperCase() })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono uppercase font-bold focus:ring-2 focus:ring-amber-500 outline-none"
                 />
               </div>
-
-              {crateForm.entityType === 'driver' ? (
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">{t('bahiKhata.vehicleTruckNo')}</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder={t('bahiKhata.eGDl01Ab')}
-                    value={crateForm.vehicleNo}
-                    onChange={(e) => setCrateForm({ ...crateForm, vehicleNo: e.target.value.toUpperCase() })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono uppercase font-bold focus:ring-2 focus:ring-amber-500 outline-none"
-                  />
-                </div>
-              ) : (
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">{t('bahiKhata.partyType')}</label>
-                  <select
-                    value={crateForm.partyType}
-                    onChange={(e) => setCrateForm({ ...crateForm, partyType: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-amber-500 outline-none"
-                  >
-                    <option value="Buyer">🛒 {t('bahiKhata.buyerWholesaleTrader')}</option>
-                    <option value="Farmer">🌾 {t('bahiKhata.farmerGrowerSupplier')}</option>
-                    <option value="Agent">🤝 {t('bahiKhata.commissionAgent')}</option>
-                  </select>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">{t('bahiKhata.movementDirection')}</label>
-                  <select
-                    value={crateForm.movementType}
-                    onChange={(e) => setCrateForm({ ...crateForm, movementType: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl font-black bg-white focus:ring-2 focus:ring-amber-500 outline-none"
-                  >
-                    <option value="RECEIVED">📥 {t('bahiKhata.receivedInward')}</option>
-                    <option value="GIVEN">📤 {t('bahiKhata.issuedReturned')}</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">{t('bahiKhata.numberCrates')}</label>
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    placeholder="e.g. 50"
-                    value={crateForm.cratesCount}
-                    onChange={(e) => setCrateForm({ ...crateForm, cratesCount: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono font-black text-amber-900 focus:ring-2 focus:ring-amber-500 outline-none text-base"
-                  />
-                </div>
-              </div>
-
+            ) : (
               <div>
-                <label className="block font-bold text-slate-700 mb-1">{t('bahiKhata.movementTypeReason')}</label>
+                <label className="block font-bold text-slate-700 mb-1">{t('bahiKhata.partyType')}</label>
                 <select
-                  value={crateForm.referenceType}
-                  onChange={(e) => setCrateForm({ ...crateForm, referenceType: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl font-medium bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                  value={crateForm.partyType}
+                  onChange={(e) => setCrateForm({ ...crateForm, partyType: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-amber-500 outline-none"
                 >
-                  <option value="empty_return">🔄 {t('bahiKhata.emptyCrateReturn')}</option>
-                  <option value="manual_adjustment">📝 {t('bahiKhata.manualCrateAdjustment')}</option>
-                  <option value="new_issue">📦 {t('bahiKhata.newCratesDispatched')}</option>
-                  <option value="damage_loss">⚠️ {t('bahiKhata.damageBreakageLoss')}</option>
+                  <option value="Buyer">🛒 {t('bahiKhata.buyerWholesaleTrader')}</option>
+                  <option value="Farmer">🌾 {t('bahiKhata.farmerGrowerSupplier')}</option>
+                  <option value="Agent">🤝 {t('bahiKhata.commissionAgent')}</option>
                 </select>
               </div>
+            )}
 
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">{t('bahiKhata.challanRemarks')}</label>
+                <label className="block font-bold text-slate-700 mb-1">{t('bahiKhata.movementDirection')}</label>
+                <select
+                  value={crateForm.movementType}
+                  onChange={(e) => setCrateForm({ ...crateForm, movementType: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl font-black bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                >
+                  <option value="RECEIVED">📥 {t('bahiKhata.receivedInward')}</option>
+                  <option value="GIVEN">📤 {t('bahiKhata.issuedReturned')}</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">{t('bahiKhata.numberCrates')}</label>
                 <input
-                  type="text"
-                  placeholder={t('bahiKhata.eGChallan10450')}
-                  value={crateForm.notes}
-                  onChange={(e) => setCrateForm({ ...crateForm, notes: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none"
+                  type="number"
+                  required
+                  min="1"
+                  placeholder="e.g. 50"
+                  value={crateForm.cratesCount}
+                  onChange={(e) => setCrateForm({ ...crateForm, cratesCount: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono font-black text-amber-900 focus:ring-2 focus:ring-amber-500 outline-none text-base"
                 />
               </div>
+            </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowCrateModal(false)}
-                  className="px-4 py-2 border border-slate-300 rounded-xl font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold shadow-xs cursor-pointer"
-                >
-                  {submitting ? t('bahiKhata.saving') : t('bahiKhata.saveCrateVoucher')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">{t('bahiKhata.movementTypeReason')}</label>
+              <select
+                value={crateForm.referenceType}
+                onChange={(e) => setCrateForm({ ...crateForm, referenceType: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl font-medium bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+              >
+                <option value="empty_return">🔄 {t('bahiKhata.emptyCrateReturn')}</option>
+                <option value="manual_adjustment">📝 {t('bahiKhata.manualCrateAdjustment')}</option>
+                <option value="new_issue">📦 {t('bahiKhata.newCratesDispatched')}</option>
+                <option value="damage_loss">⚠️ {t('bahiKhata.damageBreakageLoss')}</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">{t('bahiKhata.challanRemarks')}</label>
+              <input
+                type="text"
+                placeholder={t('bahiKhata.eGChallan10450')}
+                value={crateForm.notes}
+                onChange={(e) => setCrateForm({ ...crateForm, notes: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowCrateModal(false)}
+                className="px-4 py-2 border border-slate-300 rounded-xl font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold shadow-xs cursor-pointer"
+              >
+                {submitting ? t('bahiKhata.saving') : t('bahiKhata.saveCrateVoucher')}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );

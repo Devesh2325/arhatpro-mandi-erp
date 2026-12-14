@@ -24,6 +24,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import PartySearchSelect from '../components/PartySearchSelect';
+import Modal from '../components/Modal';
 
 export default function Arrivals() {
   const { t, localize } = useLanguage();
@@ -1136,48 +1137,46 @@ export default function Arrivals() {
 
       {/* Print Gate Pass Modal */}
       {selectedArrival && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm print:p-0 print:bg-white">
-          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-gray-200 overflow-hidden flex flex-col">
-            <div className="p-6 space-y-4 print:p-0" id="gate-pass-print">
-              <div className="text-center border-b pb-4">
-                <div className="text-xl font-black text-gray-900 tracking-wide uppercase">{t('arrivals.apmcGateInwardSlip')}</div>
-                <div className="text-xs text-gray-500">{t('arrivals.mandiYardConsignmentClearanceBilti')}</div>
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div><span className="font-bold text-gray-500">{t('arrivals.lotNo')}</span> <span className="font-mono font-black">{selectedArrival.lot_number}</span></div>
-                <div><span className="font-bold text-gray-500">{t('arrivals.date')}</span> {new Date(selectedArrival.arrival_date).toLocaleString('en-IN')}</div>
-                <div><span className="font-bold text-gray-500">{t('arrivals.truckNo')}</span> <span className="font-bold">{selectedArrival.truck_no}</span></div>
-                <div><span className="font-bold text-gray-500">{t('arrivals.driver')}</span> {selectedArrival.driver_name || 'N/A'}</div>
-                <div><span className="font-bold text-gray-500">{t('arrivals.farmer')}</span> <span className="font-bold">{selectedArrival.farmer_name}</span></div>
-                <div><span className="font-bold text-gray-500">{t('arrivals.origin')}</span> {selectedArrival.source_location || 'N/A'}</div>
-                <div><span className="font-bold text-gray-500">{t('arrivals.produce')}</span> {selectedArrival.commodity_name}</div>
-                <div><span className="font-bold text-gray-500">{t('arrivals.inwardBags')}</span> <span className="font-bold">{selectedArrival.bags}</span></div>
-                <div><span className="font-bold text-gray-500">{t('arrivals.arrivalRate2')}</span> <span className="font-bold text-emerald-700">{Number(selectedArrival.arrival_rate) > 0 ? t('arrivals.nag2', { arrival_rate: selectedArrival.arrival_rate }) : t('arrivals.kachchiArhatConsignment')}</span></div>
-                <div><span className="font-bold text-gray-500">{t('arrivals.inwardValue')}</span> <span className="font-bold text-emerald-700">{Number(selectedArrival.arrival_rate) > 0 ? `₹${(Number(selectedArrival.total_arrival_amount) || (Number(selectedArrival.arrival_rate) * Number(selectedArrival.bags))).toLocaleString()}` : 'N/A'}</span></div>
-                <div><span className="font-bold text-gray-500">{t('arrivals.freightTotal')}</span> ₹{selectedArrival.freight_amount}</div>
-                <div><span className="font-bold text-gray-500">{t('arrivals.advancePaid')}</span> ₹{selectedArrival.advance_paid}</div>
-              </div>
-              <div className="border-t pt-3 flex justify-between text-xs font-semibold text-gray-500">
-                <div>{t('arrivals.driverSignature')}</div>
-                <div>{t('arrivals.munshiArhatiya')}</div>
-              </div>
+        <Modal onClose={() => setSelectedArrival(null)} printable className="max-w-lg rounded-2xl border border-gray-200 overflow-hidden flex flex-col">
+          <div className="p-6 space-y-4 print:p-0" id="gate-pass-print">
+            <div className="text-center border-b pb-4">
+              <div className="text-xl font-black text-gray-900 tracking-wide uppercase">{t('arrivals.apmcGateInwardSlip')}</div>
+              <div className="text-xs text-gray-500">{t('arrivals.mandiYardConsignmentClearanceBilti')}</div>
             </div>
-            <div className="p-4 bg-gray-50 border-t flex justify-end gap-2 print:hidden">
-              <button
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-bold"
-              >
-                <Printer className="w-4 h-4" /> {t('arrivals.printGateSlip')}
-              </button>
-              <button
-                onClick={() => setSelectedArrival(null)}
-                className="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg text-xs font-bold"
-              >
-                {t('common.close')}
-              </button>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div><span className="font-bold text-gray-500">{t('arrivals.lotNo')}</span> <span className="font-mono font-black">{selectedArrival.lot_number}</span></div>
+              <div><span className="font-bold text-gray-500">{t('arrivals.date')}</span> {new Date(selectedArrival.arrival_date).toLocaleString('en-IN')}</div>
+              <div><span className="font-bold text-gray-500">{t('arrivals.truckNo')}</span> <span className="font-bold">{selectedArrival.truck_no}</span></div>
+              <div><span className="font-bold text-gray-500">{t('arrivals.driver')}</span> {selectedArrival.driver_name || 'N/A'}</div>
+              <div><span className="font-bold text-gray-500">{t('arrivals.farmer')}</span> <span className="font-bold">{selectedArrival.farmer_name}</span></div>
+              <div><span className="font-bold text-gray-500">{t('arrivals.origin')}</span> {selectedArrival.source_location || 'N/A'}</div>
+              <div><span className="font-bold text-gray-500">{t('arrivals.produce')}</span> {selectedArrival.commodity_name}</div>
+              <div><span className="font-bold text-gray-500">{t('arrivals.inwardBags')}</span> <span className="font-bold">{selectedArrival.bags}</span></div>
+              <div><span className="font-bold text-gray-500">{t('arrivals.arrivalRate2')}</span> <span className="font-bold text-emerald-700">{Number(selectedArrival.arrival_rate) > 0 ? t('arrivals.nag2', { arrival_rate: selectedArrival.arrival_rate }) : t('arrivals.kachchiArhatConsignment')}</span></div>
+              <div><span className="font-bold text-gray-500">{t('arrivals.inwardValue')}</span> <span className="font-bold text-emerald-700">{Number(selectedArrival.arrival_rate) > 0 ? `₹${(Number(selectedArrival.total_arrival_amount) || (Number(selectedArrival.arrival_rate) * Number(selectedArrival.bags))).toLocaleString()}` : 'N/A'}</span></div>
+              <div><span className="font-bold text-gray-500">{t('arrivals.freightTotal')}</span> ₹{selectedArrival.freight_amount}</div>
+              <div><span className="font-bold text-gray-500">{t('arrivals.advancePaid')}</span> ₹{selectedArrival.advance_paid}</div>
+            </div>
+            <div className="border-t pt-3 flex justify-between text-xs font-semibold text-gray-500">
+              <div>{t('arrivals.driverSignature')}</div>
+              <div>{t('arrivals.munshiArhatiya')}</div>
             </div>
           </div>
-        </div>
+          <div className="p-4 bg-gray-50 border-t flex justify-end gap-2 print:hidden">
+            <button
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-bold"
+            >
+              <Printer className="w-4 h-4" /> {t('arrivals.printGateSlip')}
+            </button>
+            <button
+              onClick={() => setSelectedArrival(null)}
+              className="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg text-xs font-bold"
+            >
+              {t('common.close')}
+            </button>
+          </div>
+        </Modal>
       )}
     </div>
   );

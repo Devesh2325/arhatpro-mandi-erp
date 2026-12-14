@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
-const { queryOne, query, run } = require('../database/db');
+const { queryOne, query, run, withTransaction } = require('../database/db');
 const { authenticate, signAuthToken } = require('../middleware/auth');
 const { authLimiter, signupLimiter, sendSafeError } = require('../middleware/security');
 
@@ -197,12 +197,6 @@ router.post('/signup', signupLimiter, async (req, res) => {
     const icon = logoIcon || presetConfig.icon;
     const workspaceConfigStr = JSON.stringify(presetConfig);
 
-    // Check if phone already registered
-    const existing = await queryOne(`SELECT id FROM users WHERE phone = ?`, [cleanPhone]);
-    if (existing) {
-      return res.status(409).json({ error: `Mobile number ${cleanPhone} is already registered. Please login.` });
-    }
-
     const uniq = `${Date.now()}${Math.floor(100 + Math.random() * 900)}`;
     const tenantId = 'tenant-' + uniq;
     const userId = 'usr-' + uniq;
@@ -212,95 +206,107 @@ router.post('/signup', signupLimiter, async (req, res) => {
     now.setDate(now.getDate() + 30);
     const validUntil = now.toISOString().split('T')[0];
 
-    // Create Tenant with persisted business_type & workspace_config
-    await run(`
-      INSERT INTO tenants (id, firm_name, proprietor, shop_no, mandi_name, apmc_license_no, phone, theme_color, status, owner_user_id, business_type, logo_icon, workspace_config, onboarding_completed)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Active', ?, ?, ?, ?, 1)
-    `, [
-      tenantId,
-      firmName.trim(),
-      proprietor.trim(),
-      shopNo ? shopNo.trim() : 'Shop No. 1, Mandi',
-      mandiName ? mandiName.trim() : 'Azadpur Mandi, Delhi',
-      apmcLicenseNo ? apmcLicenseNo.trim() : `APMC-${Math.floor(1000 + Math.random() * 9000)}`,
-      cleanPhone,
-      theme || (bType === 'banana_store' ? 'amber' : bType === 'cold_storage' ? 'slate' : 'emerald'),
-      userId,
-      bType,
-      icon,
-      workspaceConfigStr
-    ]);
+    // All-or-nothing: firm, subscription, owner login and starter commodities
+    // are created together, so a failure never leaves a half-made account.
+    await withTransaction(async () => {
+      // Check if phone already registered (inside the transaction, so a double tap can't create two accounts)
+      const existing = await queryOne(`SELECT id FROM users WHERE phone = ?`, [cleanPhone]);
+      if (existing) {
+        const dup = new Error('PHONE_TAKEN');
+        dup.code = 'PHONE_TAKEN';
+        throw dup;
+      }
 
-    // Create Subscription
-    await run(`
-      INSERT INTO subscriptions (id, tenant_id, plan, status, valid_until, price)
-      VALUES (?, ?, 'Monthly', 'Active', ?, 1999)
-    `, ['sub-' + uniq, tenantId, validUntil]);
+      // Create Tenant with persisted business_type & workspace_config
+      await run(`
+        INSERT INTO tenants (id, firm_name, proprietor, shop_no, mandi_name, apmc_license_no, phone, theme_color, status, owner_user_id, business_type, logo_icon, workspace_config, onboarding_completed)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Active', ?, ?, ?, ?, 1)
+      `, [
+        tenantId,
+        firmName.trim(),
+        proprietor.trim(),
+        shopNo ? shopNo.trim() : 'Shop No. 1, Mandi',
+        mandiName ? mandiName.trim() : 'Azadpur Mandi, Delhi',
+        apmcLicenseNo ? apmcLicenseNo.trim() : `APMC-${Math.floor(1000 + Math.random() * 9000)}`,
+        cleanPhone,
+        theme || (bType === 'banana_store' ? 'amber' : bType === 'cold_storage' ? 'slate' : 'emerald'),
+        userId,
+        bType,
+        icon,
+        workspaceConfigStr
+      ]);
 
-    // Create Tenant Admin User (shop_admin strictly, bcrypt hashed)
-    await run(`
-      INSERT INTO users (id, tenant_id, name, email, phone, pin, password, role, role_label, permissions)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'shop_admin', 'Agency Owner / Partner', 'Full Control')
-    `, [
-      userId,
-      tenantId,
-      `${proprietor.trim()} (${firmName.trim()})`,
-      `${cleanPhone}@mandi.in`,
-      cleanPhone,
-      hashedSecret,
-      hashedSecret
-    ]);
+      // Create Subscription
+      await run(`
+        INSERT INTO subscriptions (id, tenant_id, plan, status, valid_until, price)
+        VALUES (?, ?, 'Monthly', 'Active', ?, 1999)
+      `, ['sub-' + uniq, tenantId, validUntil]);
 
-    // Seed tailored commodities based on business type
-    if (bType === 'banana_store') {
+      // Create Tenant Admin User (shop_admin strictly, bcrypt hashed)
       await run(`
-        INSERT INTO commodities (id, tenant_id, name_en, name_hi, category, default_unit, unit_weight_kg, tare_deduction_kg, standard_commission_pct, palledari_rate_per_unit, active)
-        VALUES 
-          (?, ?, 'Banana - Grand Naine (G9)', 'केला - जी9 सुपर', 'Fruit', 'Crate (20kg)', 20, 1.5, 3.0, 8, 1),
-          (?, ?, 'Banana - Robusta Premium', 'केला - रोबस्टा', 'Fruit', 'Crate (15kg)', 15, 1.0, 3.0, 7, 1),
-          (?, ?, 'Banana - Elaichi / Yellaki', 'केला - इलायची', 'Fruit', 'Crate (12kg)', 12, 1.0, 3.5, 6, 1),
-          (?, ?, 'Banana Raw Green Bunches', 'कच्चा केला - लंगर/घहर', 'Fruit', 'Bunch (घहर)', 25, 0.0, 3.0, 10, 1)
+        INSERT INTO users (id, tenant_id, name, email, phone, pin, password, role, role_label, permissions)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'shop_admin', 'Agency Owner / Partner', 'Full Control')
       `, [
-        'COMM-' + uniq + '-1', tenantId,
-        'COMM-' + uniq + '-2', tenantId,
-        'COMM-' + uniq + '-3', tenantId,
-        'COMM-' + uniq + '-4', tenantId
+        userId,
+        tenantId,
+        `${proprietor.trim()} (${firmName.trim()})`,
+        `${cleanPhone}@mandi.in`,
+        cleanPhone,
+        hashedSecret,
+        hashedSecret
       ]);
-    } else if (bType === 'cold_storage') {
-      await run(`
-        INSERT INTO commodities (id, tenant_id, name_en, name_hi, category, default_unit, unit_weight_kg, tare_deduction_kg, standard_commission_pct, palledari_rate_per_unit, active)
-        VALUES 
-          (?, ?, 'Potato - Kufri Pukhraj', 'आलू - पुखराज', 'Vegetable', 'Sack (50kg)', 50, 1.0, 2.0, 10, 1),
-          (?, ?, 'Potato - Kufri Jyoti 3797', 'आलू - 3797 ज्योति', 'Vegetable', 'Sack (50kg)', 50, 1.0, 2.0, 10, 1),
-          (?, ?, 'Potato - Chipsona Premium', 'आलू - चिप्सोना', 'Vegetable', 'Sack (50kg)', 50, 1.0, 2.5, 10, 1)
-      `, [
-        'COMM-' + uniq + '-1', tenantId,
-        'COMM-' + uniq + '-2', tenantId,
-        'COMM-' + uniq + '-3', tenantId
-      ]);
-    } else if (bType === 'grain_mandi') {
-      await run(`
-        INSERT INTO commodities (id, tenant_id, name_en, name_hi, category, default_unit, unit_weight_kg, tare_deduction_kg, standard_commission_pct, palledari_rate_per_unit, active)
-        VALUES 
-          (?, ?, 'Wheat - Sharbati Premium', 'गेहूं - शरबती उत्तम', 'Grain', 'Quintal (क्विंटल)', 100, 0.5, 2.5, 15, 1),
-          (?, ?, 'Paddy - Basmati 1121', 'धान - बासमती 1121', 'Grain', 'Quintal (क्विंटल)', 100, 0.5, 2.5, 15, 1)
-      `, [
-        'COMM-' + uniq + '-1', tenantId,
-        'COMM-' + uniq + '-2', tenantId
-      ]);
-    } else {
-      await run(`
-        INSERT INTO commodities (id, tenant_id, name_en, name_hi, category, default_unit, unit_weight_kg, tare_deduction_kg, standard_commission_pct, palledari_rate_per_unit, active)
-        VALUES 
-          (?, ?, 'Apple - Royal Delicious', 'सेब - रॉयल', 'Fruit', 'Box (20kg)', 20, 1.5, 2.5, 12, 1),
-          (?, ?, 'Pomegranate - Solapur Bhagwa', 'अनार - भगवा', 'Fruit', 'Crate (10kg)', 10, 0.8, 3.0, 8, 1),
-          (?, ?, 'Onion - Red Garwa', 'प्याज - लाल गरवा', 'Vegetable', 'Sack (50kg)', 50, 1.0, 2.0, 8, 1)
-      `, [
-        'COMM-' + uniq + '-1', tenantId,
-        'COMM-' + uniq + '-2', tenantId,
-        'COMM-' + uniq + '-3', tenantId
-      ]);
-    }
+
+      // Seed tailored commodities based on business type
+      if (bType === 'banana_store') {
+        await run(`
+          INSERT INTO commodities (id, tenant_id, name_en, name_hi, category, default_unit, unit_weight_kg, tare_deduction_kg, standard_commission_pct, palledari_rate_per_unit, active)
+          VALUES 
+            (?, ?, 'Banana - Grand Naine (G9)', 'केला - जी9 सुपर', 'Fruit', 'Crate (20kg)', 20, 1.5, 3.0, 8, 1),
+            (?, ?, 'Banana - Robusta Premium', 'केला - रोबस्टा', 'Fruit', 'Crate (15kg)', 15, 1.0, 3.0, 7, 1),
+            (?, ?, 'Banana - Elaichi / Yellaki', 'केला - इलायची', 'Fruit', 'Crate (12kg)', 12, 1.0, 3.5, 6, 1),
+            (?, ?, 'Banana Raw Green Bunches', 'कच्चा केला - लंगर/घहर', 'Fruit', 'Bunch (घहर)', 25, 0.0, 3.0, 10, 1)
+        `, [
+          'COMM-' + uniq + '-1', tenantId,
+          'COMM-' + uniq + '-2', tenantId,
+          'COMM-' + uniq + '-3', tenantId,
+          'COMM-' + uniq + '-4', tenantId
+        ]);
+      } else if (bType === 'cold_storage') {
+        await run(`
+          INSERT INTO commodities (id, tenant_id, name_en, name_hi, category, default_unit, unit_weight_kg, tare_deduction_kg, standard_commission_pct, palledari_rate_per_unit, active)
+          VALUES 
+            (?, ?, 'Potato - Kufri Pukhraj', 'आलू - पुखराज', 'Vegetable', 'Sack (50kg)', 50, 1.0, 2.0, 10, 1),
+            (?, ?, 'Potato - Kufri Jyoti 3797', 'आलू - 3797 ज्योति', 'Vegetable', 'Sack (50kg)', 50, 1.0, 2.0, 10, 1),
+            (?, ?, 'Potato - Chipsona Premium', 'आलू - चिप्सोना', 'Vegetable', 'Sack (50kg)', 50, 1.0, 2.5, 10, 1)
+        `, [
+          'COMM-' + uniq + '-1', tenantId,
+          'COMM-' + uniq + '-2', tenantId,
+          'COMM-' + uniq + '-3', tenantId
+        ]);
+      } else if (bType === 'grain_mandi') {
+        await run(`
+          INSERT INTO commodities (id, tenant_id, name_en, name_hi, category, default_unit, unit_weight_kg, tare_deduction_kg, standard_commission_pct, palledari_rate_per_unit, active)
+          VALUES 
+            (?, ?, 'Wheat - Sharbati Premium', 'गेहूं - शरबती उत्तम', 'Grain', 'Quintal (क्विंटल)', 100, 0.5, 2.5, 15, 1),
+            (?, ?, 'Paddy - Basmati 1121', 'धान - बासमती 1121', 'Grain', 'Quintal (क्विंटल)', 100, 0.5, 2.5, 15, 1)
+        `, [
+          'COMM-' + uniq + '-1', tenantId,
+          'COMM-' + uniq + '-2', tenantId
+        ]);
+      } else {
+        await run(`
+          INSERT INTO commodities (id, tenant_id, name_en, name_hi, category, default_unit, unit_weight_kg, tare_deduction_kg, standard_commission_pct, palledari_rate_per_unit, active)
+          VALUES 
+            (?, ?, 'Apple - Royal Delicious', 'सेब - रॉयल', 'Fruit', 'Box (20kg)', 20, 1.5, 2.5, 12, 1),
+            (?, ?, 'Pomegranate - Solapur Bhagwa', 'अनार - भगवा', 'Fruit', 'Crate (10kg)', 10, 0.8, 3.0, 8, 1),
+            (?, ?, 'Onion - Red Garwa', 'प्याज - लाल गरवा', 'Vegetable', 'Sack (50kg)', 50, 1.0, 2.0, 8, 1)
+        `, [
+          'COMM-' + uniq + '-1', tenantId,
+          'COMM-' + uniq + '-2', tenantId,
+          'COMM-' + uniq + '-3', tenantId
+        ]);
+      }
+    });
 
     // Sign JWT
     const token = signAuthToken(
@@ -332,6 +338,9 @@ router.post('/signup', signupLimiter, async (req, res) => {
       }
     });
   } catch (err) {
+    if (err && err.code === 'PHONE_TAKEN') {
+      return res.status(409).json({ error: `Mobile number ${normalizePhoneDigits(req.body.phone)} is already registered. Please login.` });
+    }
     return sendSafeError(res, err, 'Failed to provision agency workspace.');
   }
 });

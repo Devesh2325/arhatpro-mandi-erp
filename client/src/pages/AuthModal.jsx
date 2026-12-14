@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { sanitizeText, isValidPhone } from '../utils/sanitize';
-import { KeyRound, Rocket, AlertTriangle, Building2, Sparkles, CheckCircle2, ChevronRight, X } from 'lucide-react';
+import { KeyRound, Rocket, AlertTriangle, X } from 'lucide-react';
+import Modal from '../components/Modal';
 
 export default function AuthModal({
   initialTab = 'login',
@@ -146,8 +147,10 @@ export default function AuthModal({
 
   if (isModal && !isOpen) return null;
 
+  const panelClass = 'max-w-xl rounded-3xl p-6 sm:p-8 space-y-6 border border-slate-100 text-gray-800';
+
   const modalBody = (
-    <div className="w-full max-w-xl bg-white rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 border border-slate-100 text-gray-800 max-h-[92vh] overflow-y-auto relative my-auto">
+    <>
       {/* Optional Close Button */}
       {onClose && (
         <button
@@ -369,16 +372,16 @@ export default function AuthModal({
           </button>
         </form>
       )}
-    </div>
+    </>
   );
 
   if (isModal) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto animate-fade-in">
+      <Modal onClose={onClose || undefined} ariaLabel={t('auth.arhatproMandiErp')} className={panelClass}>
         {modalBody}
-      </div>
+      </Modal>
     );
   }
 
-  return modalBody;
+  return <div className={`relative w-full bg-white shadow-2xl ${panelClass}`}>{modalBody}</div>;
 }

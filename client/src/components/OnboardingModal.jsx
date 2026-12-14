@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useTenant } from '../context/TenantContext';
 import { useLanguage } from '../context/LanguageContext';
 import { Check, Sparkles, Sliders, ArrowRight, ShieldCheck, HelpCircle } from 'lucide-react';
+import Modal from './Modal';
 
 export default function OnboardingModal({ isOpen, onClose }) {
   const { workspaceConfig, updateWorkspaceConfig, businessPresets, activeTenant } = useTenant();
@@ -57,8 +58,7 @@ export default function OnboardingModal({ isOpen, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-fade-in overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
+    <Modal onClose={onClose} className="max-w-4xl rounded-2xl border border-slate-200 flex flex-col overflow-hidden">
         
         {/* Header */}
         <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 text-white p-6 relative">
@@ -87,7 +87,7 @@ export default function OnboardingModal({ isOpen, onClose }) {
         </div>
 
         {/* Content Body */}
-        <div className="p-6 overflow-y-auto space-y-6 flex-1 bg-slate-50/50">
+        <div className="p-6 space-y-6 flex-1 bg-slate-50/50">
           
           {/* Step 1: Business Cards */}
           <div>
@@ -350,7 +350,6 @@ export default function OnboardingModal({ isOpen, onClose }) {
           </div>
         </div>
 
-      </div>
-    </div>
+    </Modal>
   );
 }

@@ -8,6 +8,7 @@ import { unitLabel } from '../i18n/units';
 import { HINDI_NAME_EXAMPLES } from '../constants/examples';
 import { PLAN_PRICES, ANNUAL_SAVING_PCT } from '../constants/plans';
 import { getTenantRates } from '../utils/rates';
+import Modal from '../components/Modal';
 
 const PRIMARY_FLOW_KEYS = {
   'quick-trade': 'common.quick_trade',
@@ -2567,1443 +2568,1423 @@ export default function Settings() {
 
       {/* ================= MODAL 1: ADD PARTY ================= */}
       {showAddPartyModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center border-b pb-3">
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm">{t('settings.addNewPartyMaster')}</h3>
-                <p className="text-[11px] text-slate-500">{t('settings.configureBuyerFarmerProfileBank')}</p>
-              </div>
-              <button onClick={() => setShowAddPartyModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
+        <Modal onClose={() => setShowAddPartyModal(false)} className="rounded-3xl max-w-xl p-6 space-y-4">
+          <div className="flex justify-between items-center border-b pb-3">
+            <div>
+              <h3 className="font-bold text-slate-900 text-sm">{t('settings.addNewPartyMaster')}</h3>
+              <p className="text-[11px] text-slate-500">{t('settings.configureBuyerFarmerProfileBank')}</p>
             </div>
+            <button onClick={() => setShowAddPartyModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
+          </div>
 
-            {/* Modal Internal Tabs */}
-            <div className="flex border-b border-slate-200 gap-1 pb-1 text-xs font-bold">
-              {[
-                { id: 'BASIC', label: t('settings.partyTab_BASIC') },
-                { id: 'BANK', label: t('settings.partyTab_BANK') },
-                { id: 'TAX', label: t('settings.partyTab_TAX') }
-              ].map(tab => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setPartyModalTab(tab.id)}
-                  className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
+          {/* Modal Internal Tabs */}
+          <div className="flex border-b border-slate-200 gap-1 pb-1 text-xs font-bold">
+            {[
+              { id: 'BASIC', label: t('settings.partyTab_BASIC') },
+              { id: 'BANK', label: t('settings.partyTab_BANK') },
+              { id: 'TAX', label: t('settings.partyTab_TAX') }
+            ].map(tab => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setPartyModalTab(tab.id)}
+                className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
                     partyModalTab === tab.id
                       ? 'bg-emerald-700 text-white shadow-xs'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
 
-            <form onSubmit={handleAddPartySubmit} className="space-y-3.5 text-xs">
-              {/* TAB 1: BASIC & CONTACT */}
-              {partyModalTab === 'BASIC' && (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.shortCode2')}</label>
-                      <input
-                        type="text"
-                        required
-                        placeholder={t('settings.eGAgw')}
-                        value={partyForm.shortCode}
-                        onChange={(e) => setPartyForm({ ...partyForm, shortCode: e.target.value.toUpperCase() })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase font-black text-emerald-800 focus:ring-2 focus:ring-emerald-600 outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.type2')}</label>
-                      <select
-                        value={partyForm.type}
-                        onChange={(e) => setPartyForm({ ...partyForm, type: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-emerald-600 outline-none"
-                      >
-                        <option value="Buyer">{t('settings.buyer')}</option>
-                        <option value="Farmer">{t('settings.farmer')}</option>
-                        <option value="Agent">{t('settings.agent')}</option>
-                      </select>
-                    </div>
-                  </div>
-
+          <form onSubmit={handleAddPartySubmit} className="space-y-3.5 text-xs">
+            {/* TAB 1: BASIC & CONTACT */}
+            {partyModalTab === 'BASIC' && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">{t('settings.fullLegalTradeName')}</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.shortCode2')}</label>
                     <input
                       type="text"
                       required
-                      placeholder={t('settings.eGAggarwalWholesaleMart')}
-                      value={partyForm.name}
-                      onChange={(e) => setPartyForm({ ...partyForm, name: e.target.value })}
-                      className="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:ring-2 focus:ring-emerald-600 outline-none"
+                      placeholder={t('settings.eGAgw')}
+                      value={partyForm.shortCode}
+                      onChange={(e) => setPartyForm({ ...partyForm, shortCode: e.target.value.toUpperCase() })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase font-black text-emerald-800 focus:ring-2 focus:ring-emerald-600 outline-none"
                     />
                   </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.proprietorFatherSName')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.eGRameshAggarwal')}
-                        value={partyForm.fatherName}
-                        onChange={(e) => setPartyForm({ ...partyForm, fatherName: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.primaryMobilePhone')}</label>
-                      <input
-                        type="tel"
-                        required
-                        placeholder="+91 98..."
-                        value={partyForm.mobile}
-                        onChange={(e) => setPartyForm({ ...partyForm, mobile: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-mono focus:ring-2 focus:ring-emerald-600 outline-none"
-                      />
-                    </div>
-                  </div>
-
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">{t('settings.alternatePhoneWhatsapp')}</label>
-                    <input
-                      type="tel"
-                      placeholder={t('settings.optionalAlternateMobile')}
-                      value={partyForm.alternateMobile}
-                      onChange={(e) => setPartyForm({ ...partyForm, alternateMobile: e.target.value })}
-                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
-                    />
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.type2')}</label>
+                    <select
+                      value={partyForm.type}
+                      onChange={(e) => setPartyForm({ ...partyForm, type: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-emerald-600 outline-none"
+                    >
+                      <option value="Buyer">{t('settings.buyer')}</option>
+                      <option value="Farmer">{t('settings.farmer')}</option>
+                      <option value="Agent">{t('settings.agent')}</option>
+                    </select>
                   </div>
                 </div>
-              )}
 
-              {/* TAB 2: BANK & UPI */}
-              {partyModalTab === 'BANK' && (
-                <div className="space-y-3">
-                  <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 text-emerald-900 text-[11px]">
-                    {t('settings.usedDirectRtgsNeftOnline')}
-                  </div>
-
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">{t('settings.accountHolderName')}</label>
-                    <input
-                      type="text"
-                      placeholder={t('settings.perBankPassbook')}
-                      value={partyForm.accountHolder}
-                      onChange={(e) => setPartyForm({ ...partyForm, accountHolder: e.target.value })}
-                      className="w-full p-2.5 border border-slate-300 rounded-xl font-bold"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.bankName')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.eGStateBankIndia2')}
-                        value={partyForm.bankName}
-                        onChange={(e) => setPartyForm({ ...partyForm, bankName: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.accountNumber')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.bankAccountNumber')}
-                        value={partyForm.accountNo}
-                        onChange={(e) => setPartyForm({ ...partyForm, accountNo: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.ifscCode')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.eGSbin0001234')}
-                        value={partyForm.ifsc}
-                        onChange={(e) => setPartyForm({ ...partyForm, ifsc: e.target.value.toUpperCase() })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.upiIdVpa')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.partyUpi')}
-                        value={partyForm.upiId}
-                        onChange={(e) => setPartyForm({ ...partyForm, upiId: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-emerald-800 font-bold"
-                      />
-                    </div>
-                  </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.fullLegalTradeName')}</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder={t('settings.eGAggarwalWholesaleMart')}
+                    value={partyForm.name}
+                    onChange={(e) => setPartyForm({ ...partyForm, name: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:ring-2 focus:ring-emerald-600 outline-none"
+                  />
                 </div>
-              )}
 
-              {/* TAB 3: TAX, ADDRESS & CREDIT */}
-              {partyModalTab === 'TAX' && (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.panNumber')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.abcde1234f')}
-                        value={partyForm.pan}
-                        onChange={(e) => setPartyForm({ ...partyForm, pan: e.target.value.toUpperCase() })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.gstinNumber')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.n07aaaaa0000a1z5')}
-                        value={partyForm.gstin}
-                        onChange={(e) => setPartyForm({ ...partyForm, gstin: e.target.value.toUpperCase() })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
-                      />
-                    </div>
-                  </div>
-
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">{t('settings.addressMandiShopNo')}</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.proprietorFatherSName')}</label>
                     <input
                       type="text"
-                      placeholder={t('settings.shop14NewSubziMandi')}
-                      value={partyForm.address}
-                      onChange={(e) => setPartyForm({ ...partyForm, address: e.target.value })}
+                      placeholder={t('settings.eGRameshAggarwal')}
+                      value={partyForm.fatherName}
+                      onChange={(e) => setPartyForm({ ...partyForm, fatherName: e.target.value })}
                       className="w-full p-2.5 border border-slate-300 rounded-xl"
                     />
                   </div>
-
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.cityDistrict')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.delhiShimla')}
-                        value={partyForm.city}
-                        onChange={(e) => setPartyForm({ ...partyForm, city: e.target.value })}
-                        className="w-full p-2 border border-slate-300 rounded-xl"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.state')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.delhiHp')}
-                        value={partyForm.state}
-                        onChange={(e) => setPartyForm({ ...partyForm, state: e.target.value })}
-                        className="w-full p-2 border border-slate-300 rounded-xl"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.pinCode')}</label>
-                      <input
-                        type="text"
-                        placeholder="110033"
-                        value={partyForm.pincode}
-                        onChange={(e) => setPartyForm({ ...partyForm, pincode: e.target.value })}
-                        className="w-full p-2 border border-slate-300 rounded-xl font-mono"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.creditLimit')}</label>
-                      <input
-                        type="number"
-                        value={partyForm.creditLimit}
-                        onChange={(e) => setPartyForm({ ...partyForm, creditLimit: e.target.value })}
-                        className="w-full p-2 border border-slate-300 rounded-xl font-mono font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.openingBalance')}</label>
-                      <input
-                        type="number"
-                        value={partyForm.openingBalance}
-                        onChange={(e) => setPartyForm({ ...partyForm, openingBalance: e.target.value })}
-                        className="w-full p-2 border border-slate-300 rounded-xl font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.balanceType')}</label>
-                      <select
-                        value={partyForm.balanceType}
-                        onChange={(e) => setPartyForm({ ...partyForm, balanceType: e.target.value })}
-                        className="w-full p-2 border border-slate-300 rounded-xl font-bold bg-white"
-                      >
-                        <option value="Dr">{t('settings.dr2')}</option>
-                        <option value="Cr">{t('settings.cr')}</option>
-                      </select>
-                    </div>
-                  </div>
-
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">{t('settings.paymentCreditTerms')}</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.primaryMobilePhone')}</label>
                     <input
-                      type="number"
-                      value={partyForm.paymentTermsDays}
-                      onChange={(e) => setPartyForm({ ...partyForm, paymentTermsDays: e.target.value })}
-                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
+                      type="tel"
+                      required
+                      placeholder="+91 98..."
+                      value={partyForm.mobile}
+                      onChange={(e) => setPartyForm({ ...partyForm, mobile: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono focus:ring-2 focus:ring-emerald-600 outline-none"
                     />
-                    <span className="text-[10px] text-slate-400">{t('settings.standardApmcCreditCycle15')}</span>
                   </div>
                 </div>
-              )}
 
-              <div className="flex gap-2 pt-3 border-t">
-                <button 
-                  type="submit" 
-                  className="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
-                >
-                  <Save className="w-4 h-4" /> {t('settings.savePartyCode')}
-                </button>
-                <button 
-                  type="button" 
-                  onClick={() => setShowAddPartyModal(false)} 
-                  className="px-4 py-2.5 border border-slate-300 hover:bg-slate-50 rounded-xl font-bold text-slate-600 cursor-pointer"
-                >
-                  {t('common.cancel')}
-                </button>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.alternatePhoneWhatsapp')}</label>
+                  <input
+                    type="tel"
+                    placeholder={t('settings.optionalAlternateMobile')}
+                    value={partyForm.alternateMobile}
+                    onChange={(e) => setPartyForm({ ...partyForm, alternateMobile: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
+                  />
+                </div>
               </div>
-            </form>
-          </div>
-        </div>
+            )}
+
+            {/* TAB 2: BANK & UPI */}
+            {partyModalTab === 'BANK' && (
+              <div className="space-y-3">
+                <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 text-emerald-900 text-[11px]">
+                  {t('settings.usedDirectRtgsNeftOnline')}
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.accountHolderName')}</label>
+                  <input
+                    type="text"
+                    placeholder={t('settings.perBankPassbook')}
+                    value={partyForm.accountHolder}
+                    onChange={(e) => setPartyForm({ ...partyForm, accountHolder: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl font-bold"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.bankName')}</label>
+                    <input
+                      type="text"
+                      placeholder={t('settings.eGStateBankIndia2')}
+                      value={partyForm.bankName}
+                      onChange={(e) => setPartyForm({ ...partyForm, bankName: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.accountNumber')}</label>
+                    <input
+                      type="text"
+                      placeholder={t('settings.bankAccountNumber')}
+                      value={partyForm.accountNo}
+                      onChange={(e) => setPartyForm({ ...partyForm, accountNo: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.ifscCode')}</label>
+                    <input
+                      type="text"
+                      placeholder={t('settings.eGSbin0001234')}
+                      value={partyForm.ifsc}
+                      onChange={(e) => setPartyForm({ ...partyForm, ifsc: e.target.value.toUpperCase() })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.upiIdVpa')}</label>
+                    <input
+                      type="text"
+                      placeholder={t('settings.partyUpi')}
+                      value={partyForm.upiId}
+                      onChange={(e) => setPartyForm({ ...partyForm, upiId: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-emerald-800 font-bold"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: TAX, ADDRESS & CREDIT */}
+            {partyModalTab === 'TAX' && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.panNumber')}</label>
+                    <input
+                      type="text"
+                      placeholder={t('settings.abcde1234f')}
+                      value={partyForm.pan}
+                      onChange={(e) => setPartyForm({ ...partyForm, pan: e.target.value.toUpperCase() })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.gstinNumber')}</label>
+                    <input
+                      type="text"
+                      placeholder={t('settings.n07aaaaa0000a1z5')}
+                      value={partyForm.gstin}
+                      onChange={(e) => setPartyForm({ ...partyForm, gstin: e.target.value.toUpperCase() })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.addressMandiShopNo')}</label>
+                  <input
+                    type="text"
+                    placeholder={t('settings.shop14NewSubziMandi')}
+                    value={partyForm.address}
+                    onChange={(e) => setPartyForm({ ...partyForm, address: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl"
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.cityDistrict')}</label>
+                    <input
+                      type="text"
+                      placeholder={t('settings.delhiShimla')}
+                      value={partyForm.city}
+                      onChange={(e) => setPartyForm({ ...partyForm, city: e.target.value })}
+                      className="w-full p-2 border border-slate-300 rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.state')}</label>
+                    <input
+                      type="text"
+                      placeholder={t('settings.delhiHp')}
+                      value={partyForm.state}
+                      onChange={(e) => setPartyForm({ ...partyForm, state: e.target.value })}
+                      className="w-full p-2 border border-slate-300 rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.pinCode')}</label>
+                    <input
+                      type="text"
+                      placeholder="110033"
+                      value={partyForm.pincode}
+                      onChange={(e) => setPartyForm({ ...partyForm, pincode: e.target.value })}
+                      className="w-full p-2 border border-slate-300 rounded-xl font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.creditLimit')}</label>
+                    <input
+                      type="number"
+                      value={partyForm.creditLimit}
+                      onChange={(e) => setPartyForm({ ...partyForm, creditLimit: e.target.value })}
+                      className="w-full p-2 border border-slate-300 rounded-xl font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.openingBalance')}</label>
+                    <input
+                      type="number"
+                      value={partyForm.openingBalance}
+                      onChange={(e) => setPartyForm({ ...partyForm, openingBalance: e.target.value })}
+                      className="w-full p-2 border border-slate-300 rounded-xl font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.balanceType')}</label>
+                    <select
+                      value={partyForm.balanceType}
+                      onChange={(e) => setPartyForm({ ...partyForm, balanceType: e.target.value })}
+                      className="w-full p-2 border border-slate-300 rounded-xl font-bold bg-white"
+                    >
+                      <option value="Dr">{t('settings.dr2')}</option>
+                      <option value="Cr">{t('settings.cr')}</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.paymentCreditTerms')}</label>
+                  <input
+                    type="number"
+                    value={partyForm.paymentTermsDays}
+                    onChange={(e) => setPartyForm({ ...partyForm, paymentTermsDays: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
+                  />
+                  <span className="text-[10px] text-slate-400">{t('settings.standardApmcCreditCycle15')}</span>
+                </div>
+              </div>
+            )}
+
+            <div className="flex gap-2 pt-3 border-t">
+              <button 
+                type="submit" 
+                className="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <Save className="w-4 h-4" /> {t('settings.savePartyCode')}
+              </button>
+              <button 
+                type="button" 
+                onClick={() => setShowAddPartyModal(false)} 
+                className="px-4 py-2.5 border border-slate-300 hover:bg-slate-50 rounded-xl font-bold text-slate-600 cursor-pointer"
+              >
+                {t('common.cancel')}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* ================= MODAL 1B: EDIT PARTY ================= */}
       {showEditPartyModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center border-b pb-3">
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm">{t('settings.editPartyDetails')}</h3>
-                <p className="text-[11px] text-slate-500 font-mono">{t('settings.code')} {editPartyForm.shortCode} {t('settings.id')} {editPartyForm.id}</p>
-              </div>
-              <button onClick={() => setShowEditPartyModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
+        <Modal onClose={() => setShowEditPartyModal(false)} className="rounded-3xl max-w-xl p-6 space-y-4">
+          <div className="flex justify-between items-center border-b pb-3">
+            <div>
+              <h3 className="font-bold text-slate-900 text-sm">{t('settings.editPartyDetails')}</h3>
+              <p className="text-[11px] text-slate-500 font-mono">{t('settings.code')} {editPartyForm.shortCode} {t('settings.id')} {editPartyForm.id}</p>
             </div>
+            <button onClick={() => setShowEditPartyModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
+          </div>
 
-            {/* Modal Internal Tabs */}
-            <div className="flex border-b border-slate-200 gap-1 pb-1 text-xs font-bold">
-              {[
-                { id: 'BASIC', label: t('settings.partyTab_BASIC') },
-                { id: 'BANK', label: t('settings.partyTab_BANK') },
-                { id: 'TAX', label: t('settings.partyTab_TAX') }
-              ].map(tab => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setEditPartyModalTab(tab.id)}
-                  className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
+          {/* Modal Internal Tabs */}
+          <div className="flex border-b border-slate-200 gap-1 pb-1 text-xs font-bold">
+            {[
+              { id: 'BASIC', label: t('settings.partyTab_BASIC') },
+              { id: 'BANK', label: t('settings.partyTab_BANK') },
+              { id: 'TAX', label: t('settings.partyTab_TAX') }
+            ].map(tab => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setEditPartyModalTab(tab.id)}
+                className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
                     editPartyModalTab === tab.id
                       ? 'bg-blue-700 text-white shadow-xs'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
 
-            <form onSubmit={handleSaveEditParty} className="space-y-3.5 text-xs">
-              {/* TAB 1: BASIC & CONTACT */}
-              {editPartyModalTab === 'BASIC' && (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.shortCode2')}</label>
-                      <input
-                        type="text"
-                        required
-                        value={editPartyForm.shortCode}
-                        onChange={(e) => setEditPartyForm({ ...editPartyForm, shortCode: e.target.value.toUpperCase() })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase font-black text-blue-900 focus:ring-2 focus:ring-blue-600 outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.type2')}</label>
-                      <select
-                        value={editPartyForm.type}
-                        onChange={(e) => setEditPartyForm({ ...editPartyForm, type: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-blue-600 outline-none"
-                      >
-                        <option value="Buyer">{t('settings.buyer')}</option>
-                        <option value="Farmer">{t('settings.farmer')}</option>
-                        <option value="Agent">{t('settings.agent')}</option>
-                      </select>
-                    </div>
-                  </div>
-
+          <form onSubmit={handleSaveEditParty} className="space-y-3.5 text-xs">
+            {/* TAB 1: BASIC & CONTACT */}
+            {editPartyModalTab === 'BASIC' && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">{t('settings.fullLegalTradeName')}</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.shortCode2')}</label>
                     <input
                       type="text"
                       required
-                      value={editPartyForm.name}
-                      onChange={(e) => setEditPartyForm({ ...editPartyForm, name: e.target.value })}
-                      className="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:ring-2 focus:ring-blue-600 outline-none"
+                      value={editPartyForm.shortCode}
+                      onChange={(e) => setEditPartyForm({ ...editPartyForm, shortCode: e.target.value.toUpperCase() })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase font-black text-blue-900 focus:ring-2 focus:ring-blue-600 outline-none"
                     />
                   </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.proprietorFatherSName')}</label>
-                      <input
-                        type="text"
-                        value={editPartyForm.fatherName}
-                        onChange={(e) => setEditPartyForm({ ...editPartyForm, fatherName: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.primaryMobilePhone')}</label>
-                      <input
-                        type="tel"
-                        required
-                        value={editPartyForm.mobile}
-                        onChange={(e) => setEditPartyForm({ ...editPartyForm, mobile: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-mono focus:ring-2 focus:ring-blue-600 outline-none"
-                      />
-                    </div>
-                  </div>
-
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">{t('settings.alternatePhoneWhatsapp')}</label>
-                    <input
-                      type="tel"
-                      value={editPartyForm.alternateMobile}
-                      onChange={(e) => setEditPartyForm({ ...editPartyForm, alternateMobile: e.target.value })}
-                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
-                    />
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.type2')}</label>
+                    <select
+                      value={editPartyForm.type}
+                      onChange={(e) => setEditPartyForm({ ...editPartyForm, type: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-blue-600 outline-none"
+                    >
+                      <option value="Buyer">{t('settings.buyer')}</option>
+                      <option value="Farmer">{t('settings.farmer')}</option>
+                      <option value="Agent">{t('settings.agent')}</option>
+                    </select>
                   </div>
                 </div>
-              )}
 
-              {/* TAB 2: BANK & UPI */}
-              {editPartyModalTab === 'BANK' && (
-                <div className="space-y-3">
-                  <div className="p-3 bg-blue-50 rounded-xl border border-blue-200 text-blue-900 text-[11px]">
-                    {t('settings.bankingInformationFarmerRtgsNeft')}
-                  </div>
-
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">{t('settings.accountHolderName')}</label>
-                    <input
-                      type="text"
-                      placeholder={t('settings.accountHolderName2')}
-                      value={editPartyForm.accountHolder}
-                      onChange={(e) => setEditPartyForm({ ...editPartyForm, accountHolder: e.target.value })}
-                      className="w-full p-2.5 border border-slate-300 rounded-xl font-bold"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.bankName')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.eGStateBankIndia')}
-                        value={editPartyForm.bankName}
-                        onChange={(e) => setEditPartyForm({ ...editPartyForm, bankName: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.accountNumber')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.accountNumber')}
-                        value={editPartyForm.accountNo}
-                        onChange={(e) => setEditPartyForm({ ...editPartyForm, accountNo: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.ifscCode')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.eGSbin0001234')}
-                        value={editPartyForm.ifsc}
-                        onChange={(e) => setEditPartyForm({ ...editPartyForm, ifsc: e.target.value.toUpperCase() })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.upiIdVpa')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.partyUpi')}
-                        value={editPartyForm.upiId}
-                        onChange={(e) => setEditPartyForm({ ...editPartyForm, upiId: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-blue-900 font-bold"
-                      />
-                    </div>
-                  </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.fullLegalTradeName')}</label>
+                  <input
+                    type="text"
+                    required
+                    value={editPartyForm.name}
+                    onChange={(e) => setEditPartyForm({ ...editPartyForm, name: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:ring-2 focus:ring-blue-600 outline-none"
+                  />
                 </div>
-              )}
 
-              {/* TAB 3: TAX, ADDRESS & CREDIT */}
-              {editPartyModalTab === 'TAX' && (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.panNumber')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.abcde1234f')}
-                        value={editPartyForm.pan}
-                        onChange={(e) => setEditPartyForm({ ...editPartyForm, pan: e.target.value.toUpperCase() })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.gstinNumber')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.n07aaaaa0000a1z5')}
-                        value={editPartyForm.gstin}
-                        onChange={(e) => setEditPartyForm({ ...editPartyForm, gstin: e.target.value.toUpperCase() })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
-                      />
-                    </div>
-                  </div>
-
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">{t('settings.addressMandiShopNo')}</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.proprietorFatherSName')}</label>
                     <input
                       type="text"
-                      placeholder={t('settings.shop14MandiYard')}
-                      value={editPartyForm.address}
-                      onChange={(e) => setEditPartyForm({ ...editPartyForm, address: e.target.value })}
+                      value={editPartyForm.fatherName}
+                      onChange={(e) => setEditPartyForm({ ...editPartyForm, fatherName: e.target.value })}
                       className="w-full p-2.5 border border-slate-300 rounded-xl"
                     />
                   </div>
-
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.cityDistrict')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.city')}
-                        value={editPartyForm.city}
-                        onChange={(e) => setEditPartyForm({ ...editPartyForm, city: e.target.value })}
-                        className="w-full p-2 border border-slate-300 rounded-xl"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.state')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.state')}
-                        value={editPartyForm.state}
-                        onChange={(e) => setEditPartyForm({ ...editPartyForm, state: e.target.value })}
-                        className="w-full p-2 border border-slate-300 rounded-xl"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.pinCode')}</label>
-                      <input
-                        type="text"
-                        placeholder={t('settings.pin')}
-                        value={editPartyForm.pincode}
-                        onChange={(e) => setEditPartyForm({ ...editPartyForm, pincode: e.target.value })}
-                        className="w-full p-2 border border-slate-300 rounded-xl font-mono"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.creditLimit')}</label>
-                      <input
-                        type="number"
-                        value={editPartyForm.creditLimit}
-                        onChange={(e) => setEditPartyForm({ ...editPartyForm, creditLimit: e.target.value })}
-                        className="w-full p-2 border border-slate-300 rounded-xl font-mono font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.openingBalance')}</label>
-                      <input
-                        type="number"
-                        value={editPartyForm.openingBalance}
-                        onChange={(e) => setEditPartyForm({ ...editPartyForm, openingBalance: e.target.value })}
-                        className="w-full p-2 border border-slate-300 rounded-xl font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('settings.balanceType')}</label>
-                      <select
-                        value={editPartyForm.balanceType}
-                        onChange={(e) => setEditPartyForm({ ...editPartyForm, balanceType: e.target.value })}
-                        className="w-full p-2 border border-slate-300 rounded-xl font-bold bg-white"
-                      >
-                        <option value="Dr">{t('settings.drReceivable')}</option>
-                        <option value="Cr">{t('settings.crPayable')}</option>
-                      </select>
-                    </div>
-                  </div>
-
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">{t('settings.paymentCreditTermsDays')}</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.primaryMobilePhone')}</label>
                     <input
-                      type="number"
-                      value={editPartyForm.paymentTermsDays}
-                      onChange={(e) => setEditPartyForm({ ...editPartyForm, paymentTermsDays: e.target.value })}
+                      type="tel"
+                      required
+                      value={editPartyForm.mobile}
+                      onChange={(e) => setEditPartyForm({ ...editPartyForm, mobile: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono focus:ring-2 focus:ring-blue-600 outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.alternatePhoneWhatsapp')}</label>
+                  <input
+                    type="tel"
+                    value={editPartyForm.alternateMobile}
+                    onChange={(e) => setEditPartyForm({ ...editPartyForm, alternateMobile: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* TAB 2: BANK & UPI */}
+            {editPartyModalTab === 'BANK' && (
+              <div className="space-y-3">
+                <div className="p-3 bg-blue-50 rounded-xl border border-blue-200 text-blue-900 text-[11px]">
+                  {t('settings.bankingInformationFarmerRtgsNeft')}
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.accountHolderName')}</label>
+                  <input
+                    type="text"
+                    placeholder={t('settings.accountHolderName2')}
+                    value={editPartyForm.accountHolder}
+                    onChange={(e) => setEditPartyForm({ ...editPartyForm, accountHolder: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl font-bold"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.bankName')}</label>
+                    <input
+                      type="text"
+                      placeholder={t('settings.eGStateBankIndia')}
+                      value={editPartyForm.bankName}
+                      onChange={(e) => setEditPartyForm({ ...editPartyForm, bankName: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.accountNumber')}</label>
+                    <input
+                      type="text"
+                      placeholder={t('settings.accountNumber')}
+                      value={editPartyForm.accountNo}
+                      onChange={(e) => setEditPartyForm({ ...editPartyForm, accountNo: e.target.value })}
                       className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
                     />
                   </div>
                 </div>
-              )}
 
-              <div className="flex gap-2 pt-3 border-t">
-                <button 
-                  type="submit" 
-                  className="flex-1 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl font-bold shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
-                >
-                  <Save className="w-4 h-4" /> {t('settings.updatePartyDetails')}
-                </button>
-                <button 
-                  type="button" 
-                  onClick={() => setShowEditPartyModal(false)} 
-                  className="px-4 py-2.5 border border-slate-300 hover:bg-slate-50 rounded-xl font-bold text-slate-600 cursor-pointer"
-                >
-                  {t('settings.cancel')}
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.ifscCode')}</label>
+                    <input
+                      type="text"
+                      placeholder={t('settings.eGSbin0001234')}
+                      value={editPartyForm.ifsc}
+                      onChange={(e) => setEditPartyForm({ ...editPartyForm, ifsc: e.target.value.toUpperCase() })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.upiIdVpa')}</label>
+                    <input
+                      type="text"
+                      placeholder={t('settings.partyUpi')}
+                      value={editPartyForm.upiId}
+                      onChange={(e) => setEditPartyForm({ ...editPartyForm, upiId: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-blue-900 font-bold"
+                    />
+                  </div>
+                </div>
               </div>
-            </form>
-          </div>
-        </div>
+            )}
+
+            {/* TAB 3: TAX, ADDRESS & CREDIT */}
+            {editPartyModalTab === 'TAX' && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.panNumber')}</label>
+                    <input
+                      type="text"
+                      placeholder={t('settings.abcde1234f')}
+                      value={editPartyForm.pan}
+                      onChange={(e) => setEditPartyForm({ ...editPartyForm, pan: e.target.value.toUpperCase() })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.gstinNumber')}</label>
+                    <input
+                      type="text"
+                      placeholder={t('settings.n07aaaaa0000a1z5')}
+                      value={editPartyForm.gstin}
+                      onChange={(e) => setEditPartyForm({ ...editPartyForm, gstin: e.target.value.toUpperCase() })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.addressMandiShopNo')}</label>
+                  <input
+                    type="text"
+                    placeholder={t('settings.shop14MandiYard')}
+                    value={editPartyForm.address}
+                    onChange={(e) => setEditPartyForm({ ...editPartyForm, address: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl"
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.cityDistrict')}</label>
+                    <input
+                      type="text"
+                      placeholder={t('settings.city')}
+                      value={editPartyForm.city}
+                      onChange={(e) => setEditPartyForm({ ...editPartyForm, city: e.target.value })}
+                      className="w-full p-2 border border-slate-300 rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.state')}</label>
+                    <input
+                      type="text"
+                      placeholder={t('settings.state')}
+                      value={editPartyForm.state}
+                      onChange={(e) => setEditPartyForm({ ...editPartyForm, state: e.target.value })}
+                      className="w-full p-2 border border-slate-300 rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.pinCode')}</label>
+                    <input
+                      type="text"
+                      placeholder={t('settings.pin')}
+                      value={editPartyForm.pincode}
+                      onChange={(e) => setEditPartyForm({ ...editPartyForm, pincode: e.target.value })}
+                      className="w-full p-2 border border-slate-300 rounded-xl font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.creditLimit')}</label>
+                    <input
+                      type="number"
+                      value={editPartyForm.creditLimit}
+                      onChange={(e) => setEditPartyForm({ ...editPartyForm, creditLimit: e.target.value })}
+                      className="w-full p-2 border border-slate-300 rounded-xl font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.openingBalance')}</label>
+                    <input
+                      type="number"
+                      value={editPartyForm.openingBalance}
+                      onChange={(e) => setEditPartyForm({ ...editPartyForm, openingBalance: e.target.value })}
+                      className="w-full p-2 border border-slate-300 rounded-xl font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.balanceType')}</label>
+                    <select
+                      value={editPartyForm.balanceType}
+                      onChange={(e) => setEditPartyForm({ ...editPartyForm, balanceType: e.target.value })}
+                      className="w-full p-2 border border-slate-300 rounded-xl font-bold bg-white"
+                    >
+                      <option value="Dr">{t('settings.drReceivable')}</option>
+                      <option value="Cr">{t('settings.crPayable')}</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.paymentCreditTermsDays')}</label>
+                  <input
+                    type="number"
+                    value={editPartyForm.paymentTermsDays}
+                    onChange={(e) => setEditPartyForm({ ...editPartyForm, paymentTermsDays: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex gap-2 pt-3 border-t">
+              <button 
+                type="submit" 
+                className="flex-1 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl font-bold shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <Save className="w-4 h-4" /> {t('settings.updatePartyDetails')}
+              </button>
+              <button 
+                type="button" 
+                onClick={() => setShowEditPartyModal(false)} 
+                className="px-4 py-2.5 border border-slate-300 hover:bg-slate-50 rounded-xl font-bold text-slate-600 cursor-pointer"
+              >
+                {t('settings.cancel')}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* ================= MODAL 2: ADD COMMODITY ================= */}
       {showAddCommodityModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4">
-            <div className="flex justify-between items-center border-b pb-3">
-              <h3 className="font-bold text-slate-900 text-sm">{t('settings.addCommodity')}</h3>
-              <button onClick={() => setShowAddCommodityModal(false)} className="text-slate-400">✕</button>
+        <Modal onClose={() => setShowAddCommodityModal(false)} className="rounded-3xl max-w-sm p-5 space-y-4">
+          <div className="flex justify-between items-center border-b pb-3">
+            <h3 className="font-bold text-slate-900 text-sm">{t('settings.addCommodity')}</h3>
+            <button onClick={() => setShowAddCommodityModal(false)} className="text-slate-400">✕</button>
+          </div>
+          <form onSubmit={handleAddCommoditySubmit} className="space-y-3 text-xs">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.commodityNameEnglish')}</label>
+              <input
+                type="text"
+                required
+                placeholder={t('settings.eGAppleRoyalDelicious')}
+                value={commodityForm.nameEn}
+                onChange={(e) => setCommodityForm({ ...commodityForm, nameEn: e.target.value })}
+                className="w-full p-2 border border-slate-300 rounded-xl font-bold"
+              />
             </div>
-            <form onSubmit={handleAddCommoditySubmit} className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('settings.commodityNameEnglish')}</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName2')}</label>
                 <input
                   type="text"
-                  required
-                  placeholder={t('settings.eGAppleRoyalDelicious')}
-                  value={commodityForm.nameEn}
-                  onChange={(e) => setCommodityForm({ ...commodityForm, nameEn: e.target.value })}
-                  className="w-full p-2 border border-slate-300 rounded-xl font-bold"
+                  placeholder={HINDI_NAME_EXAMPLES.commodity}
+                  value={commodityForm.nameHi}
+                  onChange={(e) => setCommodityForm({ ...commodityForm, nameHi: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-xl"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName2')}</label>
-                  <input
-                    type="text"
-                    placeholder={HINDI_NAME_EXAMPLES.commodity}
-                    value={commodityForm.nameHi}
-                    onChange={(e) => setCommodityForm({ ...commodityForm, nameHi: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-xl"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.category')}</label>
-                  <select
-                    value={commodityForm.category}
-                    onChange={(e) => setCommodityForm({ ...commodityForm, category: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-xl font-bold"
-                  >
-                    <option value="Fruit">{t('settings.fruit')}</option>
-                    <option value="Vegetable">{t('settings.vegetable')}</option>
-                    <option value="Grain">{t('settings.grain')}</option>
-                  </select>
-                </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.category')}</label>
+                <select
+                  value={commodityForm.category}
+                  onChange={(e) => setCommodityForm({ ...commodityForm, category: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-xl font-bold"
+                >
+                  <option value="Fruit">{t('settings.fruit')}</option>
+                  <option value="Vegetable">{t('settings.vegetable')}</option>
+                  <option value="Grain">{t('settings.grain')}</option>
+                </select>
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.defaultUnit')}</label>
-                  <input
-                    type="text"
-                    value={commodityForm.defaultUnit}
-                    onChange={(e) => setCommodityForm({ ...commodityForm, defaultUnit: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-xl"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.unitWeightKg')}</label>
-                  <input
-                    type="number"
-                    value={commodityForm.unitWeightKg}
-                    onChange={(e) => setCommodityForm({ ...commodityForm, unitWeightKg: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-xl"
-                  />
-                </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.defaultUnit')}</label>
+                <input
+                  type="text"
+                  value={commodityForm.defaultUnit}
+                  onChange={(e) => setCommodityForm({ ...commodityForm, defaultUnit: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-xl"
+                />
               </div>
-              <div className="flex gap-2 pt-2">
-                <button type="submit" className="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold cursor-pointer">
-                  {t('settings.saveCommodity')}
-                </button>
-                <button type="button" onClick={() => setShowAddCommodityModal(false)} className="px-4 py-2.5 border rounded-xl cursor-pointer">
-                  {t('settings.cancel')}
-                </button>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.unitWeightKg')}</label>
+                <input
+                  type="number"
+                  value={commodityForm.unitWeightKg}
+                  onChange={(e) => setCommodityForm({ ...commodityForm, unitWeightKg: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-xl"
+                />
               </div>
-            </form>
-          </div>
-        </div>
+            </div>
+            <div className="flex gap-2 pt-2">
+              <button type="submit" className="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold cursor-pointer">
+                {t('settings.saveCommodity')}
+              </button>
+              <button type="button" onClick={() => setShowAddCommodityModal(false)} className="px-4 py-2.5 border rounded-xl cursor-pointer">
+                {t('settings.cancel')}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* ================= MODAL 2B: EDIT COMMODITY CONFIGURATION ================= */}
       {showEditCommodityModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center border-b pb-3">
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm">{t('settings.editCommodityConfiguration')}</h3>
-                <p className="text-[11px] text-slate-500 font-mono">{t('settings.id2')} {editCommodityForm.id}</p>
-              </div>
-              <button onClick={() => setShowEditCommodityModal(false)} className="text-slate-400 hover:text-slate-700 text-lg p-1 cursor-pointer">✕</button>
+        <Modal onClose={() => setShowEditCommodityModal(false)} className="rounded-3xl max-w-md p-6 space-y-4">
+          <div className="flex justify-between items-center border-b pb-3">
+            <div>
+              <h3 className="font-bold text-slate-900 text-sm">{t('settings.editCommodityConfiguration')}</h3>
+              <p className="text-[11px] text-slate-500 font-mono">{t('settings.id2')} {editCommodityForm.id}</p>
             </div>
-            <form onSubmit={handleSaveEditCommodity} className="space-y-3.5 text-xs">
+            <button onClick={() => setShowEditCommodityModal(false)} className="text-slate-400 hover:text-slate-700 text-lg p-1 cursor-pointer">✕</button>
+          </div>
+          <form onSubmit={handleSaveEditCommodity} className="space-y-3.5 text-xs">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.commodityNameEnglish')}</label>
+              <input
+                type="text"
+                required
+                value={editCommodityForm.nameEn}
+                onChange={(e) => setEditCommodityForm({ ...editCommodityForm, nameEn: e.target.value })}
+                className="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:ring-2 focus:ring-emerald-600 outline-none"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('settings.commodityNameEnglish')}</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName2')}</label>
                 <input
                   type="text"
-                  required
-                  value={editCommodityForm.nameEn}
-                  onChange={(e) => setEditCommodityForm({ ...editCommodityForm, nameEn: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:ring-2 focus:ring-emerald-600 outline-none"
+                  value={editCommodityForm.nameHi}
+                  onChange={(e) => setEditCommodityForm({ ...editCommodityForm, nameHi: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-600 outline-none"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName2')}</label>
-                  <input
-                    type="text"
-                    value={editCommodityForm.nameHi}
-                    onChange={(e) => setEditCommodityForm({ ...editCommodityForm, nameHi: e.target.value })}
-                    className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-600 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.category')}</label>
-                  <select
-                    value={editCommodityForm.category}
-                    onChange={(e) => setEditCommodityForm({ ...editCommodityForm, category: e.target.value })}
-                    className="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-emerald-600 outline-none"
-                  >
-                    <option value="Fruit">{t('settings.fruit')}</option>
-                    <option value="Vegetable">{t('settings.vegetable')}</option>
-                    <option value="Grain">{t('settings.grain')}</option>
-                    <option value="Exotic">{t('settings.exoticProduce')}</option>
-                  </select>
-                </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.category')}</label>
+                <select
+                  value={editCommodityForm.category}
+                  onChange={(e) => setEditCommodityForm({ ...editCommodityForm, category: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-emerald-600 outline-none"
+                >
+                  <option value="Fruit">{t('settings.fruit')}</option>
+                  <option value="Vegetable">{t('settings.vegetable')}</option>
+                  <option value="Grain">{t('settings.grain')}</option>
+                  <option value="Exotic">{t('settings.exoticProduce')}</option>
+                </select>
               </div>
+            </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.defaultUnit2')}</label>
-                  <input
-                    type="text"
-                    value={editCommodityForm.defaultUnit}
-                    onChange={(e) => setEditCommodityForm({ ...editCommodityForm, defaultUnit: e.target.value })}
-                    className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-600 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.unitWeightKg')}</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={editCommodityForm.unitWeightKg}
-                    onChange={(e) => setEditCommodityForm({ ...editCommodityForm, unitWeightKg: e.target.value })}
-                    className="w-full p-2.5 border border-slate-300 rounded-xl font-mono focus:ring-2 focus:ring-emerald-600 outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.tareWtKg')}</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={editCommodityForm.tareDeductionKg}
-                    onChange={(e) => setEditCommodityForm({ ...editCommodityForm, tareDeductionKg: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-xl font-mono focus:ring-2 focus:ring-emerald-600 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.commission')}</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={editCommodityForm.standardCommissionPct}
-                    onChange={(e) => setEditCommodityForm({ ...editCommodityForm, standardCommissionPct: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-xl font-mono font-bold text-emerald-700 focus:ring-2 focus:ring-emerald-600 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.palledari')}</label>
-                  <input
-                    type="number"
-                    step="1"
-                    value={editCommodityForm.palledariRatePerUnit}
-                    onChange={(e) => setEditCommodityForm({ ...editCommodityForm, palledariRatePerUnit: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-xl font-mono focus:ring-2 focus:ring-emerald-600 outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.defaultUnit2')}</label>
                 <input
-                  type="checkbox"
-                  id="commodityActive"
-                  checked={editCommodityForm.active === 1 || editCommodityForm.active === true}
-                  onChange={(e) => setEditCommodityForm({ ...editCommodityForm, active: e.target.checked ? 1 : 0 })}
-                  className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
+                  type="text"
+                  value={editCommodityForm.defaultUnit}
+                  onChange={(e) => setEditCommodityForm({ ...editCommodityForm, defaultUnit: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-600 outline-none"
                 />
-                <label htmlFor="commodityActive" className="text-xs font-bold text-slate-700 cursor-pointer">
-                  {t('settings.activeProduceTradingAuctions')}
-                </label>
               </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.unitWeightKg')}</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={editCommodityForm.unitWeightKg}
+                  onChange={(e) => setEditCommodityForm({ ...editCommodityForm, unitWeightKg: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-mono focus:ring-2 focus:ring-emerald-600 outline-none"
+                />
+              </div>
+            </div>
 
-              <div className="flex gap-2 pt-3 border-t">
-                <button 
-                  type="submit" 
-                  className="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
-                >
-                  <Save className="w-4 h-4" /> {t('settings.updateCommodityConfiguration')}
-                </button>
-                <button 
-                  type="button" 
-                  onClick={() => setShowEditCommodityModal(false)} 
-                  className="px-4 py-2.5 border border-slate-300 hover:bg-slate-50 rounded-xl font-bold text-slate-600 cursor-pointer"
-                >
-                  {t('settings.cancel')}
-                </button>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.tareWtKg')}</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={editCommodityForm.tareDeductionKg}
+                  onChange={(e) => setEditCommodityForm({ ...editCommodityForm, tareDeductionKg: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-xl font-mono focus:ring-2 focus:ring-emerald-600 outline-none"
+                />
               </div>
-            </form>
-          </div>
-        </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.commission')}</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={editCommodityForm.standardCommissionPct}
+                  onChange={(e) => setEditCommodityForm({ ...editCommodityForm, standardCommissionPct: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-xl font-mono font-bold text-emerald-700 focus:ring-2 focus:ring-emerald-600 outline-none"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.palledari')}</label>
+                <input
+                  type="number"
+                  step="1"
+                  value={editCommodityForm.palledariRatePerUnit}
+                  onChange={(e) => setEditCommodityForm({ ...editCommodityForm, palledariRatePerUnit: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-xl font-mono focus:ring-2 focus:ring-emerald-600 outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
+              <input
+                type="checkbox"
+                id="commodityActive"
+                checked={editCommodityForm.active === 1 || editCommodityForm.active === true}
+                onChange={(e) => setEditCommodityForm({ ...editCommodityForm, active: e.target.checked ? 1 : 0 })}
+                className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
+              />
+              <label htmlFor="commodityActive" className="text-xs font-bold text-slate-700 cursor-pointer">
+                {t('settings.activeProduceTradingAuctions')}
+              </label>
+            </div>
+
+            <div className="flex gap-2 pt-3 border-t">
+              <button 
+                type="submit" 
+                className="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <Save className="w-4 h-4" /> {t('settings.updateCommodityConfiguration')}
+              </button>
+              <button 
+                type="button" 
+                onClick={() => setShowEditCommodityModal(false)} 
+                className="px-4 py-2.5 border border-slate-300 hover:bg-slate-50 rounded-xl font-bold text-slate-600 cursor-pointer"
+              >
+                {t('settings.cancel')}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* ================= MODAL 3: ADD STAFF ================= */}
       {showAddMemberModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4">
-            <div className="flex justify-between items-center border-b pb-3">
-              <h3 className="font-bold text-slate-900 text-sm">{t('settings.addStaffMunshi')}</h3>
-              <button onClick={() => setShowAddMemberModal(false)} className="text-slate-400">✕</button>
+        <Modal onClose={() => setShowAddMemberModal(false)} className="rounded-3xl max-w-sm p-5 space-y-4">
+          <div className="flex justify-between items-center border-b pb-3">
+            <h3 className="font-bold text-slate-900 text-sm">{t('settings.addStaffMunshi')}</h3>
+            <button onClick={() => setShowAddMemberModal(false)} className="text-slate-400">✕</button>
+          </div>
+          <form onSubmit={handleAddMemberSubmit} className="space-y-3 text-xs">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.fullName')}</label>
+              <input
+                type="text"
+                required
+                placeholder={t('settings.eGRadheShyam')}
+                value={memberForm.name}
+                onChange={(e) => setMemberForm({ ...memberForm, name: e.target.value })}
+                className="w-full p-2 border border-slate-300 rounded-xl font-bold"
+              />
             </div>
-            <form onSubmit={handleAddMemberSubmit} className="space-y-3 text-xs">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.role')}</label>
+              <select
+                value={memberForm.role}
+                onChange={(e) => setMemberForm({ ...memberForm, role: e.target.value })}
+                className="w-full p-2 border border-slate-300 rounded-xl font-bold"
+              >
+                <option value="Munshi (Data Entry)">{t('settings.munshiDataEntryArrivalsSales')}</option>
+                <option value="Accountant (Cashier)">{t('settings.accountantCashierLedgersCash')}</option>
+                <option value="Shop Admin">{t('settings.shopAdminPartnerFullAccess')}</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('settings.fullName')}</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.mobilePhone')}</label>
                 <input
-                  type="text"
+                  type="tel"
                   required
-                  placeholder={t('settings.eGRadheShyam')}
-                  value={memberForm.name}
-                  onChange={(e) => setMemberForm({ ...memberForm, name: e.target.value })}
-                  className="w-full p-2 border border-slate-300 rounded-xl font-bold"
+                  placeholder="+91 98..."
+                  value={memberForm.mobile}
+                  onChange={(e) => setMemberForm({ ...memberForm, mobile: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-xl font-mono"
                 />
               </div>
               <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('settings.role')}</label>
-                <select
-                  value={memberForm.role}
-                  onChange={(e) => setMemberForm({ ...memberForm, role: e.target.value })}
-                  className="w-full p-2 border border-slate-300 rounded-xl font-bold"
-                >
-                  <option value="Munshi (Data Entry)">{t('settings.munshiDataEntryArrivalsSales')}</option>
-                  <option value="Accountant (Cashier)">{t('settings.accountantCashierLedgersCash')}</option>
-                  <option value="Shop Admin">{t('settings.shopAdminPartnerFullAccess')}</option>
-                </select>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.n4DigitPin')}</label>
+                <input
+                  type="password"
+                  required
+                  maxLength={4}
+                  value={memberForm.pin}
+                  onChange={(e) => setMemberForm({ ...memberForm, pin: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-xl font-mono text-center font-bold"
+                />
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.mobilePhone')}</label>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="+91 98..."
-                    value={memberForm.mobile}
-                    onChange={(e) => setMemberForm({ ...memberForm, mobile: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-xl font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.n4DigitPin')}</label>
-                  <input
-                    type="password"
-                    required
-                    maxLength={4}
-                    value={memberForm.pin}
-                    onChange={(e) => setMemberForm({ ...memberForm, pin: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-xl font-mono text-center font-bold"
-                  />
-                </div>
-              </div>
-              <div className="flex gap-2 pt-2">
-                <button type="submit" className="flex-1 py-2.5 bg-purple-700 hover:bg-purple-800 text-white rounded-xl font-bold">
-                  {t('settings.confirmAddStaff')}
-                </button>
-                <button type="button" onClick={() => setShowAddMemberModal(false)} className="px-4 py-2.5 border rounded-xl">
-                  {t('settings.cancel')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            </div>
+            <div className="flex gap-2 pt-2">
+              <button type="submit" className="flex-1 py-2.5 bg-purple-700 hover:bg-purple-800 text-white rounded-xl font-bold">
+                {t('settings.confirmAddStaff')}
+              </button>
+              <button type="button" onClick={() => setShowAddMemberModal(false)} className="px-4 py-2.5 border rounded-xl">
+                {t('settings.cancel')}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* ================= MODAL: ADD VARIETY ================= */}
       {showAddVarietyModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center border-b pb-3">
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-purple-600" />
-                  {t('settings.addVarietyGrade')}
-                </h3>
-                <p className="text-[11px] text-slate-500">{t('settings.configureQualityGradeBenchmarkRate')}</p>
-              </div>
-              <button onClick={() => setShowAddVarietyModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
+        <Modal onClose={() => setShowAddVarietyModal(false)} className="rounded-3xl max-w-md p-6 space-y-4">
+          <div className="flex justify-between items-center border-b pb-3">
+            <div>
+              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-purple-600" />
+                {t('settings.addVarietyGrade')}
+              </h3>
+              <p className="text-[11px] text-slate-500">{t('settings.configureQualityGradeBenchmarkRate')}</p>
+            </div>
+            <button onClick={() => setShowAddVarietyModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
+          </div>
+
+          <form onSubmit={handleAddVarietySubmit} className="space-y-3 text-xs">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.linkedCommodity2')}</label>
+              <select
+                value={varietyForm.commodityName}
+                onChange={(e) => setVarietyForm({ ...varietyForm, commodityName: e.target.value })}
+                className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
+                required
+              >
+                <option value="">{t('settings.selectCommodity')}</option>
+                {commodities.map(c => (
+                  <option key={c.id} value={c.name_en || c.name}>
+                    {c.name_en || c.name} {c.name_hi ? `(${c.name_hi})` : ''}
+                  </option>
+                ))}
+                <option value="Produce">{t('settings.otherProduce')}</option>
+              </select>
             </div>
 
-            <form onSubmit={handleAddVarietySubmit} className="space-y-3 text-xs">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.varietyNameEnglish')}</label>
+              <input
+                type="text"
+                required
+                placeholder={t('settings.eGRoyalDeliciousGolden')}
+                value={varietyForm.name}
+                onChange={(e) => setVarietyForm({ ...varietyForm, name: e.target.value })}
+                className="w-full p-2 border border-slate-300 rounded-xl font-bold"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName3')}</label>
+              <input
+                type="text"
+                placeholder={HINDI_NAME_EXAMPLES.variety}
+                value={varietyForm.nameHi}
+                onChange={(e) => setVarietyForm({ ...varietyForm, nameHi: e.target.value })}
+                className="w-full p-2 border border-slate-300 rounded-xl"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('settings.linkedCommodity2')}</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.gradeQuality')}</label>
                 <select
-                  value={varietyForm.commodityName}
-                  onChange={(e) => setVarietyForm({ ...varietyForm, commodityName: e.target.value })}
-                  className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
-                  required
+                  value={varietyForm.grade}
+                  onChange={(e) => setVarietyForm({ ...varietyForm, grade: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-xl bg-white"
                 >
-                  <option value="">{t('settings.selectCommodity')}</option>
-                  {commodities.map(c => (
-                    <option key={c.id} value={c.name_en || c.name}>
-                      {c.name_en || c.name} {c.name_hi ? `(${c.name_hi})` : ''}
-                    </option>
-                  ))}
-                  <option value="Produce">{t('settings.otherProduce')}</option>
+                  <option value="Grade A">{t('settings.grade2')}</option>
+                  <option value="Grade B">{t('settings.gradeB')}</option>
+                  <option value="Grade C">{t('settings.gradeC')}</option>
+                  <option value="Supreme">{t('settings.supremePremium')}</option>
+                  <option value="Standard">{t('settings.standardMedium')}</option>
+                  <option value="Small">{t('settings.smallChhanta')}</option>
                 </select>
               </div>
-
               <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('settings.varietyNameEnglish')}</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.defaultRateNag')}</label>
                 <input
-                  type="text"
-                  required
-                  placeholder={t('settings.eGRoyalDeliciousGolden')}
-                  value={varietyForm.name}
-                  onChange={(e) => setVarietyForm({ ...varietyForm, name: e.target.value })}
-                  className="w-full p-2 border border-slate-300 rounded-xl font-bold"
+                  type="number"
+                  step="0.01"
+                  placeholder="e.g. 1200"
+                  value={varietyForm.defaultRate}
+                  onChange={(e) => setVarietyForm({ ...varietyForm, defaultRate: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-xl font-mono"
                 />
               </div>
+            </div>
 
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName3')}</label>
-                <input
-                  type="text"
-                  placeholder={HINDI_NAME_EXAMPLES.variety}
-                  value={varietyForm.nameHi}
-                  onChange={(e) => setVarietyForm({ ...varietyForm, nameHi: e.target.value })}
-                  className="w-full p-2 border border-slate-300 rounded-xl"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.gradeQuality')}</label>
-                  <select
-                    value={varietyForm.grade}
-                    onChange={(e) => setVarietyForm({ ...varietyForm, grade: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-xl bg-white"
-                  >
-                    <option value="Grade A">{t('settings.grade2')}</option>
-                    <option value="Grade B">{t('settings.gradeB')}</option>
-                    <option value="Grade C">{t('settings.gradeC')}</option>
-                    <option value="Supreme">{t('settings.supremePremium')}</option>
-                    <option value="Standard">{t('settings.standardMedium')}</option>
-                    <option value="Small">{t('settings.smallChhanta')}</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.defaultRateNag')}</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="e.g. 1200"
-                    value={varietyForm.defaultRate}
-                    onChange={(e) => setVarietyForm({ ...varietyForm, defaultRate: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-xl font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="flex gap-2 pt-3 border-t">
-                <button type="submit" className="flex-1 py-2.5 bg-purple-700 hover:bg-purple-800 text-white rounded-xl font-bold shadow-xs cursor-pointer">
-                  {t('settings.saveVariety')}
-                </button>
-                <button type="button" onClick={() => setShowAddVarietyModal(false)} className="px-4 py-2.5 border rounded-xl cursor-pointer">
-                  {t('common.cancel')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="flex gap-2 pt-3 border-t">
+              <button type="submit" className="flex-1 py-2.5 bg-purple-700 hover:bg-purple-800 text-white rounded-xl font-bold shadow-xs cursor-pointer">
+                {t('settings.saveVariety')}
+              </button>
+              <button type="button" onClick={() => setShowAddVarietyModal(false)} className="px-4 py-2.5 border rounded-xl cursor-pointer">
+                {t('common.cancel')}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* ================= MODAL: EDIT VARIETY ================= */}
       {showEditVarietyModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center border-b pb-3">
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                  <Edit className="w-4 h-4 text-blue-600" />
-                  {t('settings.editVarietyGrade')}
-                </h3>
-                <p className="text-[11px] text-slate-500">{t('settings.updateQualityGradeRateConfiguration')}</p>
-              </div>
-              <button onClick={() => setShowEditVarietyModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
+        <Modal onClose={() => setShowEditVarietyModal(false)} className="rounded-3xl max-w-md p-6 space-y-4">
+          <div className="flex justify-between items-center border-b pb-3">
+            <div>
+              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <Edit className="w-4 h-4 text-blue-600" />
+                {t('settings.editVarietyGrade')}
+              </h3>
+              <p className="text-[11px] text-slate-500">{t('settings.updateQualityGradeRateConfiguration')}</p>
+            </div>
+            <button onClick={() => setShowEditVarietyModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
+          </div>
+
+          <form onSubmit={handleSaveEditVariety} className="space-y-3 text-xs">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.linkedCommodity2')}</label>
+              <select
+                value={editVarietyForm.commodityName}
+                onChange={(e) => setEditVarietyForm({ ...editVarietyForm, commodityName: e.target.value })}
+                className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
+                required
+              >
+                <option value="">{t('settings.selectCommodity')}</option>
+                {commodities.map(c => (
+                  <option key={c.id} value={c.name_en || c.name}>
+                    {c.name_en || c.name} {c.name_hi ? `(${c.name_hi})` : ''}
+                  </option>
+                ))}
+                <option value="Produce">{t('settings.otherProduce')}</option>
+              </select>
             </div>
 
-            <form onSubmit={handleSaveEditVariety} className="space-y-3 text-xs">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.varietyNameEnglish')}</label>
+              <input
+                type="text"
+                required
+                value={editVarietyForm.name}
+                onChange={(e) => setEditVarietyForm({ ...editVarietyForm, name: e.target.value })}
+                className="w-full p-2 border border-slate-300 rounded-xl font-bold"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName3')}</label>
+              <input
+                type="text"
+                value={editVarietyForm.nameHi}
+                onChange={(e) => setEditVarietyForm({ ...editVarietyForm, nameHi: e.target.value })}
+                className="w-full p-2 border border-slate-300 rounded-xl"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('settings.linkedCommodity2')}</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.gradeQuality')}</label>
                 <select
-                  value={editVarietyForm.commodityName}
-                  onChange={(e) => setEditVarietyForm({ ...editVarietyForm, commodityName: e.target.value })}
-                  className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
-                  required
+                  value={editVarietyForm.grade}
+                  onChange={(e) => setEditVarietyForm({ ...editVarietyForm, grade: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-xl bg-white"
                 >
-                  <option value="">{t('settings.selectCommodity')}</option>
-                  {commodities.map(c => (
-                    <option key={c.id} value={c.name_en || c.name}>
-                      {c.name_en || c.name} {c.name_hi ? `(${c.name_hi})` : ''}
-                    </option>
-                  ))}
-                  <option value="Produce">{t('settings.otherProduce')}</option>
+                  <option value="Grade A">{t('settings.grade2')}</option>
+                  <option value="Grade B">{t('settings.gradeB')}</option>
+                  <option value="Grade C">{t('settings.gradeC')}</option>
+                  <option value="Supreme">{t('settings.supremePremium')}</option>
+                  <option value="Standard">{t('settings.standardMedium')}</option>
+                  <option value="Small">{t('settings.smallChhanta')}</option>
                 </select>
               </div>
-
               <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('settings.varietyNameEnglish')}</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.defaultRateNag')}</label>
                 <input
-                  type="text"
-                  required
-                  value={editVarietyForm.name}
-                  onChange={(e) => setEditVarietyForm({ ...editVarietyForm, name: e.target.value })}
-                  className="w-full p-2 border border-slate-300 rounded-xl font-bold"
+                  type="number"
+                  step="0.01"
+                  value={editVarietyForm.defaultRate}
+                  onChange={(e) => setEditVarietyForm({ ...editVarietyForm, defaultRate: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-xl font-mono"
                 />
               </div>
+            </div>
 
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName3')}</label>
-                <input
-                  type="text"
-                  value={editVarietyForm.nameHi}
-                  onChange={(e) => setEditVarietyForm({ ...editVarietyForm, nameHi: e.target.value })}
-                  className="w-full p-2 border border-slate-300 rounded-xl"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.gradeQuality')}</label>
-                  <select
-                    value={editVarietyForm.grade}
-                    onChange={(e) => setEditVarietyForm({ ...editVarietyForm, grade: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-xl bg-white"
-                  >
-                    <option value="Grade A">{t('settings.grade2')}</option>
-                    <option value="Grade B">{t('settings.gradeB')}</option>
-                    <option value="Grade C">{t('settings.gradeC')}</option>
-                    <option value="Supreme">{t('settings.supremePremium')}</option>
-                    <option value="Standard">{t('settings.standardMedium')}</option>
-                    <option value="Small">{t('settings.smallChhanta')}</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.defaultRateNag')}</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={editVarietyForm.defaultRate}
-                    onChange={(e) => setEditVarietyForm({ ...editVarietyForm, defaultRate: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-xl font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="flex gap-2 pt-3 border-t">
-                <button type="submit" className="flex-1 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl font-bold shadow-xs cursor-pointer">
-                  {t('settings.updateVariety')}
-                </button>
-                <button type="button" onClick={() => setShowEditVarietyModal(false)} className="px-4 py-2.5 border rounded-xl cursor-pointer">
-                  {t('common.cancel')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="flex gap-2 pt-3 border-t">
+              <button type="submit" className="flex-1 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl font-bold shadow-xs cursor-pointer">
+                {t('settings.updateVariety')}
+              </button>
+              <button type="button" onClick={() => setShowEditVarietyModal(false)} className="px-4 py-2.5 border rounded-xl cursor-pointer">
+                {t('common.cancel')}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* ================= MODAL: ADD EXPENSE HEAD ================= */}
       {showAddExpenseModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center border-b pb-3">
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                  <Receipt className="w-4 h-4 text-emerald-600" />
-                  {t('settings.addMandiExpenseHead')}
-                </h3>
-                <p className="text-[11px] text-slate-500">{t('settings.configureStandardDeductionChargeRule')}</p>
-              </div>
-              <button onClick={() => setShowAddExpenseModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
+        <Modal onClose={() => setShowAddExpenseModal(false)} className="rounded-3xl max-w-md p-6 space-y-4">
+          <div className="flex justify-between items-center border-b pb-3">
+            <div>
+              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <Receipt className="w-4 h-4 text-emerald-600" />
+                {t('settings.addMandiExpenseHead')}
+              </h3>
+              <p className="text-[11px] text-slate-500">{t('settings.configureStandardDeductionChargeRule')}</p>
+            </div>
+            <button onClick={() => setShowAddExpenseModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
+          </div>
+
+          <form onSubmit={handleAddExpenseSubmit} className="space-y-3 text-xs">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.expenseNameEnglish')}</label>
+              <input
+                type="text"
+                required
+                placeholder={t('settings.eGMandiFeePalledari')}
+                value={expenseForm.name}
+                onChange={(e) => setExpenseForm({ ...expenseForm, name: e.target.value })}
+                className="w-full p-2 border border-slate-300 rounded-xl font-bold"
+              />
             </div>
 
-            <form onSubmit={handleAddExpenseSubmit} className="space-y-3 text-xs">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName3')}</label>
+              <input
+                type="text"
+                placeholder={HINDI_NAME_EXAMPLES.expense}
+                value={expenseForm.hindiName}
+                onChange={(e) => setExpenseForm({ ...expenseForm, hindiName: e.target.value })}
+                className="w-full p-2 border border-slate-300 rounded-xl"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('settings.expenseNameEnglish')}</label>
-                <input
-                  type="text"
-                  required
-                  placeholder={t('settings.eGMandiFeePalledari')}
-                  value={expenseForm.name}
-                  onChange={(e) => setExpenseForm({ ...expenseForm, name: e.target.value })}
-                  className="w-full p-2 border border-slate-300 rounded-xl font-bold"
-                />
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.appliesTargetParty')}</label>
+                <select
+                  value={expenseForm.target}
+                  onChange={(e) => setExpenseForm({ ...expenseForm, target: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
+                >
+                  <option value="farmer">{t('settings.farmer2')}</option>
+                  <option value="buyer">{t('settings.buyer2')}</option>
+                </select>
               </div>
-
               <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName3')}</label>
-                <input
-                  type="text"
-                  placeholder={HINDI_NAME_EXAMPLES.expense}
-                  value={expenseForm.hindiName}
-                  onChange={(e) => setExpenseForm({ ...expenseForm, hindiName: e.target.value })}
-                  className="w-full p-2 border border-slate-300 rounded-xl"
-                />
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.calculationType2')}</label>
+                <select
+                  value={expenseForm.type}
+                  onChange={(e) => setExpenseForm({ ...expenseForm, type: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
+                >
+                  <option value="per_unit">{t('settings.nag')}</option>
+                  <option value="percentage">{t('settings.gross2')}</option>
+                  <option value="fixed">{t('settings.flatFixed2')}</option>
+                </select>
               </div>
+            </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.appliesTargetParty')}</label>
-                  <select
-                    value={expenseForm.target}
-                    onChange={(e) => setExpenseForm({ ...expenseForm, target: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
-                  >
-                    <option value="farmer">{t('settings.farmer2')}</option>
-                    <option value="buyer">{t('settings.buyer2')}</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.calculationType2')}</label>
-                  <select
-                    value={expenseForm.type}
-                    onChange={(e) => setExpenseForm({ ...expenseForm, type: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
-                  >
-                    <option value="per_unit">{t('settings.nag')}</option>
-                    <option value="percentage">{t('settings.gross2')}</option>
-                    <option value="fixed">{t('settings.flatFixed2')}</option>
-                  </select>
-                </div>
-              </div>
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">
+                {t('settings.defaultAmountRate2')}{expenseForm.type === 'percentage' ? '%' : '₹'}) *
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                required
+                placeholder={expenseForm.type === 'percentage' ? 'e.g. 1.5' : 'e.g. 10'}
+                value={expenseForm.defaultAmount}
+                onChange={(e) => setExpenseForm({ ...expenseForm, defaultAmount: e.target.value })}
+                className="w-full p-2 border border-slate-300 rounded-xl font-mono font-bold"
+              />
+            </div>
 
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">
-                  {t('settings.defaultAmountRate2')}{expenseForm.type === 'percentage' ? '%' : '₹'}) *
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  placeholder={expenseForm.type === 'percentage' ? 'e.g. 1.5' : 'e.g. 10'}
-                  value={expenseForm.defaultAmount}
-                  onChange={(e) => setExpenseForm({ ...expenseForm, defaultAmount: e.target.value })}
-                  className="w-full p-2 border border-slate-300 rounded-xl font-mono font-bold"
-                />
-              </div>
+            <div className="flex items-center gap-2 pt-1">
+              <input
+                type="checkbox"
+                id="isMandatory"
+                checked={expenseForm.isMandatory}
+                onChange={(e) => setExpenseForm({ ...expenseForm, isMandatory: e.target.checked })}
+                className="w-4 h-4 text-emerald-600 rounded cursor-pointer"
+              />
+              <label htmlFor="isMandatory" className="text-slate-700 font-bold cursor-pointer select-none">
+                {t('settings.mandatoryDefault')}
+              </label>
+            </div>
 
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  id="isMandatory"
-                  checked={expenseForm.isMandatory}
-                  onChange={(e) => setExpenseForm({ ...expenseForm, isMandatory: e.target.checked })}
-                  className="w-4 h-4 text-emerald-600 rounded cursor-pointer"
-                />
-                <label htmlFor="isMandatory" className="text-slate-700 font-bold cursor-pointer select-none">
-                  {t('settings.mandatoryDefault')}
-                </label>
-              </div>
-
-              <div className="flex gap-2 pt-3 border-t">
-                <button type="submit" className="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-xs cursor-pointer">
-                  {t('settings.saveExpenseHead')}
-                </button>
-                <button type="button" onClick={() => setShowAddExpenseModal(false)} className="px-4 py-2.5 border rounded-xl cursor-pointer">
-                  {t('common.cancel')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="flex gap-2 pt-3 border-t">
+              <button type="submit" className="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-xs cursor-pointer">
+                {t('settings.saveExpenseHead')}
+              </button>
+              <button type="button" onClick={() => setShowAddExpenseModal(false)} className="px-4 py-2.5 border rounded-xl cursor-pointer">
+                {t('common.cancel')}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* ================= MODAL: EDIT EXPENSE HEAD ================= */}
       {showEditExpenseModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center border-b pb-3">
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                  <Edit className="w-4 h-4 text-blue-600" />
-                  {t('settings.editExpenseHead')}
-                </h3>
-                <p className="text-[11px] text-slate-500">{t('settings.updateDeductionRateActiveStatus')}</p>
-              </div>
-              <button onClick={() => setShowEditExpenseModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
+        <Modal onClose={() => setShowEditExpenseModal(false)} className="rounded-3xl max-w-md p-6 space-y-4">
+          <div className="flex justify-between items-center border-b pb-3">
+            <div>
+              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <Edit className="w-4 h-4 text-blue-600" />
+                {t('settings.editExpenseHead')}
+              </h3>
+              <p className="text-[11px] text-slate-500">{t('settings.updateDeductionRateActiveStatus')}</p>
+            </div>
+            <button onClick={() => setShowEditExpenseModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
+          </div>
+
+          <form onSubmit={handleSaveEditExpense} className="space-y-3 text-xs">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.expenseNameEnglish')}</label>
+              <input
+                type="text"
+                required
+                value={editExpenseForm.name}
+                onChange={(e) => setEditExpenseForm({ ...editExpenseForm, name: e.target.value })}
+                className="w-full p-2 border border-slate-300 rounded-xl font-bold"
+              />
             </div>
 
-            <form onSubmit={handleSaveEditExpense} className="space-y-3 text-xs">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName3')}</label>
+              <input
+                type="text"
+                value={editExpenseForm.hindiName}
+                onChange={(e) => setEditExpenseForm({ ...editExpenseForm, hindiName: e.target.value })}
+                className="w-full p-2 border border-slate-300 rounded-xl"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('settings.expenseNameEnglish')}</label>
-                <input
-                  type="text"
-                  required
-                  value={editExpenseForm.name}
-                  onChange={(e) => setEditExpenseForm({ ...editExpenseForm, name: e.target.value })}
-                  className="w-full p-2 border border-slate-300 rounded-xl font-bold"
-                />
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.appliesTargetParty')}</label>
+                <select
+                  value={editExpenseForm.target}
+                  onChange={(e) => setEditExpenseForm({ ...editExpenseForm, target: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
+                >
+                  <option value="farmer">{t('settings.farmer2')}</option>
+                  <option value="buyer">{t('settings.buyer2')}</option>
+                </select>
               </div>
-
               <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName3')}</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.calculationType2')}</label>
+                <select
+                  value={editExpenseForm.type}
+                  onChange={(e) => setEditExpenseForm({ ...editExpenseForm, type: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
+                >
+                  <option value="per_unit">{t('settings.nag')}</option>
+                  <option value="percentage">{t('settings.gross2')}</option>
+                  <option value="fixed">{t('settings.flatFixed2')}</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">
+                {t('settings.defaultAmountRate2')}{editExpenseForm.type === 'percentage' ? '%' : '₹'}) *
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                required
+                value={editExpenseForm.defaultAmount}
+                onChange={(e) => setEditExpenseForm({ ...editExpenseForm, defaultAmount: e.target.value })}
+                className="w-full p-2 border border-slate-300 rounded-xl font-mono font-bold"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              <label className="flex items-center gap-2 text-slate-700 font-bold cursor-pointer select-none">
                 <input
-                  type="text"
-                  value={editExpenseForm.hindiName}
-                  onChange={(e) => setEditExpenseForm({ ...editExpenseForm, hindiName: e.target.value })}
-                  className="w-full p-2 border border-slate-300 rounded-xl"
+                  type="checkbox"
+                  checked={editExpenseForm.isMandatory}
+                  onChange={(e) => setEditExpenseForm({ ...editExpenseForm, isMandatory: e.target.checked })}
+                  className="w-4 h-4 text-emerald-600 rounded cursor-pointer"
                 />
-              </div>
+                {t('settings.mandatoryDefault2')}
+              </label>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.appliesTargetParty')}</label>
-                  <select
-                    value={editExpenseForm.target}
-                    onChange={(e) => setEditExpenseForm({ ...editExpenseForm, target: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
-                  >
-                    <option value="farmer">{t('settings.farmer2')}</option>
-                    <option value="buyer">{t('settings.buyer2')}</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('settings.calculationType2')}</label>
-                  <select
-                    value={editExpenseForm.type}
-                    onChange={(e) => setEditExpenseForm({ ...editExpenseForm, type: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
-                  >
-                    <option value="per_unit">{t('settings.nag')}</option>
-                    <option value="percentage">{t('settings.gross2')}</option>
-                    <option value="fixed">{t('settings.flatFixed2')}</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">
-                  {t('settings.defaultAmountRate2')}{editExpenseForm.type === 'percentage' ? '%' : '₹'}) *
-                </label>
+              <label className="flex items-center gap-2 text-slate-700 font-bold cursor-pointer select-none">
                 <input
-                  type="number"
-                  step="0.01"
-                  required
-                  value={editExpenseForm.defaultAmount}
-                  onChange={(e) => setEditExpenseForm({ ...editExpenseForm, defaultAmount: e.target.value })}
-                  className="w-full p-2 border border-slate-300 rounded-xl font-mono font-bold"
+                  type="checkbox"
+                  checked={editExpenseForm.isActive}
+                  onChange={(e) => setEditExpenseForm({ ...editExpenseForm, isActive: e.target.checked })}
+                  className="w-4 h-4 text-emerald-600 rounded cursor-pointer"
                 />
-              </div>
+                {t('settings.activeForms')}
+              </label>
+            </div>
 
-              <div className="flex items-center justify-between pt-1">
-                <label className="flex items-center gap-2 text-slate-700 font-bold cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={editExpenseForm.isMandatory}
-                    onChange={(e) => setEditExpenseForm({ ...editExpenseForm, isMandatory: e.target.checked })}
-                    className="w-4 h-4 text-emerald-600 rounded cursor-pointer"
-                  />
-                  {t('settings.mandatoryDefault2')}
-                </label>
-
-                <label className="flex items-center gap-2 text-slate-700 font-bold cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={editExpenseForm.isActive}
-                    onChange={(e) => setEditExpenseForm({ ...editExpenseForm, isActive: e.target.checked })}
-                    className="w-4 h-4 text-emerald-600 rounded cursor-pointer"
-                  />
-                  {t('settings.activeForms')}
-                </label>
-              </div>
-
-              <div className="flex gap-2 pt-3 border-t">
-                <button type="submit" className="flex-1 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl font-bold shadow-xs cursor-pointer">
-                  {t('settings.updateExpense')}
-                </button>
-                <button type="button" onClick={() => setShowEditExpenseModal(false)} className="px-4 py-2.5 border rounded-xl cursor-pointer">
-                  {t('common.cancel')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="flex gap-2 pt-3 border-t">
+              <button type="submit" className="flex-1 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl font-bold shadow-xs cursor-pointer">
+                {t('settings.updateExpense')}
+              </button>
+              <button type="button" onClick={() => setShowEditExpenseModal(false)} className="px-4 py-2.5 border rounded-xl cursor-pointer">
+                {t('common.cancel')}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* ================= MODAL: BUY PLAN / CHECKOUT ================= */}
       {showBuyPlanModal && selectedPlanForBuy && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
-            <div className="flex justify-between items-center border-b pb-3">
-              <div>
-                <span className="text-[10px] font-black uppercase text-emerald-600 tracking-wider">{t('settings.checkoutBuyPlan')}</span>
-                <h3 className="font-black text-slate-900 text-base flex items-center gap-2">
-                  <Crown className="w-5 h-5 text-emerald-600" />
-                  {t('settings.upgrade')} {selectedPlanForBuy.name}
-                </h3>
-              </div>
-              <button onClick={() => setShowBuyPlanModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
+        <Modal onClose={() => setShowBuyPlanModal(false)} className="rounded-3xl max-w-lg p-6 space-y-4">
+          <div className="flex justify-between items-center border-b pb-3">
+            <div>
+              <span className="text-[10px] font-black uppercase text-emerald-600 tracking-wider">{t('settings.checkoutBuyPlan')}</span>
+              <h3 className="font-black text-slate-900 text-base flex items-center gap-2">
+                <Crown className="w-5 h-5 text-emerald-600" />
+                {t('settings.upgrade')} {selectedPlanForBuy.name}
+              </h3>
             </div>
+            <button onClick={() => setShowBuyPlanModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
+          </div>
 
-            <form onSubmit={handleConfirmSubscription} className="space-y-4 text-xs">
-              {/* Plan Pricing Summary Card */}
-              <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
-                <div className="flex justify-between items-center">
-                  <span className="font-bold text-slate-600">{t('settings.selectedPlanTier')}</span>
-                  <span className="font-black text-slate-900 text-sm">{selectedPlanForBuy.id.toUpperCase()}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="font-bold text-slate-600">{t('settings.billingCycle')}</span>
-                  <div className="flex items-center gap-1 bg-white border border-slate-200 p-1 rounded-xl">
-                    <button
-                      type="button"
-                      onClick={() => setBillingCycle('monthly')}
-                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] cursor-pointer ${
+          <form onSubmit={handleConfirmSubscription} className="space-y-4 text-xs">
+            {/* Plan Pricing Summary Card */}
+            <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
+              <div className="flex justify-between items-center">
+                <span className="font-bold text-slate-600">{t('settings.selectedPlanTier')}</span>
+                <span className="font-black text-slate-900 text-sm">{selectedPlanForBuy.id.toUpperCase()}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="font-bold text-slate-600">{t('settings.billingCycle')}</span>
+                <div className="flex items-center gap-1 bg-white border border-slate-200 p-1 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setBillingCycle('monthly')}
+                    className={`px-2.5 py-1 rounded-lg font-bold text-[11px] cursor-pointer ${
                         billingCycle === 'monthly' ? 'bg-slate-900 text-white' : 'text-slate-600'
                       }`}
-                    >
-                      {t('settings.monthly')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setBillingCycle('annual')}
-                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] cursor-pointer ${
+                  >
+                    {t('settings.monthly')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBillingCycle('annual')}
+                    className={`px-2.5 py-1 rounded-lg font-bold text-[11px] cursor-pointer ${
                         billingCycle === 'annual' ? 'bg-emerald-600 text-white' : 'text-slate-600'
                       }`}
-                    >
-                      {t('settings.annualSavePct', { pct: ANNUAL_SAVING_PCT })}
-                    </button>
-                  </div>
-                </div>
-                <div className="flex justify-between items-center pt-2 border-t border-slate-200">
-                  <span className="font-black text-slate-900 text-sm">{t('settings.totalPayable')}</span>
-                  <span className="font-black text-emerald-700 text-lg">
-                    ₹{(billingCycle === 'annual' ? selectedPlanForBuy.priceAnnual : selectedPlanForBuy.priceMonthly).toLocaleString('en-IN')}
-                  </span>
+                  >
+                    {t('settings.annualSavePct', { pct: ANNUAL_SAVING_PCT })}
+                  </button>
                 </div>
               </div>
+              <div className="flex justify-between items-center pt-2 border-t border-slate-200">
+                <span className="font-black text-slate-900 text-sm">{t('settings.totalPayable')}</span>
+                <span className="font-black text-emerald-700 text-lg">
+                  ₹{(billingCycle === 'annual' ? selectedPlanForBuy.priceAnnual : selectedPlanForBuy.priceMonthly).toLocaleString('en-IN')}
+                </span>
+              </div>
+            </div>
 
-              {/* Payment Method Selector */}
-              <div>
-                <label className="font-bold text-slate-700 block mb-2">{t('settings.selectPaymentMethod')}</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { id: 'UPI', label: t('settings.payMethod_UPI'), desc: t('settings.payMethodDesc_UPI'), icon: '📱' },
-                    { id: 'NETBANKING', label: t('settings.payMethod_NETBANKING'), desc: t('settings.payMethodDesc_NETBANKING'), icon: '🏛️' },
-                    { id: 'CARD', label: t('settings.payMethod_CARD'), desc: t('settings.payMethodDesc_CARD'), icon: '💳' },
-                    { id: 'OFFLINE', label: t('settings.payMethod_OFFLINE'), desc: t('settings.payMethodDesc_OFFLINE'), icon: '📝' }
-                  ].map(pm => (
-                    <div
-                      key={pm.id}
-                      onClick={() => setPaymentMethod(pm.id)}
-                      className={`p-3 rounded-2xl border cursor-pointer transition-all ${
+            {/* Payment Method Selector */}
+            <div>
+              <label className="font-bold text-slate-700 block mb-2">{t('settings.selectPaymentMethod')}</label>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { id: 'UPI', label: t('settings.payMethod_UPI'), desc: t('settings.payMethodDesc_UPI'), icon: '📱' },
+                  { id: 'NETBANKING', label: t('settings.payMethod_NETBANKING'), desc: t('settings.payMethodDesc_NETBANKING'), icon: '🏛️' },
+                  { id: 'CARD', label: t('settings.payMethod_CARD'), desc: t('settings.payMethodDesc_CARD'), icon: '💳' },
+                  { id: 'OFFLINE', label: t('settings.payMethod_OFFLINE'), desc: t('settings.payMethodDesc_OFFLINE'), icon: '📝' }
+                ].map(pm => (
+                  <div
+                    key={pm.id}
+                    onClick={() => setPaymentMethod(pm.id)}
+                    className={`p-3 rounded-2xl border cursor-pointer transition-all ${
                         paymentMethod === pm.id
                           ? 'border-emerald-600 bg-emerald-50/50 shadow-xs ring-1 ring-emerald-500'
                           : 'border-slate-200 hover:border-slate-300'
                       }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg">{pm.icon}</span>
-                        <div>
-                          <p className="font-bold text-slate-900 text-[11px] leading-tight">{pm.label}</p>
-                          <p className="text-[10px] text-slate-500">{pm.desc}</p>
-                        </div>
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">{pm.icon}</span>
+                      <div>
+                        <p className="font-bold text-slate-900 text-[11px] leading-tight">{pm.label}</p>
+                        <p className="text-[10px] text-slate-500">{pm.desc}</p>
                       </div>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                ))}
               </div>
+            </div>
 
-              {/* Payment Gateway Sandbox Note */}
-              <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-[11px] text-amber-900 space-y-1">
-                <p className="font-bold flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  {t('settings.instantActivationDemoFlow')}
-                </p>
-                <p className="text-amber-800 text-[10px] leading-relaxed">
-                  {t('settings.razorpayCashfreeMandiPgIntegration')}
-                </p>
-              </div>
+            {/* Payment Gateway Sandbox Note */}
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-[11px] text-amber-900 space-y-1">
+              <p className="font-bold flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                {t('settings.instantActivationDemoFlow')}
+              </p>
+              <p className="text-amber-800 text-[10px] leading-relaxed">
+                {t('settings.razorpayCashfreeMandiPgIntegration')}
+              </p>
+            </div>
 
-              {/* Action Buttons */}
-              <div className="flex gap-2 pt-2 border-t">
-                <button
-                  type="submit"
-                  disabled={subscribing}
-                  className="flex-1 py-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
-                >
-                  {subscribing ? (
-                    <span>{t('settings.activatingSubscription')}</span>
-                  ) : (
-                    <>
-                      <Crown className="w-4 h-4" />
-                      {t('settings.confirmActivatePlan')}
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowBuyPlanModal(false)}
-                  disabled={subscribing}
-                  className="px-4 py-3 border border-slate-300 rounded-xl font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  {t('common.cancel')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            {/* Action Buttons */}
+            <div className="flex gap-2 pt-2 border-t">
+              <button
+                type="submit"
+                disabled={subscribing}
+                className="flex-1 py-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
+              >
+                {subscribing ? (
+                  <span>{t('settings.activatingSubscription')}</span>
+                ) : (
+                  <>
+                    <Crown className="w-4 h-4" />
+                    {t('settings.confirmActivatePlan')}
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowBuyPlanModal(false)}
+                disabled={subscribing}
+                className="px-4 py-3 border border-slate-300 rounded-xl font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                {t('common.cancel')}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );

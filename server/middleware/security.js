@@ -104,21 +104,42 @@ function buildCorsOptions() {
     ...envOrigins
   ]);
 
-  if (process.env.VERCEL_URL) {
-    allowedOrigins.add(`https://${process.env.VERCEL_URL}`);
+  // Vercel system env vars: this deployment, its branch alias and the production domain
+  for (const key of ['VERCEL_URL', 'VERCEL_BRANCH_URL', 'VERCEL_PROJECT_PRODUCTION_URL']) {
+    if (process.env[key]) allowedOrigins.add(`https://${process.env[key]}`);
   }
 
-  return {
-    origin(origin, callback) {
-      // Allow same-origin requests, server-to-server calls, and CLI/health probes (no Origin header)
-      if (!origin) return callback(null, true);
-      if (allowedOrigins.has(origin)) return callback(null, true);
-      return callback(new Error('CORS policy: Origin not allowed'), false);
-    },
+  const baseOptions = {
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'x-tenant-id'],
     maxAge: 600
+  };
+
+  // The site and the API are served from the same host (Vercel rewrites /api,
+  // Express serves client/dist). Browsers still send an Origin header on POST,
+  // so a request whose Origin host equals the host it was sent to is same-origin
+  // and always allowed — whatever domain or IP the app is opened on.
+  const isSameOrigin = (req, origin) => {
+    let originHost;
+    try {
+      originHost = new URL(origin).host.toLowerCase();
+    } catch {
+      return false;
+    }
+    const forwarded = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim().toLowerCase();
+    const host = String(req.headers.host || '').toLowerCase();
+    return originHost === host || (forwarded && originHost === forwarded);
+  };
+
+  // cors() options delegate: decides per request
+  return (req, callback) => {
+    const origin = req.headers.origin;
+    // No Origin header: same-origin GET, server-to-server calls, CLI/health probes
+    if (!origin || allowedOrigins.has(origin) || isSameOrigin(req, origin)) {
+      return callback(null, { ...baseOptions, origin: true });
+    }
+    return callback(new Error('CORS policy: Origin not allowed'));
   };
 }
 

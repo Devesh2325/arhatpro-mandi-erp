@@ -5,6 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { INVOCATIONS } from '../constants/letterhead';
 import { getTenantRates, pctOf, saleDamiPct, overdueInterest, formatPct } from '../utils/rates';
 import { formatRupees } from '../utils/format';
+import Modal from '../components/Modal';
 import { 
   FileSpreadsheet, 
   Printer, 
@@ -1788,258 +1789,256 @@ export default function Reports() {
           BUYER MANDI PURCHA MODAL (DUAL VIEW: LETTERPAD & THERMAL 80MM)
       ========================================================================== */}
       {selectedPurcha && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto border border-slate-300">
-            {/* Modal Controls Bar */}
-            <div className="flex flex-wrap justify-between items-center border-b pb-3 print:hidden gap-2">
-              <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => setPurchaFormat('LETTERPAD')}
-                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+        <Modal onClose={() => setSelectedPurcha(null)} className="rounded-3xl max-w-2xl p-6 space-y-4 border border-slate-300">
+          {/* Modal Controls Bar */}
+          <div className="flex flex-wrap justify-between items-center border-b pb-3 print:hidden gap-2">
+            <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setPurchaFormat('LETTERPAD')}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                     purchaFormat === 'LETTERPAD'
                       ? 'bg-white text-slate-900 shadow-xs font-black'
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
-                >
-                  📄 {t('reports.letterpadInvoice')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPurchaFormat('THERMAL')}
-                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+              >
+                📄 {t('reports.letterpadInvoice')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPurchaFormat('THERMAL')}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                     purchaFormat === 'THERMAL'
                       ? 'bg-white text-slate-900 shadow-xs font-black'
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
-                >
-                  🧾 {t('reports.n80mmThermalPos')}
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => window.print()}
-                  className="px-3 py-1.5 bg-slate-900 hover:bg-black text-white rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
-                >
-                  <Printer className="w-3.5 h-3.5" /> {t('reports.print')}
-                </button>
-                <button onClick={() => setSelectedPurcha(null)} className="text-slate-400 hover:text-slate-700 text-lg p-1 cursor-pointer">✕</button>
-              </div>
-            </div>
-
-            {/* FORMAT 1: AUTHENTIC MANDI LETTERPAD PURCHA */}
-            {purchaFormat === 'LETTERPAD' ? (
-              <div className="border-4 border-double border-slate-900 p-6 sm:p-8 rounded-2xl space-y-5 text-slate-900 bg-white print:border-4 print:border-slate-900 print:shadow-none print:p-6 print:m-0">
-                {/* Invocations */}
-                <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 border-b border-slate-300 pb-1 px-1">
-                  {INVOCATIONS.bill.map(text => <span key={text}>{text}</span>)}
-                </div>
-
-                {/* Letterhead Top Row */}
-                <div className="flex items-start justify-between gap-4 pt-1">
-                  <div 
-                    className="w-14 h-14 rounded-2xl flex items-center justify-center font-black text-2xl shadow-sm border border-slate-300 overflow-hidden shrink-0"
-                    style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#ffffff' }}
-                  >
-                    {tenant?.logo_url ? (
-                      <img src={tenant.logo_url} alt={t('reports.logo')} className="w-full h-full object-contain p-1" />
-                    ) : (
-                      <span>{tenant?.logo_icon || '🍎'}</span>
-                    )}
-                  </div>
-
-                  <div className="text-center flex-1 space-y-0.5 min-w-0">
-                    <div className="text-xl sm:text-2xl font-black text-slate-950">
-                      {tenant?.hindi_name || tenant?.firm_name}
-                    </div>
-                    <div className="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-800">
-                      {tenant?.firm_name}
-                    </div>
-                    <div className="text-[10px] font-bold text-slate-600 uppercase">
-                      {t('reports.commissionAgentGeneralOrderSuppliers')}
-                    </div>
-                    <div className="text-[10px] text-slate-500">
-                      {tenant?.shop_no}, {tenant?.mandi_name}
-                    </div>
-                  </div>
-
-                  <div className="text-right text-[10px] font-mono space-y-0.5 shrink-0 bg-slate-50 p-2 rounded-xl border border-slate-200">
-                    <div><span className="text-slate-500">{t('reports.apmcLic')}</span> <span className="font-bold">{tenant?.apmc_license_no}</span></div>
-                    <div><span className="text-slate-500">{t('reports.gstin')}</span> <span className="font-bold">{tenant?.gstin}</span></div>
-                    <div><span className="text-slate-500">{t('reports.phone')}</span> <span className="font-bold">{tenant?.phone}</span></div>
-                  </div>
-                </div>
-
-                {/* Banking Band */}
-                <div className="bg-slate-50 border-t border-b border-slate-300 py-1 px-3 text-[10px] font-mono flex flex-wrap justify-between items-center text-slate-700 rounded">
-                  <span><b>{t('reports.bank2')}</b> {tenant?.bank_name} (A/C: {tenant?.account_no})</span>
-                  <span><b>{t('reports.ifsc')}</b> {tenant?.ifsc}</span>
-                  <span className="text-emerald-800 font-bold"><b>{t('reports.upi2')}</b> {tenant?.upi_id}</span>
-                </div>
-
-                {/* Banner */}
-                <div className="text-center">
-                  <span className="inline-block px-4 py-1 bg-slate-900 text-white rounded-lg text-xs font-black uppercase tracking-wider shadow-xs">
-                    {t('reports.buyerMandiInvoice')}
-                  </span>
-                </div>
-
-                {/* Particulars */}
-                <div className="grid grid-cols-2 gap-4 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
-                  <div className="space-y-1">
-                    <div><span className="font-bold text-slate-500">{t('reports.buyerName')}</span> <span className="font-black text-slate-900 text-sm ml-1">{selectedPurcha.buyer_name}</span></div>
-                    {selectedPurcha.buyer_contact && <div><span className="font-bold text-slate-500">{t('reports.contactPhone')}</span> <span className="font-mono ml-1">{selectedPurcha.buyer_contact}</span></div>}
-                    <div><span className="font-bold text-slate-500">{t('reports.farmerLot')}</span> <span className="ml-1">{selectedPurcha.farmer_name || t('reports.kisan')} ({selectedPurcha.lot_id || t('reports.lot2')})</span></div>
-                  </div>
-                  <div className="space-y-1 text-right">
-                    <div><span className="font-bold text-slate-500">{t('reports.purchaSlipNo')}</span> <span className="font-mono font-black text-purple-900 ml-1">{selectedPurcha.sale_code || selectedPurcha.id}</span></div>
-                    <div><span className="font-bold text-slate-500">{t('reports.dateTime')}</span> <span className="ml-1">{selectedPurcha.dateFormatted || t('common.today')} {selectedPurcha.time || ''}</span></div>
-                    <div><span className="font-bold text-slate-500">{t('reports.paymentTerms')}</span> <span className="font-bold text-slate-800 ml-1">{t('reports.n15DaysCredit')}</span></div>
-                  </div>
-                </div>
-
-                {/* Items Table */}
-                <table className="w-full text-xs text-left border border-slate-300">
-                  <thead className="bg-slate-100 font-bold border-b border-slate-300">
-                    <tr>
-                      <th className="p-2.5">{t('reports.produceDescription')}</th>
-                      <th className="p-2.5 text-center">{t('reports.bagsCrates')}</th>
-                      <th className="p-2.5 text-right">{t('reports.rateBag')}</th>
-                      <th className="p-2.5 text-right">{t('reports.produceAmount')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="border-b border-slate-200">
-                      <td className="p-2.5 font-bold text-slate-900">{selectedPurcha.commodity_name || t('reports.produce')}</td>
-                      <td className="p-2.5 text-center font-bold font-mono">{selectedPurcha.quantity}</td>
-                      <td className="p-2.5 text-right font-mono">₹{parseFloat(selectedPurcha.rate || 0).toLocaleString()}</td>
-                      <td className="p-2.5 text-right font-mono font-bold text-slate-900">₹{selectedPurcha.gross?.toLocaleString()}</td>
-                    </tr>
-                    <tr className="text-slate-600 bg-slate-50/50">
-                      <td colSpan="3" className="px-2.5 py-1 text-right font-medium">{t('reports.buyerDamiAtPct', { pct: formatPct(selectedPurcha.damiRate) })}</td>
-                      <td className="px-2.5 py-1 text-right font-mono font-bold text-slate-900">₹{selectedPurcha.dami?.toLocaleString()}</td>
-                    </tr>
-                    <tr className="text-slate-600 bg-slate-50/50">
-                      <td colSpan="3" className="px-2.5 py-1 text-right font-medium">{t('reports.loadingPalledariAtRate', { amount: formatRupees(rates.loadingPalledariPerUnit) })}</td>
-                      <td className="px-2.5 py-1 text-right font-mono font-bold text-slate-900">₹{selectedPurcha.loading?.toLocaleString()}</td>
-                    </tr>
-                    <tr className="border-t-2 border-slate-900 bg-purple-50 font-black text-purple-950 text-sm">
-                      <td colSpan="3" className="p-3 text-right uppercase tracking-wide">{t('reports.totalNetPayable')}</td>
-                      <td className="p-3 text-right font-mono text-base font-black text-purple-900">
-                        ₹{selectedPurcha.netBill?.toLocaleString()}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-
-                {/* Disclaimers & Signatures */}
-                <div className="text-[10px] text-slate-600 leading-relaxed bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                  <b>{t('reports.statutoryNotice')}</b> {t('reports.paymentTermsNotice', { days: rates.creditDays, pct: formatPct(rates.interestAnnualPct) })}
-                </div>
-
-                <div className="pt-4 border-t-2 border-slate-300 flex justify-between text-xs font-bold text-slate-600">
-                  <div>{t('reports.buyerConsigneeSignature')}</div>
-                  <div>{t('reports.text3')} {tenant?.firm_name} {t('reports.munshiStamp')}</div>
-                </div>
-              </div>
-            ) : (
-              /* FORMAT 2: THERMAL 80MM POS RECEIPT */
-              <div className="max-w-sm mx-auto space-y-3 font-mono text-xs text-slate-900 p-4 border border-dashed border-slate-300 rounded-2xl bg-white print:border-none print:p-0">
-                <div className="text-center space-y-0.5 border-b pb-2">
-                  <div className="font-black text-base uppercase">{tenant?.firm_name}</div>
-                  <div className="text-[10px] text-slate-600">{tenant?.mandi_name} {t('reports.shop')} {tenant?.shop_no}</div>
-                  <div className="text-[10px] text-slate-500">{t('reports.lic')} {tenant?.apmc_license_no} {t('reports.ph')} {tenant?.phone}</div>
-                  <div className="text-[11px] font-black uppercase mt-1 bg-slate-100 py-0.5 rounded">
-                    {t('reports.buyerPurcha')}
-                  </div>
-                </div>
-
-                <div className="space-y-1 text-[11px]">
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">{t('reports.purchaNo')}</span>
-                    <span className="font-bold">{selectedPurcha.sale_code || selectedPurcha.id}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">{t('reports.dateTime2')}</span>
-                    <span>{selectedPurcha.dateFormatted || t('common.today')} {selectedPurcha.time || ''}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">{t('reports.buyerName')}</span>
-                    <span className="font-black text-slate-900">{selectedPurcha.buyer_name}</span>
-                  </div>
-                  {selectedPurcha.buyer_contact && (
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">{t('reports.buyerPhone')}</span>
-                      <span>{selectedPurcha.buyer_contact}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">{t('reports.farmerLot2')}</span>
-                    <span>{selectedPurcha.farmer_name || t('reports.kisan')} ({selectedPurcha.lot_id || t('reports.lot2')})</span>
-                  </div>
-                </div>
-
-                <table className="w-full text-[11px] border-t border-b border-dashed border-slate-400 py-1 my-2">
-                  <thead>
-                    <tr className="border-b border-dashed border-slate-300 text-slate-500">
-                      <th className="py-1 text-left">{t('reports.item')}</th>
-                      <th className="py-1 text-center">{t('reports.qty')}</th>
-                      <th className="py-1 text-right">{t('reports.rate')}</th>
-                      <th className="py-1 text-right">{t('reports.total')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td className="py-1 font-bold">{selectedPurcha.commodity_name || t('reports.produce')}</td>
-                      <td className="py-1 text-center font-bold">{selectedPurcha.quantity}</td>
-                      <td className="py-1 text-right font-mono">₹{parseFloat(selectedPurcha.rate || 0).toLocaleString()}</td>
-                      <td className="py-1 text-right font-mono font-bold">₹{selectedPurcha.gross?.toLocaleString()}</td>
-                    </tr>
-                  </tbody>
-                </table>
-
-                <div className="space-y-1 text-[11px]">
-                  <div className="flex justify-between">
-                    <span className="text-slate-600">{t('reports.produceValue')}</span>
-                    <span className="font-bold">₹{selectedPurcha.gross?.toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between text-slate-600">
-                    <span>{t('reports.buyerDamiAtPct', { pct: formatPct(selectedPurcha.damiRate) })}</span>
-                    <span>₹{selectedPurcha.dami?.toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between text-slate-600">
-                    <span>{t('reports.loadingPalledariAtRate', { amount: formatRupees(rates.loadingPalledariPerUnit) })}</span>
-                    <span>₹{selectedPurcha.loading?.toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between font-black text-sm border-t border-slate-900 pt-1">
-                    <span>{t('reports.totalPayable')}</span>
-                    <span className="text-purple-900">₹{selectedPurcha.netBill?.toLocaleString()}</span>
-                  </div>
-                </div>
-
-                <div className="text-[9px] text-slate-500 leading-tight pt-1 border-t border-dashed border-slate-300">
-                  {t('reports.paymentTermsShort', { days: rates.creditDays, pct: formatPct(rates.interestAnnualPct) })}
-                </div>
-
-                <div className="flex justify-between pt-4 text-[10px] text-slate-600">
-                  <div>{t('reports.buyerSignature')}</div>
-                  <div>{t('reports.munshiSignature')}</div>
-                </div>
-              </div>
-            )}
-
-            {/* Modal Bottom Close */}
-            <div className="flex justify-end pt-3 border-t print:hidden">
-              <button
-                onClick={() => setSelectedPurcha(null)}
-                className="px-5 py-2 border border-slate-300 hover:bg-slate-50 rounded-xl font-bold text-xs text-slate-700 cursor-pointer"
               >
-                {t('common.close')}
+                🧾 {t('reports.n80mmThermalPos')}
               </button>
             </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => window.print()}
+                className="px-3 py-1.5 bg-slate-900 hover:bg-black text-white rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <Printer className="w-3.5 h-3.5" /> {t('reports.print')}
+              </button>
+              <button onClick={() => setSelectedPurcha(null)} className="text-slate-400 hover:text-slate-700 text-lg p-1 cursor-pointer">✕</button>
+            </div>
           </div>
-        </div>
+
+          {/* FORMAT 1: AUTHENTIC MANDI LETTERPAD PURCHA */}
+          {purchaFormat === 'LETTERPAD' ? (
+            <div className="border-4 border-double border-slate-900 p-6 sm:p-8 rounded-2xl space-y-5 text-slate-900 bg-white print:border-4 print:border-slate-900 print:shadow-none print:p-6 print:m-0">
+              {/* Invocations */}
+              <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 border-b border-slate-300 pb-1 px-1">
+                {INVOCATIONS.bill.map(text => <span key={text}>{text}</span>)}
+              </div>
+
+              {/* Letterhead Top Row */}
+              <div className="flex items-start justify-between gap-4 pt-1">
+                <div 
+                  className="w-14 h-14 rounded-2xl flex items-center justify-center font-black text-2xl shadow-sm border border-slate-300 overflow-hidden shrink-0"
+                  style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#ffffff' }}
+                >
+                  {tenant?.logo_url ? (
+                    <img src={tenant.logo_url} alt={t('reports.logo')} className="w-full h-full object-contain p-1" />
+                  ) : (
+                    <span>{tenant?.logo_icon || '🍎'}</span>
+                  )}
+                </div>
+
+                <div className="text-center flex-1 space-y-0.5 min-w-0">
+                  <div className="text-xl sm:text-2xl font-black text-slate-950">
+                    {tenant?.hindi_name || tenant?.firm_name}
+                  </div>
+                  <div className="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-800">
+                    {tenant?.firm_name}
+                  </div>
+                  <div className="text-[10px] font-bold text-slate-600 uppercase">
+                    {t('reports.commissionAgentGeneralOrderSuppliers')}
+                  </div>
+                  <div className="text-[10px] text-slate-500">
+                    {tenant?.shop_no}, {tenant?.mandi_name}
+                  </div>
+                </div>
+
+                <div className="text-right text-[10px] font-mono space-y-0.5 shrink-0 bg-slate-50 p-2 rounded-xl border border-slate-200">
+                  <div><span className="text-slate-500">{t('reports.apmcLic')}</span> <span className="font-bold">{tenant?.apmc_license_no}</span></div>
+                  <div><span className="text-slate-500">{t('reports.gstin')}</span> <span className="font-bold">{tenant?.gstin}</span></div>
+                  <div><span className="text-slate-500">{t('reports.phone')}</span> <span className="font-bold">{tenant?.phone}</span></div>
+                </div>
+              </div>
+
+              {/* Banking Band */}
+              <div className="bg-slate-50 border-t border-b border-slate-300 py-1 px-3 text-[10px] font-mono flex flex-wrap justify-between items-center text-slate-700 rounded">
+                <span><b>{t('reports.bank2')}</b> {tenant?.bank_name} (A/C: {tenant?.account_no})</span>
+                <span><b>{t('reports.ifsc')}</b> {tenant?.ifsc}</span>
+                <span className="text-emerald-800 font-bold"><b>{t('reports.upi2')}</b> {tenant?.upi_id}</span>
+              </div>
+
+              {/* Banner */}
+              <div className="text-center">
+                <span className="inline-block px-4 py-1 bg-slate-900 text-white rounded-lg text-xs font-black uppercase tracking-wider shadow-xs">
+                  {t('reports.buyerMandiInvoice')}
+                </span>
+              </div>
+
+              {/* Particulars */}
+              <div className="grid grid-cols-2 gap-4 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div className="space-y-1">
+                  <div><span className="font-bold text-slate-500">{t('reports.buyerName')}</span> <span className="font-black text-slate-900 text-sm ml-1">{selectedPurcha.buyer_name}</span></div>
+                  {selectedPurcha.buyer_contact && <div><span className="font-bold text-slate-500">{t('reports.contactPhone')}</span> <span className="font-mono ml-1">{selectedPurcha.buyer_contact}</span></div>}
+                  <div><span className="font-bold text-slate-500">{t('reports.farmerLot')}</span> <span className="ml-1">{selectedPurcha.farmer_name || t('reports.kisan')} ({selectedPurcha.lot_id || t('reports.lot2')})</span></div>
+                </div>
+                <div className="space-y-1 text-right">
+                  <div><span className="font-bold text-slate-500">{t('reports.purchaSlipNo')}</span> <span className="font-mono font-black text-purple-900 ml-1">{selectedPurcha.sale_code || selectedPurcha.id}</span></div>
+                  <div><span className="font-bold text-slate-500">{t('reports.dateTime')}</span> <span className="ml-1">{selectedPurcha.dateFormatted || t('common.today')} {selectedPurcha.time || ''}</span></div>
+                  <div><span className="font-bold text-slate-500">{t('reports.paymentTerms')}</span> <span className="font-bold text-slate-800 ml-1">{t('reports.n15DaysCredit')}</span></div>
+                </div>
+              </div>
+
+              {/* Items Table */}
+              <table className="w-full text-xs text-left border border-slate-300">
+                <thead className="bg-slate-100 font-bold border-b border-slate-300">
+                  <tr>
+                    <th className="p-2.5">{t('reports.produceDescription')}</th>
+                    <th className="p-2.5 text-center">{t('reports.bagsCrates')}</th>
+                    <th className="p-2.5 text-right">{t('reports.rateBag')}</th>
+                    <th className="p-2.5 text-right">{t('reports.produceAmount')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="border-b border-slate-200">
+                    <td className="p-2.5 font-bold text-slate-900">{selectedPurcha.commodity_name || t('reports.produce')}</td>
+                    <td className="p-2.5 text-center font-bold font-mono">{selectedPurcha.quantity}</td>
+                    <td className="p-2.5 text-right font-mono">₹{parseFloat(selectedPurcha.rate || 0).toLocaleString()}</td>
+                    <td className="p-2.5 text-right font-mono font-bold text-slate-900">₹{selectedPurcha.gross?.toLocaleString()}</td>
+                  </tr>
+                  <tr className="text-slate-600 bg-slate-50/50">
+                    <td colSpan="3" className="px-2.5 py-1 text-right font-medium">{t('reports.buyerDamiAtPct', { pct: formatPct(selectedPurcha.damiRate) })}</td>
+                    <td className="px-2.5 py-1 text-right font-mono font-bold text-slate-900">₹{selectedPurcha.dami?.toLocaleString()}</td>
+                  </tr>
+                  <tr className="text-slate-600 bg-slate-50/50">
+                    <td colSpan="3" className="px-2.5 py-1 text-right font-medium">{t('reports.loadingPalledariAtRate', { amount: formatRupees(rates.loadingPalledariPerUnit) })}</td>
+                    <td className="px-2.5 py-1 text-right font-mono font-bold text-slate-900">₹{selectedPurcha.loading?.toLocaleString()}</td>
+                  </tr>
+                  <tr className="border-t-2 border-slate-900 bg-purple-50 font-black text-purple-950 text-sm">
+                    <td colSpan="3" className="p-3 text-right uppercase tracking-wide">{t('reports.totalNetPayable')}</td>
+                    <td className="p-3 text-right font-mono text-base font-black text-purple-900">
+                      ₹{selectedPurcha.netBill?.toLocaleString()}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              {/* Disclaimers & Signatures */}
+              <div className="text-[10px] text-slate-600 leading-relaxed bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                <b>{t('reports.statutoryNotice')}</b> {t('reports.paymentTermsNotice', { days: rates.creditDays, pct: formatPct(rates.interestAnnualPct) })}
+              </div>
+
+              <div className="pt-4 border-t-2 border-slate-300 flex justify-between text-xs font-bold text-slate-600">
+                <div>{t('reports.buyerConsigneeSignature')}</div>
+                <div>{t('reports.text3')} {tenant?.firm_name} {t('reports.munshiStamp')}</div>
+              </div>
+            </div>
+          ) : (
+            /* FORMAT 2: THERMAL 80MM POS RECEIPT */
+            <div className="max-w-sm mx-auto space-y-3 font-mono text-xs text-slate-900 p-4 border border-dashed border-slate-300 rounded-2xl bg-white print:border-none print:p-0">
+              <div className="text-center space-y-0.5 border-b pb-2">
+                <div className="font-black text-base uppercase">{tenant?.firm_name}</div>
+                <div className="text-[10px] text-slate-600">{tenant?.mandi_name} {t('reports.shop')} {tenant?.shop_no}</div>
+                <div className="text-[10px] text-slate-500">{t('reports.lic')} {tenant?.apmc_license_no} {t('reports.ph')} {tenant?.phone}</div>
+                <div className="text-[11px] font-black uppercase mt-1 bg-slate-100 py-0.5 rounded">
+                  {t('reports.buyerPurcha')}
+                </div>
+              </div>
+
+              <div className="space-y-1 text-[11px]">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">{t('reports.purchaNo')}</span>
+                  <span className="font-bold">{selectedPurcha.sale_code || selectedPurcha.id}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">{t('reports.dateTime2')}</span>
+                  <span>{selectedPurcha.dateFormatted || t('common.today')} {selectedPurcha.time || ''}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">{t('reports.buyerName')}</span>
+                  <span className="font-black text-slate-900">{selectedPurcha.buyer_name}</span>
+                </div>
+                {selectedPurcha.buyer_contact && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">{t('reports.buyerPhone')}</span>
+                    <span>{selectedPurcha.buyer_contact}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span className="text-slate-500">{t('reports.farmerLot2')}</span>
+                  <span>{selectedPurcha.farmer_name || t('reports.kisan')} ({selectedPurcha.lot_id || t('reports.lot2')})</span>
+                </div>
+              </div>
+
+              <table className="w-full text-[11px] border-t border-b border-dashed border-slate-400 py-1 my-2">
+                <thead>
+                  <tr className="border-b border-dashed border-slate-300 text-slate-500">
+                    <th className="py-1 text-left">{t('reports.item')}</th>
+                    <th className="py-1 text-center">{t('reports.qty')}</th>
+                    <th className="py-1 text-right">{t('reports.rate')}</th>
+                    <th className="py-1 text-right">{t('reports.total')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="py-1 font-bold">{selectedPurcha.commodity_name || t('reports.produce')}</td>
+                    <td className="py-1 text-center font-bold">{selectedPurcha.quantity}</td>
+                    <td className="py-1 text-right font-mono">₹{parseFloat(selectedPurcha.rate || 0).toLocaleString()}</td>
+                    <td className="py-1 text-right font-mono font-bold">₹{selectedPurcha.gross?.toLocaleString()}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div className="space-y-1 text-[11px]">
+                <div className="flex justify-between">
+                  <span className="text-slate-600">{t('reports.produceValue')}</span>
+                  <span className="font-bold">₹{selectedPurcha.gross?.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>{t('reports.buyerDamiAtPct', { pct: formatPct(selectedPurcha.damiRate) })}</span>
+                  <span>₹{selectedPurcha.dami?.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>{t('reports.loadingPalledariAtRate', { amount: formatRupees(rates.loadingPalledariPerUnit) })}</span>
+                  <span>₹{selectedPurcha.loading?.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between font-black text-sm border-t border-slate-900 pt-1">
+                  <span>{t('reports.totalPayable')}</span>
+                  <span className="text-purple-900">₹{selectedPurcha.netBill?.toLocaleString()}</span>
+                </div>
+              </div>
+
+              <div className="text-[9px] text-slate-500 leading-tight pt-1 border-t border-dashed border-slate-300">
+                {t('reports.paymentTermsShort', { days: rates.creditDays, pct: formatPct(rates.interestAnnualPct) })}
+              </div>
+
+              <div className="flex justify-between pt-4 text-[10px] text-slate-600">
+                <div>{t('reports.buyerSignature')}</div>
+                <div>{t('reports.munshiSignature')}</div>
+              </div>
+            </div>
+          )}
+
+          {/* Modal Bottom Close */}
+          <div className="flex justify-end pt-3 border-t print:hidden">
+            <button
+              onClick={() => setSelectedPurcha(null)}
+              className="px-5 py-2 border border-slate-300 hover:bg-slate-50 rounded-xl font-bold text-xs text-slate-700 cursor-pointer"
+            >
+              {t('common.close')}
+            </button>
+          </div>
+        </Modal>
       )}
     </div>
   );

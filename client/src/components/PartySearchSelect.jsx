@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { Search, Plus, UserPlus, X, Check, User, Phone, MapPin } from 'lucide-react';
+import Modal from './Modal';
 import API from '../api';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -285,16 +285,14 @@ export default function PartySearchSelect({
         </div>
       )}
 
-      {/* Inline Quick Add Party Modal (Rendered via Portal to avoid nested <form> bugs) */}
-      {showAddModal && createPortal(
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setShowAddModal(false)}
+      {/* Inline Quick Add Party Modal (Modal renders in a portal, so it never nests inside a parent <form>) */}
+      {showAddModal && (
+        <Modal
+          onClose={() => setShowAddModal(false)}
+          closeOnBackdrop
+          zIndex={100}
+          className="max-w-md rounded-xl overflow-hidden border border-gray-100"
         >
-          <div
-            className="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-gray-100 animate-in fade-in zoom-in-95"
-            onClick={(e) => e.stopPropagation()}
-          >
             <div className="bg-emerald-600 px-4 py-3 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <UserPlus className="w-5 h-5" />
@@ -468,9 +466,7 @@ export default function PartySearchSelect({
                 </button>
               </div>
             </div>
-          </div>
-        </div>,
-        document.body
+        </Modal>
       )}
     </div>
   );
