@@ -4,24 +4,9 @@ const bcrypt = require('bcryptjs');
 const { query, queryOne, run } = require('../database/db');
 const { authenticate } = require('../middleware/auth');
 const { sanitizeSafeUrl, sendSafeError } = require('../middleware/security');
-
-async function verifyTenantAccess(req, targetTenantId, { requireAdmin = false } = {}) {
-  const tenant = await queryOne(`SELECT * FROM tenants WHERE id = ?`, [targetTenantId]);
-  if (!tenant) {
-    return { allowed: false, status: 404, error: 'Agency not found.' };
-  }
-  if (req.user.role === 'super_admin') {
-    return { allowed: true, tenant };
-  }
-  const isMemberOrOwner = req.user.tenantId === targetTenantId || tenant.owner_user_id === req.user.id;
-  if (!isMemberOrOwner) {
-    return { allowed: false, status: 403, error: 'Access denied: You do not own this agency workspace.' };
-  }
-  if (requireAdmin && req.user.role !== 'shop_admin') {
-    return { allowed: false, status: 403, error: 'Unauthorized: Only Agency Admins can perform this action.' };
-  }
-  return { allowed: true, tenant };
-}
+const { verifyTenantAccess } = require('../utils/tenantAccess');
+const { quotePlan } = require('../utils/plans');
+const { applySubscription } = require('../utils/subscription');
 
 // 1. List Accessible Tenants for Current User (Strict Multi-Tenant Isolation)
 router.get('/', authenticate, async (req, res) => {
@@ -278,63 +263,34 @@ router.delete('/:id/team/:userId', authenticate, async (req, res) => {
   }
 });
 
-// 7. Subscribe / Upgrade Plan (Strictly Agency Admin or Super Admin of that tenant)
+// 7. Switch plan without online payment.
+// Agency admins may only move to the Free plan here; paid plans are activated
+// by /api/payments after Razorpay confirms the payment. Super admins may set any plan.
 router.post('/:id/subscribe', authenticate, async (req, res) => {
   try {
     const tenantId = req.params.id;
     const access = await verifyTenantAccess(req, tenantId, { requireAdmin: true });
     if (!access.allowed) return res.status(access.status).json({ error: access.error });
 
-    const { plan, billingCycle, paymentMethod } = req.body;
-
-    const validPlans = {
-      'Free': { monthly: 0, yearly: 0, label: 'Free / Trial Tier' },
-      'Starter': { monthly: 999, yearly: 9999, label: 'Arhat Starter Tier' },
-      'Pro': { monthly: 2499, yearly: 24999, label: 'Arhat Pro Professional Tier' },
-      'Enterprise': { monthly: 5999, yearly: 59999, label: 'Mandi Enterprise Multi-Shop Tier' }
-    };
-
-    const targetPlan = validPlans[plan] ? plan : 'Pro';
-    const cycle = billingCycle === 'yearly' ? 'yearly' : 'monthly';
-    const price = validPlans[targetPlan][cycle];
-    const taxAmount = Math.round(price * 0.18);
-    const totalAmount = price + taxAmount;
-
-    const durationDays = cycle === 'yearly' ? 365 : 30;
-    const expiryDate = new Date();
-    expiryDate.setDate(expiryDate.getDate() + durationDays);
-    const validUntilStr = expiryDate.toISOString().split('T')[0];
-    const invoiceNo = `INV-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
-
-    const existing = await queryOne(`SELECT id FROM subscriptions WHERE tenant_id = ?`, [tenantId]);
-    if (existing) {
-      await run(`
-        UPDATE subscriptions SET
-          plan = ?,
-          status = 'Active',
-          valid_until = ?,
-          price = ?,
-          billing_cycle = ?,
-          amount_paid = ?,
-          payment_method = ?
-        WHERE tenant_id = ?
-      `, [targetPlan, validUntilStr, totalAmount, cycle, totalAmount, paymentMethod || 'UPI', tenantId]);
-    } else {
-      await run(`
-        INSERT INTO subscriptions (id, tenant_id, plan, status, valid_until, price, billing_cycle, amount_paid, payment_method)
-        VALUES (?, ?, ?, 'Active', ?, ?, ?, ?, ?)
-      `, ['SUB-' + Date.now(), tenantId, targetPlan, validUntilStr, totalAmount, cycle, totalAmount, paymentMethod || 'UPI']);
+    const quote = quotePlan(req.body.plan, req.body.billingCycle);
+    if (!quote) {
+      return res.status(400).json({ error: 'Invalid subscription plan.' });
+    }
+    if (quote.total > 0 && req.user.role !== 'super_admin') {
+      return res.status(402).json({ error: 'Payment is required for this plan. Please pay online to activate it.', code: 'PAYMENT_REQUIRED' });
     }
 
+    const paymentMethod = quote.total > 0 ? 'ADMIN' : 'FREE';
+    const validUntil = await applySubscription(tenantId, quote, { paymentMethod, amountPaid: 0 });
+
     res.json({
-      message: `Congratulations! Plan successfully upgraded to ${targetPlan} (${cycle})!`,
-      plan: targetPlan,
-      billingCycle: cycle,
+      message: `Plan changed to ${quote.plan} (${quote.billingCycle}).`,
+      plan: quote.plan,
+      billingCycle: quote.billingCycle,
       status: 'Active',
-      validUntil: validUntilStr,
-      amountPaid: totalAmount,
-      invoiceNo,
-      paymentMethod: paymentMethod || 'UPI'
+      validUntil,
+      amountPaid: 0,
+      paymentMethod
     });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to process plan subscription.');

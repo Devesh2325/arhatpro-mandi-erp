@@ -6,7 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { unitLabel } from '../i18n/units';
 import { HINDI_NAME_EXAMPLES } from '../constants/examples';
-import { PLAN_PRICES, ANNUAL_SAVING_PCT } from '../constants/plans';
+import { PLAN_PRICES, ANNUAL_SAVING_PCT, GST_PCT, quotePlan } from '../constants/plans';
+import { openRazorpayCheckout } from '../utils/razorpay';
 import { getTenantRates } from '../utils/rates';
 import Modal from '../components/Modal';
 
@@ -87,8 +88,12 @@ export default function Settings() {
   const [billingCycle, setBillingCycle] = useState('monthly'); // 'monthly' | 'annual'
   const [showBuyPlanModal, setShowBuyPlanModal] = useState(false);
   const [selectedPlanForBuy, setSelectedPlanForBuy] = useState(null);
-  const [paymentMethod, setPaymentMethod] = useState('UPI');
   const [subscribing, setSubscribing] = useState(false);
+  // 'idle' | 'opening' (creating order / loading Razorpay) | 'paying' (Razorpay window open) | 'confirming'
+  const [checkoutStage, setCheckoutStage] = useState('idle');
+  const [checkoutError, setCheckoutError] = useState('');
+  const [paymentConfig, setPaymentConfig] = useState(null);
+  const [paymentHistory, setPaymentHistory] = useState([]);
 
   // Audit Logs State
   const [auditLogs, setAuditLogs] = useState([]);
@@ -707,33 +712,114 @@ export default function Settings() {
     }
   ];
 
+  // SQLite gives "YYYY-MM-DD HH:MM:SS" (UTC, no zone); Postgres gives ISO with a zone
+  const formatPaymentDate = (value) => {
+    if (!value) return '-';
+    const s = String(value);
+    const d = new Date(/[zZ]$|[+-]\d\d:?\d\d$/.test(s) ? s : s.replace(' ', 'T') + 'Z');
+    return isNaN(d.getTime()) ? '-' : d.toLocaleDateString('en-IN');
+  };
+
+  const loadPaymentData = async () => {
+    if (!tenant?.id) return;
+    try {
+      const [config, history] = await Promise.all([
+        api.getPaymentConfig(),
+        api.getPaymentHistory(tenant.id)
+      ]);
+      setPaymentConfig(config);
+      setPaymentHistory(Array.isArray(history) ? history : []);
+    } catch {
+      setPaymentConfig({ enabled: false });
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'PLANS') loadPaymentData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, tenant?.id]);
+
   const handleOpenBuyPlan = (plan) => {
     setSelectedPlanForBuy(plan);
+    setCheckoutError('');
+    setCheckoutStage('idle');
     setShowBuyPlanModal(true);
+  };
+
+  const closeBuyPlanModal = () => {
+    if (subscribing) return; // never close while a payment is being confirmed
+    setShowBuyPlanModal(false);
   };
 
   const handleConfirmSubscription = async (e) => {
     e.preventDefault();
     if (!tenant || !selectedPlanForBuy) return;
     setSubscribing(true);
+    setCheckoutError('');
     setMessage(null);
+
+    // Free plan: no payment
+    if (selectedPlanForBuy.priceMonthly === 0) {
+      try {
+        await api.subscribePlan(tenant.id, { plan: selectedPlanForBuy.id, billingCycle });
+        setMessage({ type: 'success', text: t('settings.freePlanSwitched') });
+        setShowBuyPlanModal(false);
+        refreshTenant();
+      } catch (err) {
+        setCheckoutError(err.message || t('errors.subscription'));
+      } finally {
+        setSubscribing(false);
+      }
+      return;
+    }
+
+    let order = null;
     try {
-      const price = billingCycle === 'annual' ? selectedPlanForBuy.priceAnnual : selectedPlanForBuy.priceMonthly;
-      const res = await api.subscribePlan(tenant.id, {
-        plan: selectedPlanForBuy.id,
-        billingCycle,
-        paymentMethod,
-        amountPaid: price
-      });
+      setCheckoutStage('opening');
+      order = await api.createPaymentOrder(tenant.id, selectedPlanForBuy.id, billingCycle);
+
+      setCheckoutStage('paying');
+      const response = await openRazorpayCheckout(
+        {
+          key: order.keyId,
+          order_id: order.orderId,
+          amount: order.amount,
+          currency: order.currency,
+          name: 'ArhatPro Mandi ERP',
+          description: `${selectedPlanForBuy.name} · ${t(billingCycle === 'annual' ? 'settings.annual' : 'settings.monthly')}`,
+          prefill: order.prefill,
+          notes: { firm: order.firmName || '' },
+          theme: { color: '#047857' }
+        },
+        {
+          onFailedAttempt: (err) => {
+            setCheckoutError(t('settings.paymentFailedAttempt', { reason: err.description || err.reason || t('settings.paymentDeclined') }));
+            api.reportPaymentFailed(order.orderId, err.description || err.reason).catch(() => {});
+          }
+        }
+      );
+
+      setCheckoutStage('confirming');
+      setCheckoutError('');
+      const result = await api.verifyPayment(response);
+      const p = result.payment || {};
       setMessage({
         type: 'success',
-        text: t('settings.congratulationsSuccessfullySubscribedInvoice', { name: selectedPlanForBuy.name, billingCycle: billingCycle.toUpperCase(), value: res.invoiceNo || 'INV-' + Date.now().toString().slice(-4) })
+        text: t('settings.paymentSuccess', { name: selectedPlanForBuy.name, date: p.validUntil || '-', invoice: p.invoiceNo || '-' })
       });
       setShowBuyPlanModal(false);
       refreshTenant();
+      loadPaymentData();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || t('errors.subscription') });
+      if (err.cancelled) {
+        setCheckoutError(t('settings.paymentCancelled'));
+        if (order) api.reportPaymentFailed(order.orderId, 'Cancelled by user').catch(() => {});
+      } else {
+        setCheckoutError(err.message || t('errors.subscription'));
+      }
+      loadPaymentData();
     } finally {
+      setCheckoutStage('idle');
       setSubscribing(false);
     }
   };
@@ -2221,6 +2307,9 @@ export default function Settings() {
                         </span>
                         <span className="text-slate-400 text-xs font-medium">{period}</span>
                       </div>
+                      {price > 0 && (
+                        <p className="text-[10px] text-slate-400 font-medium">{t('settings.plusGst', { pct: GST_PCT })}</p>
+                      )}
                       {billingCycle === 'annual' && plan.priceMonthly > 0 && (
                         <p className="text-[10px] text-emerald-600 font-bold mt-0.5">
                           {t('settings.equivalent')}{Math.round(price / 12).toLocaleString('en-IN')}{t('settings.mo2MonthsFree')}
@@ -2268,6 +2357,52 @@ export default function Settings() {
                 </div>
               );
             })}
+          </div>
+
+          {/* Payment History */}
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 text-xs space-y-3">
+            <h3 className="font-black text-slate-900 text-sm flex items-center gap-2">
+              <Receipt className="w-4 h-4 text-emerald-700" /> {t('settings.paymentHistory')}
+            </h3>
+            {paymentHistory.length === 0 ? (
+              <p className="text-slate-500">{t('settings.noPaymentsYet')}</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                      <th className="py-2 pr-3 font-black">{t('settings.phDate')}</th>
+                      <th className="py-2 pr-3 font-black">{t('settings.phPlan')}</th>
+                      <th className="py-2 pr-3 font-black text-right">{t('settings.phAmount')}</th>
+                      <th className="py-2 pr-3 font-black">{t('settings.phStatus')}</th>
+                      <th className="py-2 font-black">{t('settings.phInvoice')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paymentHistory.map((p) => (
+                      <tr key={p.id} className="border-b border-slate-100 last:border-0">
+                        <td className="py-2 pr-3 whitespace-nowrap text-slate-600">
+                          {formatPaymentDate(p.paidAt || p.createdAt)}
+                        </td>
+                        <td className="py-2 pr-3 font-bold text-slate-800 whitespace-nowrap">
+                          {p.plan} · {t(p.billingCycle === 'annual' ? 'settings.annual' : 'settings.monthly')}
+                          {p.testMode && <span className="ml-1.5 text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">{t('settings.testBadge')}</span>}
+                        </td>
+                        <td className="py-2 pr-3 text-right font-mono font-bold">₹{Number(p.amount).toLocaleString('en-IN')}</td>
+                        <td className="py-2 pr-3">
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                            p.status === 'paid' ? 'bg-emerald-100 text-emerald-800' : p.status === 'failed' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'
+                          }`}>
+                            {t(`settings.payStatus_${['paid', 'failed'].includes(p.status) ? p.status : 'created'}`)}
+                          </span>
+                        </td>
+                        <td className="py-2 font-mono text-slate-600">{p.invoiceNo || '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -3866,7 +4001,7 @@ export default function Settings() {
 
       {/* ================= MODAL: BUY PLAN / CHECKOUT ================= */}
       {showBuyPlanModal && selectedPlanForBuy && (
-        <Modal onClose={() => setShowBuyPlanModal(false)} className="rounded-3xl max-w-lg p-6 space-y-4">
+        <Modal onClose={closeBuyPlanModal} className="rounded-3xl max-w-lg p-6 space-y-4">
           <div className="flex justify-between items-center border-b pb-3">
             <div>
               <span className="text-[10px] font-black uppercase text-emerald-600 tracking-wider">{t('settings.checkoutBuyPlan')}</span>
@@ -3875,7 +4010,7 @@ export default function Settings() {
                 {t('settings.upgrade')} {selectedPlanForBuy.name}
               </h3>
             </div>
-            <button onClick={() => setShowBuyPlanModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
+            <button onClick={closeBuyPlanModal} disabled={subscribing} aria-label={t('common.close')} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer disabled:opacity-40">✕</button>
           </div>
 
           <form onSubmit={handleConfirmSubscription} className="space-y-4 text-xs">
@@ -3908,75 +4043,98 @@ export default function Settings() {
                   </button>
                 </div>
               </div>
-              <div className="flex justify-between items-center pt-2 border-t border-slate-200">
-                <span className="font-black text-slate-900 text-sm">{t('settings.totalPayable')}</span>
-                <span className="font-black text-emerald-700 text-lg">
-                  ₹{(billingCycle === 'annual' ? selectedPlanForBuy.priceAnnual : selectedPlanForBuy.priceMonthly).toLocaleString('en-IN')}
-                </span>
-              </div>
-            </div>
-
-            {/* Payment Method Selector */}
-            <div>
-              <label className="font-bold text-slate-700 block mb-2">{t('settings.selectPaymentMethod')}</label>
-              <div className="grid grid-cols-2 gap-2">
-                {[
-                  { id: 'UPI', label: t('settings.payMethod_UPI'), desc: t('settings.payMethodDesc_UPI'), icon: '📱' },
-                  { id: 'NETBANKING', label: t('settings.payMethod_NETBANKING'), desc: t('settings.payMethodDesc_NETBANKING'), icon: '🏛️' },
-                  { id: 'CARD', label: t('settings.payMethod_CARD'), desc: t('settings.payMethodDesc_CARD'), icon: '💳' },
-                  { id: 'OFFLINE', label: t('settings.payMethod_OFFLINE'), desc: t('settings.payMethodDesc_OFFLINE'), icon: '📝' }
-                ].map(pm => (
-                  <div
-                    key={pm.id}
-                    onClick={() => setPaymentMethod(pm.id)}
-                    className={`p-3 rounded-2xl border cursor-pointer transition-all ${
-                        paymentMethod === pm.id
-                          ? 'border-emerald-600 bg-emerald-50/50 shadow-xs ring-1 ring-emerald-500'
-                          : 'border-slate-200 hover:border-slate-300'
-                      }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg">{pm.icon}</span>
-                      <div>
-                        <p className="font-bold text-slate-900 text-[11px] leading-tight">{pm.label}</p>
-                        <p className="text-[10px] text-slate-500">{pm.desc}</p>
-                      </div>
+              {(() => {
+                const q = quotePlan(selectedPlanForBuy.id, billingCycle);
+                if (!q || q.total === 0) {
+                  return (
+                    <div className="flex justify-between items-center pt-2 border-t border-slate-200">
+                      <span className="font-black text-slate-900 text-sm">{t('settings.totalPayable')}</span>
+                      <span className="font-black text-emerald-700 text-lg">₹0</span>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  );
+                }
+                return (
+                  <>
+                    <div className="flex justify-between items-center pt-2 border-t border-slate-200 text-slate-600">
+                      <span className="font-bold">{t('settings.planPrice')}</span>
+                      <span className="font-mono font-bold">₹{q.base.toLocaleString('en-IN')}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-slate-600">
+                      <span className="font-bold">{t('settings.gstPct', { pct: GST_PCT })}</span>
+                      <span className="font-mono font-bold">₹{q.tax.toLocaleString('en-IN')}</span>
+                    </div>
+                    <div className="flex justify-between items-center pt-2 border-t border-slate-200">
+                      <span className="font-black text-slate-900 text-sm">{t('settings.totalPayable')}</span>
+                      <span className="font-black text-emerald-700 text-lg">₹{q.total.toLocaleString('en-IN')}</span>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
 
-            {/* Payment Gateway Sandbox Note */}
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-[11px] text-amber-900 space-y-1">
-              <p className="font-bold flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                {t('settings.instantActivationDemoFlow')}
-              </p>
-              <p className="text-amber-800 text-[10px] leading-relaxed">
-                {t('settings.razorpayCashfreeMandiPgIntegration')}
-              </p>
-            </div>
+            {/* Payment gateway status */}
+            {selectedPlanForBuy.priceMonthly > 0 && (
+              paymentConfig && !paymentConfig.enabled ? (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-[11px] text-rose-900 flex gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <p>{t('settings.paymentsNotConfigured')}</p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl text-[11px] text-slate-700 flex gap-2">
+                    <CreditCard className="w-4 h-4 text-emerald-700 shrink-0" />
+                    <p>{t('settings.razorpayMethodsNote')}</p>
+                  </div>
+                  {paymentConfig?.testMode && (
+                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-[11px] text-amber-900 space-y-1">
+                      <p className="font-black flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                        {t('settings.razorpayTestMode')}
+                      </p>
+                      <p className="text-amber-800 text-[10px] leading-relaxed">{t('settings.razorpayTestHint')}</p>
+                    </div>
+                  )}
+                </div>
+              )
+            )}
+
+            {checkoutError && (
+              <div role="alert" className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-[11px] font-bold flex gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{checkoutError}</span>
+              </div>
+            )}
 
             {/* Action Buttons */}
             <div className="flex gap-2 pt-2 border-t">
               <button
                 type="submit"
-                disabled={subscribing}
-                className="flex-1 py-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
+                disabled={subscribing || (selectedPlanForBuy.priceMonthly > 0 && (!paymentConfig || !paymentConfig.enabled))}
+                className="flex-1 py-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
-                {subscribing ? (
+                {checkoutStage === 'opening' ? (
+                  <span>{t('settings.openingPayment')}</span>
+                ) : checkoutStage === 'paying' ? (
+                  <span>{t('settings.completePaymentInWindow')}</span>
+                ) : checkoutStage === 'confirming' ? (
+                  <span>{t('settings.confirmingPayment')}</span>
+                ) : subscribing ? (
                   <span>{t('settings.activatingSubscription')}</span>
-                ) : (
+                ) : selectedPlanForBuy.priceMonthly === 0 ? (
                   <>
                     <Crown className="w-4 h-4" />
-                    {t('settings.confirmActivatePlan')}
+                    {t('settings.switchToFreePlan')}
+                  </>
+                ) : (
+                  <>
+                    <CreditCard className="w-4 h-4" />
+                    {t('settings.payAmountSecurely', { amount: (quotePlan(selectedPlanForBuy.id, billingCycle)?.total || 0).toLocaleString('en-IN') })}
                   </>
                 )}
               </button>
               <button
                 type="button"
-                onClick={() => setShowBuyPlanModal(false)}
+                onClick={closeBuyPlanModal}
                 disabled={subscribing}
                 className="px-4 py-3 border border-slate-300 rounded-xl font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >

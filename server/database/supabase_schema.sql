@@ -244,6 +244,30 @@ CREATE TABLE IF NOT EXISTS demo_leads (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Online plan payments (Razorpay): one row per checkout order
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  user_id TEXT,
+  plan TEXT NOT NULL,
+  billing_cycle TEXT NOT NULL,
+  base_amount NUMERIC NOT NULL,
+  tax_amount NUMERIC NOT NULL,
+  amount NUMERIC NOT NULL,
+  currency TEXT DEFAULT 'INR',
+  gateway TEXT DEFAULT 'razorpay',
+  test_mode INTEGER DEFAULT 0,
+  razorpay_order_id TEXT UNIQUE,
+  razorpay_payment_id TEXT,
+  status TEXT DEFAULT 'created',
+  invoice_no TEXT,
+  valid_until TEXT,
+  error_reason TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  paid_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_payments_tenant ON payments(tenant_id);
+
 -- Create helpful indexes for ultra-fast queries
 CREATE INDEX IF NOT EXISTS idx_users_phone ON users(phone);
 CREATE INDEX IF NOT EXISTS idx_parties_tenant ON parties(tenant_id);

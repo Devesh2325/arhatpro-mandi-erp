@@ -320,6 +320,13 @@ export const API = {
   // Tenant Subscriptions
   subscribePlan: (tenantId, data) => apiRequest(`/tenants/${tenantId}/subscribe`, 'POST', data),
 
+  // Online plan payments (Razorpay)
+  getPaymentConfig: () => apiRequest('/payments/config'),
+  createPaymentOrder: (tenantId, plan, billingCycle) => apiRequest('/payments/order', 'POST', { tenantId, plan, billingCycle }),
+  verifyPayment: (response) => apiRequest('/payments/verify', 'POST', response),
+  reportPaymentFailed: (orderId, reason) => apiRequest('/payments/failed', 'POST', { orderId, reason }),
+  getPaymentHistory: (tenantId) => apiRequest(`/payments/history?tenantId=${encodeURIComponent(tenantId)}`),
+
   // Super Admin
   getAdminMetrics: async () => {
     const data = await apiRequest('/admin/metrics');

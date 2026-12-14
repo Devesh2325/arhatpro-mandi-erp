@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { query, queryOne, run } = require('../database/db');
 const { requireHiddenRole } = require('../middleware/auth');
 const { sendSafeError } = require('../middleware/security');
+const { PLAN_PRICES, normalizePlan } = require('../utils/plans');
 
 // Hide all admin endpoints behind 404 unless verified as Platform Super Admin
 router.use(requireHiddenRole('super_admin'));
@@ -55,14 +56,16 @@ router.get('/tenants', async (req, res) => {
 // 3. Update Subscription Plan
 router.put('/subscriptions/:tenantId', async (req, res) => {
   try {
-    const { plan } = req.body;
     const tenantId = req.params.tenantId;
 
-    const prices = { Monthly: 1999, Yearly: 19999, Enterprise: 49999, Starter: 999, Pro: 2499, Free: 0 };
-    if (!Object.prototype.hasOwnProperty.call(prices, plan)) {
+    // Current plans use the shared price list (monthly price); the legacy
+    // Monthly / Yearly plan names are still accepted for older agencies.
+    const LEGACY_PRICES = { Monthly: 1999, Yearly: 19999 };
+    const plan = normalizePlan(req.body.plan) || (Object.prototype.hasOwnProperty.call(LEGACY_PRICES, req.body.plan) ? req.body.plan : null);
+    if (!plan) {
       return res.status(400).json({ error: 'Invalid subscription plan.' });
     }
-    const price = prices[plan];
+    const price = PLAN_PRICES[plan] ? PLAN_PRICES[plan].monthly : LEGACY_PRICES[plan];
 
     await run(`
       UPDATE subscriptions SET plan = ?, price = ?, status = 'Active' WHERE tenant_id = ?

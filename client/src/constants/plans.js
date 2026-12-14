@@ -1,10 +1,23 @@
-// Subscription prices in rupees: one source for the landing page and Settings › Subscription.
+// Subscription prices in rupees, before GST: one source for the landing page and Settings › Subscription.
+// Mirrors server/utils/plans.js — the server computes the amount actually charged.
 export const PLAN_PRICES = {
   Free: { monthly: 0, annual: 0 },
   Starter: { monthly: 999, annual: 9999 },
   Pro: { monthly: 2499, annual: 24999 },
   Enterprise: { monthly: 4999, annual: 49999 }
 };
+
+export const GST_PCT = 18;
+
+// Price breakdown for a plan id ('Pro') and cycle ('monthly' | 'annual')
+export function quotePlan(planId, cycle) {
+  const prices = PLAN_PRICES[planId];
+  if (!prices) return null;
+  const billingCycle = cycle === 'annual' ? 'annual' : 'monthly';
+  const base = prices[billingCycle];
+  const tax = Math.round((base * GST_PCT) / 100);
+  return { plan: planId, billingCycle, base, tax, total: base + tax };
+}
 
 // Smallest saving of annual over 12 monthly payments across paid plans, rounded down,
 // so the "Save x%" badge is never more than the real discount.

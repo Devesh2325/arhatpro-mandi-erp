@@ -28,11 +28,13 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'"],
+      // Razorpay Checkout: script from checkout.razorpay.com, payment form in an api.razorpay.com frame
+      scriptSrc: ["'self'", 'https://checkout.razorpay.com'],
+      frameSrc: ["'self'", 'https://api.razorpay.com', 'https://checkout.razorpay.com'],
       styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
       imgSrc: ["'self'", 'data:', 'https:', 'blob:'],
-      connectSrc: ["'self'"],
+      connectSrc: ["'self'", 'https://api.razorpay.com', 'https://lumberjack.razorpay.com'],
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
       formAction: ["'self'"],
@@ -48,7 +50,7 @@ app.use(helmet({
 
 // Permissions Policy Header
 app.use((req, res, next) => {
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com")');
   next();
 });
 
@@ -58,7 +60,8 @@ app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 
 // 3. Body size limits & input sanitization (XSS / Prototype Pollution Defense)
-app.use(express.json({ limit: '1mb' }));
+// The exact request bytes are kept for signature checks (Razorpay webhook)
+app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 app.use(sanitizeInputMiddleware);
 
@@ -111,8 +114,10 @@ const tradeRoutes = require('./routes/trade');
 const ledgerRoutes = require('./routes/ledger');
 const adminRoutes = require('./routes/admin');
 const leadRoutes = require('./routes/leads');
+const paymentRoutes = require('./routes/payments');
 
 app.use('/api/auth', authRoutes);
+app.use('/api/payments', paymentRoutes);
 app.use('/api/tenants', tenantRoutes);
 app.use('/api/trade', tradeRoutes);
 app.use('/api/ledger', ledgerRoutes);

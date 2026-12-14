@@ -13,7 +13,9 @@ function getJwtSecret() {
   }
   const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
   if (isProd) {
-    throw new Error('CRITICAL SECURITY ERROR: JWT_SECRET environment variable is missing.');
+    const err = new Error('CRITICAL SECURITY ERROR: JWT_SECRET environment variable is missing or shorter than 16 characters.');
+    err.code = 'JWT_SECRET_MISSING';
+    throw err;
   }
   if (!ephemeralDevSecret) {
     console.warn('⚠️ JWT_SECRET not set in development env; generating ephemeral CSPRNG session secret.');

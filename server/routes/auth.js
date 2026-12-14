@@ -2,8 +2,17 @@ const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
 const { queryOne, query, run, withTransaction } = require('../database/db');
-const { authenticate, signAuthToken } = require('../middleware/auth');
+const { authenticate, signAuthToken, getJwtSecret } = require('../middleware/auth');
 const { authLimiter, signupLimiter, sendSafeError } = require('../middleware/security');
+
+// The deployment is missing its JWT_SECRET: say so plainly instead of a generic failure.
+function serverNotConfigured(res, err) {
+  console.error('[Config Error]', err.message, '-> set JWT_SECRET (32+ random characters) in the server environment and redeploy.');
+  return res.status(503).json({
+    error: 'Server setup is incomplete (JWT_SECRET is not configured). Please contact support.',
+    code: 'SERVER_NOT_CONFIGURED'
+  });
+}
 
 function isBcryptHash(val) {
   return typeof val === 'string' && /^\$2[aby]\$\d{2}\$/.test(val);
@@ -167,6 +176,9 @@ router.post('/login', authLimiter, async (req, res) => {
       }
     });
   } catch (err) {
+    if (err && err.code === 'JWT_SECRET_MISSING') {
+      return serverNotConfigured(res, err);
+    }
     return sendSafeError(res, err, 'Internal server error during authentication.');
   }
 });
@@ -206,8 +218,12 @@ router.post('/signup', signupLimiter, async (req, res) => {
     now.setDate(now.getDate() + 30);
     const validUntil = now.toISOString().split('T')[0];
 
+    // Fail before writing anything if the server cannot issue session tokens
+    getJwtSecret();
+
     // All-or-nothing: firm, subscription, owner login and starter commodities
     // are created together, so a failure never leaves a half-made account.
+    let token;
     await withTransaction(async () => {
       // Check if phone already registered (inside the transaction, so a double tap can't create two accounts)
       const existing = await queryOne(`SELECT id FROM users WHERE phone = ?`, [cleanPhone]);
@@ -306,22 +322,23 @@ router.post('/signup', signupLimiter, async (req, res) => {
           'COMM-' + uniq + '-3', tenantId
         ]);
       }
-    });
 
-    // Sign JWT
-    const token = signAuthToken(
-      {
-        id: userId,
-        name: `${proprietor.trim()} (${firmName.trim()})`,
-        email: `${cleanPhone}@mandi.in`,
-        phone: cleanPhone,
-        role: 'shop_admin',
-        roleLabel: 'Agency Owner / Partner',
-        tenantId: tenantId,
-        isImpersonating: false
-      },
-      '7d'
-    );
+      // Sign the session token inside the transaction: if it cannot be issued,
+      // nothing above is kept and the user can simply try again.
+      token = signAuthToken(
+        {
+          id: userId,
+          name: `${proprietor.trim()} (${firmName.trim()})`,
+          email: `${cleanPhone}@mandi.in`,
+          phone: cleanPhone,
+          role: 'shop_admin',
+          roleLabel: 'Agency Owner / Partner',
+          tenantId: tenantId,
+          isImpersonating: false
+        },
+        '7d'
+      );
+    });
 
     res.status(201).json({
       message: `🎉 Agency "${firmName}" created! Welcome, ${proprietor}!`,
@@ -340,6 +357,9 @@ router.post('/signup', signupLimiter, async (req, res) => {
   } catch (err) {
     if (err && err.code === 'PHONE_TAKEN') {
       return res.status(409).json({ error: `Mobile number ${normalizePhoneDigits(req.body.phone)} is already registered. Please login.` });
+    }
+    if (err && err.code === 'JWT_SECRET_MISSING') {
+      return serverNotConfigured(res, err);
     }
     return sendSafeError(res, err, 'Failed to provision agency workspace.');
   }

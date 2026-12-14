@@ -23,6 +23,9 @@ function initSqlite() {
     sqliteDb = new sqlite3.Database(dbPath);
     isPostgres = false;
     console.log(`📦 Connected to Local SQLite Database (${dbPath})`);
+    if (process.env.VERCEL) {
+      console.warn('⚠️ No working DATABASE_URL: using a temporary SQLite file in /tmp. Every serverless instance has its own copy and it is wiped on restart, so accounts and data will disappear. Set DATABASE_URL (Supabase/Postgres) in the Vercel project settings.');
+    }
     return true;
   } catch (err) {
     console.error('⚠️ SQLite is not available in this environment:', err.message);
@@ -64,20 +67,29 @@ function normalizeDdl(sql) {
     .replace(/\bPRAGMA foreign_keys = ON;?\b/gi, '');
 }
 
-// Ensure schema is auto-initialized on first execution (critical for Vercel Serverless)
+const { AsyncLocalStorage } = require('async_hooks');
+
+// Ensure schema is auto-initialized on first execution (critical for Vercel Serverless).
+// Every request waits for the one in-flight initialization; only queries issued by
+// initSchema itself (marked through initStorage) skip the wait.
 let schemaInitialized = false;
-let isInitializingSchema = false;
 let schemaInitPromise = null;
+const initStorage = new AsyncLocalStorage();
 async function ensureSchema() {
-  if (schemaInitialized || isInitializingSchema) return;
-  if (schemaInitPromise) return schemaInitPromise;
+  if (schemaInitialized || initStorage.getStore()) return;
   return initSchema();
+}
+
+// Only a broken connection (Supabase pooler "Tenant or user not found", DNS failure,
+// pooler internal error) may switch to the local SQLite fallback — never an ordinary
+// SQL error that happens to mention a "tenants" table or column.
+function isPgConnectionFailure(err) {
+  return /Tenant or user not found/i.test(err.message || '') || err.code === 'ENOTFOUND' || (err.message || '').includes('ENOTFOUND') || err.code === 'XX000';
 }
 
 // ───────────── Transactions ─────────────
 // withTransaction(fn) runs fn so that every query/queryOne/run inside it (including in
 // helpers it calls) uses one transaction: all writes commit together or none do.
-const { AsyncLocalStorage } = require('async_hooks');
 const txStorage = new AsyncLocalStorage();
 
 // SQLite has a single connection, so transactions are queued, and work outside a
@@ -153,7 +165,7 @@ async function query(sql, params = []) {
       const res = await pgPool.query(toPgSql(sql), params);
       return res.rows;
     } catch (err) {
-      if (err.message.includes('tenant') || err.message.includes('ENOTFOUND') || err.code === 'XX000') {
+      if (isPgConnectionFailure(err)) {
         const ok = initSqlite();
         if (ok) {
           isPostgres = false;
@@ -192,7 +204,7 @@ async function queryOne(sql, params = []) {
       const res = await pgPool.query(toPgSql(sql), params);
       return res.rows[0] || null;
     } catch (err) {
-      if (err.message.includes('tenant') || err.message.includes('ENOTFOUND') || err.code === 'XX000') {
+      if (isPgConnectionFailure(err)) {
         const ok = initSqlite();
         if (ok) {
           isPostgres = false;
@@ -234,7 +246,7 @@ async function run(sql, params = []) {
       const res = await pgPool.query(toPgSql(cleanSql), params);
       return { lastID: null, changes: res.rowCount };
     } catch (err) {
-      if (err.message.includes('tenant') || err.message.includes('ENOTFOUND') || err.code === 'XX000') {
+      if (isPgConnectionFailure(err)) {
         const ok = initSqlite();
         if (ok) {
           isPostgres = false;
@@ -262,10 +274,10 @@ async function run(sql, params = []) {
 
 // Initialize Relational SQL Schema
 async function initSchema() {
-  if (schemaInitialized || isInitializingSchema) return;
+  if (schemaInitialized || initStorage.getStore()) return;
+  // Concurrent callers (e.g. several requests on a cold serverless instance) share one run
   if (schemaInitPromise) return schemaInitPromise;
-  isInitializingSchema = true;
-  schemaInitPromise = (async () => {
+  schemaInitPromise = initStorage.run(true, async () => {
     try {
       await run(`PRAGMA foreign_keys = ON;`);
 
@@ -601,6 +613,31 @@ async function initSchema() {
     );
   `);
 
+  // Online plan payments (Razorpay): one row per checkout order
+  await run(`
+    CREATE TABLE IF NOT EXISTS payments (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL,
+      user_id TEXT,
+      plan TEXT NOT NULL,
+      billing_cycle TEXT NOT NULL,
+      base_amount REAL NOT NULL,
+      tax_amount REAL NOT NULL,
+      amount REAL NOT NULL,
+      currency TEXT DEFAULT 'INR',
+      gateway TEXT DEFAULT 'razorpay',
+      test_mode INTEGER DEFAULT 0,
+      razorpay_order_id TEXT UNIQUE,
+      razorpay_payment_id TEXT,
+      status TEXT DEFAULT 'created',
+      invoice_no TEXT,
+      valid_until TEXT,
+      error_reason TEXT,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      paid_at TIMESTAMP
+    );
+  `);
+
   // Safe migrations for table extensions
   const safeAlter = async (table, columnDef) => {
     try {
@@ -681,10 +718,9 @@ async function initSchema() {
       await migratePlaintextPasswords();
       schemaInitialized = true;
     } finally {
-      isInitializingSchema = false;
       schemaInitPromise = null;
     }
-  })();
+  });
   return schemaInitPromise;
 }
 
