@@ -1,11 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';
+import { useTenant } from '../context/TenantContext';
+import { getTenantRates } from '../utils/rates';
 import { Gavel, Plus, Search, Filter, ShoppingBag, User, CheckCircle, Clock, FileText, ArrowRight, X, AlertCircle, Calendar } from 'lucide-react';
 import PartySearchSelect from '../components/PartySearchSelect';
 
 export default function Sales() {
-  const { language, t } = useLanguage();
+  const { t } = useLanguage();
+  const { currentTenant, activeTenant } = useTenant();
+  const firmDamiPct = String(getTenantRates(currentTenant || activeTenant).damiPct);
   const [lots, setLots] = useState([]);
   const [parties, setParties] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -23,7 +27,7 @@ export default function Sales() {
     bags_sold: '',
     sale_rate: '',
     rate_unit: 'quintal',
-    brokerage_rate: '2.0',
+    brokerage_rate: firmDamiPct,
     payment_terms: '15_days',
     crates_issued: '',
     crates_returned: ''
@@ -58,7 +62,7 @@ export default function Sales() {
       bags_sold: lot.remaining_bags.toString(),
       sale_rate: '',
       rate_unit: lot.unit || 'quintal',
-      brokerage_rate: '2.0',
+      brokerage_rate: firmDamiPct,
       payment_terms: '15_days',
       crates_issued: lot.remaining_bags.toString(),
       crates_returned: '0'
@@ -72,7 +76,7 @@ export default function Sales() {
 
     const bagsToSell = parseInt(saleForm.bags_sold, 10);
     if (bagsToSell > selectedLotForSale.remaining_bags) {
-      setMessage({ type: 'error', text: `Cannot sell ${bagsToSell} bags. Only ${selectedLotForSale.remaining_bags} bags remaining.` });
+      setMessage({ type: 'error', text: t('sales.cannotSellBagsOnlyBags', { bagsToSell: bagsToSell, remaining_bags: selectedLotForSale.remaining_bags }) });
       return;
     }
 
@@ -92,11 +96,11 @@ export default function Sales() {
         buyer_crates_returned: parseInt(saleForm.crates_returned, 10) || 0,
         storage_location: selectedLotForSale.storage_location || ''
       });
-      setMessage({ type: 'success', text: `Successfully auctioned & recorded ${bagsToSell} bags to ${saleForm.buyer_name}!` });
+      setMessage({ type: 'success', text: t('sales.successfullyAuctionedRecordedBags', { bagsToSell: bagsToSell, buyer_name: saleForm.buyer_name }) });
       setSelectedLotForSale(null);
       loadData();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Sale execution failed.' });
+      setMessage({ type: 'error', text: err.message || t('errors.sale') });
     } finally {
       setSubmitting(false);
     }
@@ -129,10 +133,10 @@ export default function Sales() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
             <Gavel className="w-7 h-7 text-indigo-600" />
-            {t('Auction & Sales Lots', 'बोली एवं बिक्री रजिस्टर')}
+            {t('sales.auctionSalesLots')}
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            {t('Conduct live mandi auctions, split lots among multiple buyers, and issue buyer purcha slips.', 'लाइव मंडी नीलामी, कई खरीदारों में लॉट विभाजन, और खरीदार पर्चा जारी करें।')}
+            {t('sales.conductLiveMandiAuctionsSplit')}
           </p>
         </div>
       </div>
@@ -149,24 +153,24 @@ export default function Sales() {
       {/* Overview Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
-          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Live Auction Lots</span>
+          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('sales.liveAuctionLots')}</span>
           <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-2xl font-black text-indigo-600">{activeLotsCount} Lots</span>
-            <span className="text-xs text-indigo-700 font-semibold bg-indigo-50 px-2 py-0.5 rounded">Ready to Auction</span>
+            <span className="text-2xl font-black text-indigo-600">{activeLotsCount} {t('sales.lots')}</span>
+            <span className="text-xs text-indigo-700 font-semibold bg-indigo-50 px-2 py-0.5 rounded">{t('sales.readyAuction')}</span>
           </div>
         </div>
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
-          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Produce on Yard</span>
+          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('sales.produceYard')}</span>
           <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-2xl font-black text-amber-600">{totalBagsAvailable.toLocaleString()} Bags/Boxes</span>
-            <span className="text-xs text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded">Available</span>
+            <span className="text-2xl font-black text-amber-600">{totalBagsAvailable.toLocaleString()} {t('sales.bagsBoxes')}</span>
+            <span className="text-xs text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded">{t('sales.available')}</span>
           </div>
         </div>
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
-          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Buyers Network</span>
+          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('sales.buyersNetwork')}</span>
           <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-2xl font-black text-gray-900">{parties.filter(p => (p.type || p.party_type || '').toLowerCase() === 'buyer').length} Registered</span>
-            <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded">Mandi Verified</span>
+            <span className="text-2xl font-black text-gray-900">{parties.filter(p => (p.type || p.party_type || '').toLowerCase() === 'buyer').length} {t('sales.registered')}</span>
+            <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded">{t('sales.mandiVerified')}</span>
           </div>
         </div>
       </div>
@@ -177,7 +181,7 @@ export default function Sales() {
           <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Search lot number, farmer, commodity, truck..."
+            placeholder={t('sales.searchLotNumberFarmerCommodity')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
@@ -194,7 +198,7 @@ export default function Sales() {
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
               }`}
             >
-              {status === 'ALL' ? 'All Lots' : status === 'ACTIVE' ? 'Active Lots (Live)' : 'Fully Sold'}
+              {status === 'ALL' ? t('sales.allLots') : status === 'ACTIVE' ? t('sales.activeLotsLive') : t('sales.fullySold')}
             </button>
           ))}
         </div>
@@ -203,10 +207,10 @@ export default function Sales() {
       {/* Lots Grid / Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {loading ? (
-          <div className="col-span-full text-center py-12 text-gray-400">Loading auction lots...</div>
+          <div className="col-span-full text-center py-12 text-gray-400">{t('sales.loadingAuctionLots')}</div>
         ) : filteredLots.length === 0 ? (
           <div className="col-span-full text-center py-12 text-gray-400 bg-white rounded-xl border border-dashed border-gray-200">
-            No lots found matching your criteria.
+            {t('sales.noLotsFoundMatchingCriteria')}
           </div>
         ) : (
           filteredLots.map((lot) => {
@@ -227,25 +231,25 @@ export default function Sales() {
                   <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/60">
                     <div>
                       <span className="font-mono text-sm font-black text-gray-900">{lot.lot_number}</span>
-                      <span className="text-xs text-gray-400 ml-2">Truck: {lot.truck_no}</span>
+                      <span className="text-xs text-gray-400 ml-2">{t('sales.truck')} {lot.truck_no}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       {lot.inward_type === 'storage' ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-900 border border-indigo-200">
-                          ❄️ {lot.storage_location || 'Chamber'}
+                          ❄️ {lot.storage_location || t('sales.chamber')}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-200">
-                          ⚡ Direct Yard
+                          {t('sales.directYard')}
                         </span>
                       )}
                       {isSoldOut ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
-                          <CheckCircle className="w-3 h-3" /> Sold
+                          <CheckCircle className="w-3 h-3" /> {t('sales.sold')}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">
-                          <Clock className="w-3 h-3" /> Open
+                          <Clock className="w-3 h-3" /> {t('sales.open')}
                         </span>
                       )}
                     </div>
@@ -257,18 +261,18 @@ export default function Sales() {
                       <div className="text-lg font-bold text-gray-900">{lot.commodity_name}</div>
                       <div className="text-xs text-gray-500 mt-0.5 flex items-center gap-1">
                         <User className="w-3.5 h-3.5 text-gray-400" />
-                        Farmer: <span className="font-semibold text-gray-700">{lot.farmer_name}</span> ({lot.source_location || 'Local'})
+                        {t('sales.farmer')} <span className="font-semibold text-gray-700">{lot.farmer_name}</span> ({lot.source_location || t('sales.local')})
                       </div>
                     </div>
 
                     {/* Arrival Rate Tag */}
                     <div className="flex items-center justify-between text-xs bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100">
-                      <span className="text-gray-500">{t('Awak Rate:', 'आवक भाव:')}</span>
+                      <span className="text-gray-500">{t('sales.awakRate')}</span>
                       <span className="font-mono font-bold text-gray-900">
                         {Number(lot.arrival_rate) > 0 ? (
-                          <span className="text-emerald-700 font-bold">₹{Number(lot.arrival_rate).toLocaleString()}/Nag</span>
+                          <span className="text-emerald-700 font-bold">₹{Number(lot.arrival_rate).toLocaleString()}{t('sales.nag')}</span>
                         ) : (
-                          <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[11px] font-medium">{t('Kachchi Arhat (Commission)', 'कच्ची आढ़त (कमीशन)')}</span>
+                          <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[11px] font-medium">{t('sales.kachchiArhatCommission')}</span>
                         )}
                       </span>
                     </div>
@@ -276,9 +280,9 @@ export default function Sales() {
                     {/* Progress Bar */}
                     <div>
                       <div className="flex items-baseline justify-between text-xs mb-1.5">
-                        <span className="text-gray-500 font-medium">Bags Inward: <b className="text-gray-800">{lot.total_bags}</b></span>
+                        <span className="text-gray-500 font-medium">{t('sales.bagsInward')} <b className="text-gray-800">{lot.total_bags}</b></span>
                         <span className="font-bold text-indigo-600">
-                          {lot.remaining_bags} <span className="text-gray-400 font-normal">left ({100 - percentSold}%)</span>
+                          {lot.remaining_bags} <span className="text-gray-400 font-normal">{t('sales.left')}{100 - percentSold}%)</span>
                         </span>
                       </div>
                       <div className="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
@@ -294,18 +298,18 @@ export default function Sales() {
                     {/* Splits History */}
                     {lot.splits && lot.splits.length > 0 && (
                       <div className="pt-2 border-t border-gray-100 space-y-2">
-                        <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">Splits Recorded ({lot.splits.length})</div>
+                        <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('sales.splitsRecorded')}{lot.splits.length})</div>
                         <div className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
                           {lot.splits.map((s, idx) => (
                             <div
                               key={idx}
                               onClick={() => setSelectedSplitForPurcha({ ...s, lot })}
                               className="p-1.5 bg-gray-50 hover:bg-indigo-50 border border-gray-200/60 rounded-lg flex items-center justify-between text-xs cursor-pointer transition-colors"
-                              title="Click to view/print Purcha"
+                              title={t('sales.clickViewPrintPurcha')}
                             >
                               <div className="truncate pr-2">
                                 <span className="font-bold text-gray-900">{s.buyer_name}</span>
-                                <span className="text-gray-500 ml-1">({s.bags_sold} bags @ ₹{s.sale_rate})</span>
+                                <span className="text-gray-500 ml-1">({s.bags_sold} {t('sales.bags')}{s.sale_rate})</span>
                               </div>
                               <FileText className="w-3.5 h-3.5 text-indigo-600 flex-shrink-0" />
                             </div>
@@ -324,11 +328,11 @@ export default function Sales() {
                       className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-2"
                     >
                       <Gavel className="w-4 h-4" />
-                      {t('Auction / Hammer Lot', 'बोली लगाएं')}
+                      {t('sales.auctionHammerLot')}
                     </button>
                   ) : (
                     <div className="text-center text-xs font-semibold text-gray-400 py-1 flex items-center justify-center gap-1">
-                      <CheckCircle className="w-3.5 h-3.5 text-emerald-500" /> Lot Fully Sold Out
+                      <CheckCircle className="w-3.5 h-3.5 text-emerald-500" /> {t('sales.lotFullySoldOut')}
                     </div>
                   )}
                 </div>
@@ -346,8 +350,8 @@ export default function Sales() {
               <div className="flex items-center gap-2">
                 <Gavel className="w-5 h-5 text-indigo-700" />
                 <div>
-                  <h2 className="text-base font-bold text-indigo-950">{t('Record Split Auction', 'बोली विक्रय दर्ज करें')}</h2>
-                  <div className="text-xs text-indigo-700">Lot #{selectedLotForSale.lot_number} • {selectedLotForSale.commodity_name}</div>
+                  <h2 className="text-base font-bold text-indigo-950">{t('sales.recordSplitAuction')}</h2>
+                  <div className="text-xs text-indigo-700">{t('sales.lot')}{selectedLotForSale.lot_number} • {selectedLotForSale.commodity_name}</div>
                 </div>
               </div>
               <button
@@ -361,18 +365,18 @@ export default function Sales() {
             <form onSubmit={handleSaleSubmit} className="p-6 space-y-4">
               <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs flex items-center justify-between">
                 <div>
-                  <span className="text-gray-500">{t('Kisan Awak Rate:', 'किसान आवक भाव:')}</span>
+                  <span className="text-gray-500">{t('sales.kisanAwakRate')}</span>
                   <span className="font-mono font-bold text-gray-950 ml-1.5">
                     {Number(selectedLotForSale.arrival_rate) > 0 ? (
-                      <span className="text-emerald-700">₹{Number(selectedLotForSale.arrival_rate).toLocaleString()}/Nag</span>
+                      <span className="text-emerald-700">₹{Number(selectedLotForSale.arrival_rate).toLocaleString()}{t('sales.nag')}</span>
                     ) : (
-                      <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[11px]">{t('Kachchi Arhat (Commission)', 'कच्ची आढ़त (कमीशन)')}</span>
+                      <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[11px]">{t('sales.kachchiArhatCommission')}</span>
                     )}
                   </span>
                 </div>
                 <div>
-                  <span className="text-gray-500">Available:</span>
-                  <span className="font-bold text-amber-900 text-sm ml-1.5">{selectedLotForSale.remaining_bags} Bags</span>
+                  <span className="text-gray-500">{t('sales.available2')}</span>
+                  <span className="font-bold text-amber-900 text-sm ml-1.5">{selectedLotForSale.remaining_bags} {t('sales.bags2')}</span>
                 </div>
               </div>
 
@@ -380,7 +384,7 @@ export default function Sales() {
               <div>
                 <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1 flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-indigo-600" />
-                  {t('Sale Entry Date *', 'बिक्री दिनांक *')}
+                  {t('sales.saleEntryDate')}
                 </label>
                 <input
                   type="date"
@@ -395,10 +399,10 @@ export default function Sales() {
               <div>
                 <PartySearchSelect
                   partyType="Buyer"
-                  label={t('Select / Search Buyer *', 'खरीदार चुनें या खोजें *')}
+                  label={t('sales.selectSearchBuyer')}
                   required
                   value={saleForm.buyer_name}
-                  placeholder={t('Search or add buyer...', 'खरीदार खोजें या नया जोड़ें...')}
+                  placeholder={t('sales.searchAddBuyer')}
                   onChange={(name, party) => {
                     setSaleForm(prev => ({
                       ...prev,
@@ -412,7 +416,7 @@ export default function Sales() {
               {/* Bags & Rate */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Bags / Crates to Sell *</label>
+                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('sales.bagsCratesSell')}</label>
                   <input
                     type="number"
                     min="1"
@@ -424,13 +428,13 @@ export default function Sales() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('Hammer Rate (₹) *', 'नीलामी भाव (₹) *')}</label>
+                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('sales.hammerRate')}</label>
                   <input
                     type="number"
                     step="0.01"
                     min="1"
                     required
-                    placeholder="₹ Rate"
+                    placeholder={t('sales.rate')}
                     value={saleForm.sale_rate}
                     onChange={(e) => setSaleForm({ ...saleForm, sale_rate: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-bold font-mono focus:ring-2 focus:ring-indigo-500 outline-none"
@@ -441,7 +445,7 @@ export default function Sales() {
               {/* Brokerage & Terms */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Brokerage / Dami %</label>
+                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('sales.brokerageDami')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -451,16 +455,16 @@ export default function Sales() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Payment Term</label>
+                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('sales.paymentTerm')}</label>
                   <select
                     value={saleForm.payment_terms}
                     onChange={(e) => setSaleForm({ ...saleForm, payment_terms: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-medium"
                   >
-                    <option value="immediate">Immediate Cash</option>
-                    <option value="7_days">7 Days Credit</option>
-                    <option value="15_days">15 Days Standard</option>
-                    <option value="30_days">30 Days Credit</option>
+                    <option value="immediate">{t('sales.immediateCash')}</option>
+                    <option value="7_days">{t('sales.n7DaysCredit')}</option>
+                    <option value="15_days">{t('sales.n15DaysStandard')}</option>
+                    <option value="30_days">{t('sales.n30DaysCredit')}</option>
                   </select>
                 </div>
               </div>
@@ -468,12 +472,12 @@ export default function Sales() {
               {/* Buyer Crate Dispatch & Return Tracking */}
               <div className="bg-amber-50/70 p-3 rounded-xl border border-amber-200 space-y-1.5">
                 <span className="text-[11px] font-bold text-amber-950 block">
-                  📦 {t('Buyer Crate Dispatch & Return', 'खरीदार क्रेट निकासी व वापसी हिसाब')}
+                  📦 {t('sales.buyerCrateDispatchReturn')}
                 </span>
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
                     <label className="block text-[10px] font-bold text-slate-700 mb-0.5">
-                      {t('Crates Issued to Buyer', 'निकासी क्रेट')}
+                      {t('sales.cratesIssuedBuyer')}
                     </label>
                     <input
                       type="number"
@@ -485,7 +489,7 @@ export default function Sales() {
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-slate-700 mb-0.5">
-                      {t('Empty Crates Returned', 'वापस प्राप्त क्रेट')}
+                      {t('sales.emptyCratesReturned')}
                     </label>
                     <input
                       type="number"
@@ -501,26 +505,26 @@ export default function Sales() {
               {/* Live Calculation Preview */}
               <div className="bg-gray-50 p-3.5 rounded-xl border border-gray-200 text-xs space-y-1.5">
                 <div className="flex justify-between text-gray-600">
-                  <span>Gross Produce Value:</span>
+                  <span>{t('sales.grossProduceValue')}</span>
                   <span className="font-mono font-bold">₹{calcGross.toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between text-gray-600">
-                  <span>Brokerage / Dami ({saleForm.brokerage_rate}%):</span>
+                  <span>{t('sales.brokerageDami2')}{saleForm.brokerage_rate}%):</span>
                   <span className="font-mono font-bold">₹{calcBrokerage.toFixed(2)}</span>
                 </div>
                 {Number(selectedLotForSale.arrival_rate) > 0 && parseFloat(saleForm.sale_rate) > 0 && (
                   <div className="flex justify-between text-xs pt-1 border-t border-dashed border-gray-300">
-                    <span className="text-emerald-900 font-semibold">{t('Trading Margin:', 'व्यापारिक मुनाफा:')}</span>
+                    <span className="text-emerald-900 font-semibold">{t('sales.tradingMargin')}</span>
                     <span className={`font-mono font-black ${parseFloat(saleForm.sale_rate) >= Number(selectedLotForSale.arrival_rate) ? 'text-emerald-700' : 'text-rose-600'}`}>
                       ₹{((parseFloat(saleForm.sale_rate) - Number(selectedLotForSale.arrival_rate)) * (parseFloat(saleForm.bags_sold) || 0)).toLocaleString()} 
                       <span className="text-[11px] font-normal ml-1">
-                        (₹{(parseFloat(saleForm.sale_rate) - Number(selectedLotForSale.arrival_rate)).toFixed(2)}/Nag)
+                        (₹{(parseFloat(saleForm.sale_rate) - Number(selectedLotForSale.arrival_rate)).toFixed(2)}{t('sales.nag2')}
                       </span>
                     </span>
                   </div>
                 )}
                 <div className="flex justify-between text-indigo-950 font-bold text-sm pt-1 border-t border-gray-200">
-                  <span>Net Buyer Bill (Receivable):</span>
+                  <span>{t('sales.netBuyerBillReceivable')}</span>
                   <span className="font-mono text-indigo-600 font-black">₹{calcTotalReceivable.toFixed(2)}</span>
                 </div>
               </div>
@@ -532,14 +536,14 @@ export default function Sales() {
                   onClick={() => setSelectedLotForSale(null)}
                   className="px-4 py-2 border border-gray-300 text-gray-700 font-medium rounded-lg text-sm hover:bg-gray-50"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-sm shadow-sm transition-colors disabled:opacity-50 flex items-center gap-2"
                 >
-                  {submitting ? 'Executing Auction...' : 'Confirm Hammer & Create Purcha'}
+                  {submitting ? t('sales.executingAuction') : t('sales.confirmHammerCreatePurcha')}
                 </button>
               </div>
             </form>
@@ -553,21 +557,21 @@ export default function Sales() {
           <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-gray-200 overflow-hidden flex flex-col">
             <div className="p-6 space-y-4 print:p-0">
               <div className="text-center border-b pb-3">
-                <div className="text-xl font-black text-gray-900 uppercase">{t('MANDI BUYER PURCHA', 'मंडी खरीदार कच्चा पर्चा')}</div>
-                <div className="text-xs text-gray-500">APMC Authorized Trading Voucher</div>
+                <div className="text-xl font-black text-gray-900 uppercase">{t('sales.mandiBuyerPurcha')}</div>
+                <div className="text-xs text-gray-500">{t('sales.apmcAuthorizedTradingVoucher')}</div>
               </div>
               <div className="space-y-2 text-xs">
-                <div className="flex justify-between"><span className="text-gray-500 font-bold">Lot Number:</span> <span className="font-mono font-bold">{selectedSplitForPurcha.lot?.lot_number}</span></div>
-                <div className="flex justify-between"><span className="text-gray-500 font-bold">Buyer Name:</span> <span className="font-bold text-gray-900">{selectedSplitForPurcha.buyer_name}</span></div>
-                <div className="flex justify-between"><span className="text-gray-500 font-bold">Produce:</span> <span>{selectedSplitForPurcha.lot?.commodity_name}</span></div>
-                <div className="flex justify-between"><span className="text-gray-500 font-bold">Quantity Sold:</span> <span className="font-bold">{selectedSplitForPurcha.bags_sold} Bags/Boxes</span></div>
-                <div className="flex justify-between"><span className="text-gray-500 font-bold">Sale Rate:</span> <span className="font-mono font-bold">₹{selectedSplitForPurcha.sale_rate}</span></div>
-                <div className="flex justify-between"><span className="text-gray-500 font-bold">Gross Total:</span> <span className="font-mono font-bold">₹{(selectedSplitForPurcha.bags_sold * selectedSplitForPurcha.sale_rate).toLocaleString()}</span></div>
-                <div className="flex justify-between"><span className="text-gray-500 font-bold">Terms:</span> <span>{selectedSplitForPurcha.payment_terms || '15 Days'}</span></div>
+                <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.lotNumber')}</span> <span className="font-mono font-bold">{selectedSplitForPurcha.lot?.lot_number}</span></div>
+                <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.buyerName')}</span> <span className="font-bold text-gray-900">{selectedSplitForPurcha.buyer_name}</span></div>
+                <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.produce')}</span> <span>{selectedSplitForPurcha.lot?.commodity_name}</span></div>
+                <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.quantitySold')}</span> <span className="font-bold">{selectedSplitForPurcha.bags_sold} {t('sales.bagsBoxes')}</span></div>
+                <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.saleRate')}</span> <span className="font-mono font-bold">₹{selectedSplitForPurcha.sale_rate}</span></div>
+                <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.grossTotal')}</span> <span className="font-mono font-bold">₹{(selectedSplitForPurcha.bags_sold * selectedSplitForPurcha.sale_rate).toLocaleString()}</span></div>
+                <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.terms')}</span> <span>{selectedSplitForPurcha.payment_terms || t('sales.n15Days')}</span></div>
               </div>
               <div className="border-t pt-4 flex justify-between text-xs text-gray-500 font-semibold">
-                <div>Buyer Ack: __________</div>
-                <div>Arhatiya Stamp: __________</div>
+                <div>{t('sales.buyerAck')}</div>
+                <div>{t('sales.arhatiyaStamp')}</div>
               </div>
             </div>
             <div className="p-4 bg-gray-50 border-t flex justify-end gap-2 print:hidden">
@@ -575,13 +579,13 @@ export default function Sales() {
                 onClick={() => window.print()}
                 className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-bold"
               >
-                Print Purcha
+                {t('sales.printPurcha')}
               </button>
               <button
                 onClick={() => setSelectedSplitForPurcha(null)}
                 className="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg text-xs font-bold"
               >
-                Close
+                {t('common.close')}
               </button>
             </div>
           </div>

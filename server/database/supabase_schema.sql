@@ -230,6 +230,20 @@ CREATE TABLE IF NOT EXISTS pending_requests (
   requested_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 14. Demo / onboarding requests from the public landing page
+CREATE TABLE IF NOT EXISTS demo_leads (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  mandi_name TEXT,
+  business_type TEXT,
+  message TEXT,
+  language TEXT,
+  status TEXT DEFAULT 'New',
+  ip_address TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- Create helpful indexes for ultra-fast queries
 CREATE INDEX IF NOT EXISTS idx_users_phone ON users(phone);
 CREATE INDEX IF NOT EXISTS idx_parties_tenant ON parties(tenant_id);
@@ -239,3 +253,12 @@ CREATE INDEX IF NOT EXISTS idx_split_sales_lot ON split_sales(lot_id);
 CREATE INDEX IF NOT EXISTS idx_accounts_tenant ON accounts(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_cash_tx_tenant ON cash_transactions(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_journal_tenant ON journal_entries(tenant_id);
+
+-- Statutory rates & charges per firm (see server/utils/rates.js)
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS buyer_dami_pct NUMERIC DEFAULT 2;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS market_fee_pct NUMERIC DEFAULT 1;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS rdf_pct NUMERIC DEFAULT 1;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS loading_palledari_per_unit NUMERIC DEFAULT 2;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS interest_rate_annual NUMERIC DEFAULT 18;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS credit_days INTEGER DEFAULT 15;
+ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS dami_pct NUMERIC;

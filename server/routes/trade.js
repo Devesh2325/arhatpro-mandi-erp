@@ -1,8 +1,16 @@
 const express = require('express');
 const router = express.Router();
-const { query, queryOne, run, auditLog } = require('../database/db');
+const { query, queryOne, run, withTransaction, auditLog } = require('../database/db');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { sendSafeError } = require('../middleware/security');
+const { CASH_ACCOUNT, DEBTOR_PREFIX, CREDITOR_PREFIX } = require('../utils/accounts');
+const { tenantRates } = require('../utils/rates');
+
+// Dami % for a sale: the value sent with the sale if valid, otherwise the firm's rate
+function saleDamiPct(raw, rates) {
+  const n = parseFloat(raw);
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? n : rates.damiPct;
+}
 
 const uid = (prefix) => `${prefix}-${Date.now().toString(36).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
@@ -624,10 +632,6 @@ router.post('/arrivals', authenticate, async (req, res) => {
     }
     const customExpStr = req.body.customExpenses ? (typeof req.body.customExpenses === 'string' ? req.body.customExpenses : JSON.stringify(req.body.customExpenses)) : null;
 
-    if (fName && fName !== 'Farmer') {
-      await ensurePartyAndAccount({ tenantId, name: fName, type: 'Farmer', phone: fPhone, location: fLoc });
-    }
-
     const entryDate = req.body.entryDate || req.body.date || new Date().toISOString().split('T')[0];
     const currentTime = new Date().toTimeString().split(' ')[0];
 
@@ -641,67 +645,73 @@ router.post('/arrivals', authenticate, async (req, res) => {
     const farmerCratesBal = farmerCratesIn - farmerCratesReturned;
     const freightPaymentMode = (req.body.freightPaymentMode || req.body.freight_payment_mode || 'cash').trim();
 
-    await run(`
-      INSERT INTO arrivals (
-        id, tenant_id, date, time, truck_no, driver_name, driver_phone, farmer_name, farmer_phone, farmer_location, 
-        commodity, variety, quantity, unit, total_freight, freight_advance_paid, freight_balance, arrival_rate, 
-        total_arrival_amount, status, transferred_to_lot, lot_id, manual_lot_no, custom_expenses, agent_name, agent_phone, 
-        inward_type, storage_location, driver_crates_in, driver_crates_out, driver_crates_balance,
-        farmer_crates_in, farmer_crates_returned, farmer_crates_balance, freight_payment_mode
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Ready for Sale', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `, [
-      id, tenantId, entryDate, currentTime, truck, dName, dPhone,
-      fName, fPhone, fLoc, comm, varName,
-      qty, u, totalF, advF, balF, arrRate, totalArrAmount, lotId,
-      manualLotNo || null, customExpStr, agentName || null, agentPhone || null,
-      inwardType, storageLocation || null, driverCratesIn, driverCratesOut, driverCratesBal,
-      farmerCratesIn, farmerCratesReturned, farmerCratesBal, freightPaymentMode
-    ]);
+    await withTransaction(async () => {
+      if (fName && fName !== 'Farmer') {
+        await ensurePartyAndAccount({ tenantId, name: fName, type: 'Farmer', phone: fPhone, location: fLoc });
+      }
 
-    // Create corresponding sales lot
-    await run(`
-      INSERT INTO sales_lots (id, tenant_id, arrival_id, commodity_name, variety, farmer_name, farmer_location, farmer_phone, total_quantity, remaining_quantity, unit, arrival_rate, truck_no, freight_advance_paid, custom_expenses, status, agent_name, inward_type, storage_location, crates_balance)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'live', ?, ?, ?, ?)
-    `, [
-      lotId, tenantId, id, comm, varName, fName, fLoc,
-      fPhone, qty, qty, u, arrRate, truck, advF, customExpStr, agentName || null,
-      inwardType, storageLocation || null, driverCratesIn || qty
-    ]);
+      await run(`
+        INSERT INTO arrivals (
+          id, tenant_id, date, time, truck_no, driver_name, driver_phone, farmer_name, farmer_phone, farmer_location, 
+          commodity, variety, quantity, unit, total_freight, freight_advance_paid, freight_balance, arrival_rate, 
+          total_arrival_amount, status, transferred_to_lot, lot_id, manual_lot_no, custom_expenses, agent_name, agent_phone, 
+          inward_type, storage_location, driver_crates_in, driver_crates_out, driver_crates_balance,
+          farmer_crates_in, farmer_crates_returned, farmer_crates_balance, freight_payment_mode
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Ready for Sale', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `, [
+        id, tenantId, entryDate, currentTime, truck, dName, dPhone,
+        fName, fPhone, fLoc, comm, varName,
+        qty, u, totalF, advF, balF, arrRate, totalArrAmount, lotId,
+        manualLotNo || null, customExpStr, agentName || null, agentPhone || null,
+        inwardType, storageLocation || null, driverCratesIn, driverCratesOut, driverCratesBal,
+        farmerCratesIn, farmerCratesReturned, farmerCratesBal, freightPaymentMode
+      ]);
 
-    // Log Driver & Farmer Crate Transactions for real-time crate ledger
-    if (driverCratesIn > 0) {
+      // Create corresponding sales lot
       await run(`
-        INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
-        VALUES (?, ?, ?, 'driver', ?, ?, 'Driver', ?, 'RECEIVED', ?, 'arrival', ?, ?)
-      `, [uid('CTX'), tenantId, entryDate, dName, dPhone, truck, driverCratesIn, id, `Loaded crates inward with vehicle ${truck}`]);
-    }
-    if (driverCratesOut > 0) {
-      await run(`
-        INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
-        VALUES (?, ?, ?, 'driver', ?, ?, 'Driver', ?, 'GIVEN', ?, 'empty_return', ?, ?)
-      `, [uid('CTX'), tenantId, entryDate, dName, dPhone, truck, driverCratesOut, id, `Empty crates returned to driver ${dName} (${truck})`]);
-    }
-    if (farmerCratesIn > 0) {
-      await run(`
-        INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
-        VALUES (?, ?, ?, 'party', ?, ?, 'Farmer', NULL, 'RECEIVED', ?, 'arrival', ?, ?)
-      `, [uid('CTX'), tenantId, entryDate, fName, fPhone, farmerCratesIn, id, `Produce received in ${farmerCratesIn} grower crates`]);
-    }
-    if (farmerCratesReturned > 0) {
-      await run(`
-        INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
-        VALUES (?, ?, ?, 'party', ?, ?, 'Farmer', NULL, 'GIVEN', ?, 'empty_return', ?, ?)
-      `, [uid('CTX'), tenantId, entryDate, fName, fPhone, farmerCratesReturned, id, `Empty crates returned to grower ${fName}`]);
-    }
+        INSERT INTO sales_lots (id, tenant_id, arrival_id, commodity_name, variety, farmer_name, farmer_location, farmer_phone, total_quantity, remaining_quantity, unit, arrival_rate, truck_no, freight_advance_paid, custom_expenses, status, agent_name, inward_type, storage_location, crates_balance)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'live', ?, ?, ?, ?)
+      `, [
+        lotId, tenantId, id, comm, varName, fName, fLoc,
+        fPhone, qty, qty, u, arrRate, truck, advF, customExpStr, agentName || null,
+        inwardType, storageLocation || null, driverCratesIn || qty
+      ]);
 
-    // If freight advance paid in cash, record in cashbook
-    if (advF > 0 && freightPaymentMode === 'cash') {
-      await run(`
-        INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
-        VALUES (?, ?, 'KHARCH', ?, ?, ?)
-      `, [uid('TX'), tenantId, `Driver Freight Advance (${truck} - ${fName})`, advF, currentTime]);
-    }
+      // Log Driver & Farmer Crate Transactions for real-time crate ledger
+      if (driverCratesIn > 0) {
+        await run(`
+          INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
+          VALUES (?, ?, ?, 'driver', ?, ?, 'Driver', ?, 'RECEIVED', ?, 'arrival', ?, ?)
+        `, [uid('CTX'), tenantId, entryDate, dName, dPhone, truck, driverCratesIn, id, `Loaded crates inward with vehicle ${truck}`]);
+      }
+      if (driverCratesOut > 0) {
+        await run(`
+          INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
+          VALUES (?, ?, ?, 'driver', ?, ?, 'Driver', ?, 'GIVEN', ?, 'empty_return', ?, ?)
+        `, [uid('CTX'), tenantId, entryDate, dName, dPhone, truck, driverCratesOut, id, `Empty crates returned to driver ${dName} (${truck})`]);
+      }
+      if (farmerCratesIn > 0) {
+        await run(`
+          INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
+          VALUES (?, ?, ?, 'party', ?, ?, 'Farmer', NULL, 'RECEIVED', ?, 'arrival', ?, ?)
+        `, [uid('CTX'), tenantId, entryDate, fName, fPhone, farmerCratesIn, id, `Produce received in ${farmerCratesIn} grower crates`]);
+      }
+      if (farmerCratesReturned > 0) {
+        await run(`
+          INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
+          VALUES (?, ?, ?, 'party', ?, ?, 'Farmer', NULL, 'GIVEN', ?, 'empty_return', ?, ?)
+        `, [uid('CTX'), tenantId, entryDate, fName, fPhone, farmerCratesReturned, id, `Empty crates returned to grower ${fName}`]);
+      }
+
+      // If freight advance paid in cash, record in cashbook
+      if (advF > 0 && freightPaymentMode === 'cash') {
+        await run(`
+          INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
+          VALUES (?, ?, 'KHARCH', ?, ?, ?)
+        `, [uid('TX'), tenantId, `Driver Freight Advance (${truck} - ${fName})`, advF, currentTime]);
+      }
+    });
 
     await auditLog({
       tenantId,
@@ -774,80 +784,87 @@ router.post('/lots/:id/split', authenticate, async (req, res) => {
     const storageLoc = (req.body.storageLocation || req.body.storage_location || lot.storage_location || '').trim();
     const modeStr = String(paymentMode || 'Credit (7 Days)').trim();
     const isImmediatePaid = /^(immediate|cash|upi|paid|neft|rtgs|bank)/i.test(modeStr);
+    const tenantRow = await queryOne(`SELECT * FROM tenants WHERE id = ?`, [tenantId]);
+    const damiPct = saleDamiPct(req.body.damiPct, tenantRates(tenantRow));
 
-    await ensurePartyAndAccount({ tenantId, name: cleanBuyerName, type: 'Buyer', phone: buyerContact || '' });
-
-    // Insert split sale with date and crate tracking
-    await run(`
-      INSERT INTO split_sales (id, lot_id, tenant_id, sale_code, buyer_name, buyer_contact, quantity, rate, arrival_rate, gross_amount, time, payment_mode, custom_expenses, date, buyer_crates_issued, buyer_crates_returned, storage_location)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `, [saleId, lotId, tenantId, saleId, cleanBuyerName, buyerContact || '', qty, r, lotArrRate, saleAmount, currentTime, modeStr, customExpStr, entryDate, buyerCratesIssued, buyerCratesReturned, storageLoc || null]);
-
-    // Update remaining lot quantity and crates balance
-    const newRemaining = lot.remaining_quantity - qty;
-    const newStatus = newRemaining === 0 ? 'sold' : 'live';
-
-    await run(`
-      UPDATE sales_lots SET 
-        remaining_quantity = ?, 
-        status = ?, 
-        crates_balance = CASE WHEN COALESCE(crates_balance, 0) - ? > 0 THEN COALESCE(crates_balance, 0) - ? ELSE 0 END
-      WHERE id = ?
-    `, [newRemaining, newStatus, buyerCratesIssued, buyerCratesIssued, lotId]);
-
-    // Update Buyer Ledger debt (Cash/Immediate pays upfront; Credit increases Udhaar)
-    if (isImmediatePaid) {
-      await run(`
-        UPDATE accounts SET 
-          total_purchases = total_purchases + ?, 
-          total_paid = total_paid + ? 
-        WHERE tenant_id = ? AND LOWER(TRIM(party_name)) = LOWER(TRIM(?))
-      `, [saleAmount, saleAmount, tenantId, cleanBuyerName]);
-      if (/cash|immediate/i.test(modeStr)) {
-        await run(`
-          INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
-          VALUES (?, ?, 'JAMA', ?, ?, ?)
-        `, [uid('TX'), tenantId, `Spot Cash Sale - ${cleanBuyerName} [Lot #${lotId}]`, saleAmount, currentTime]);
+    let newRemaining = 0;
+    const autoVoucherNo = uid('JV-SL');
+    await withTransaction(async () => {
+      // Take the quantity from the lot only if it is still available (guards against two users selling the same stock)
+      const lotUpdate = await run(`
+        UPDATE sales_lots SET
+          remaining_quantity = remaining_quantity - ?,
+          status = CASE WHEN remaining_quantity - ? <= 0 THEN 'sold' ELSE 'live' END,
+          crates_balance = CASE WHEN COALESCE(crates_balance, 0) - ? > 0 THEN COALESCE(crates_balance, 0) - ? ELSE 0 END
+        WHERE id = ? AND tenant_id = ? AND remaining_quantity >= ?
+      `, [qty, qty, buyerCratesIssued, buyerCratesIssued, lotId, tenantId, qty]);
+      if (lotUpdate.changes !== 1) {
+        throw Object.assign(new Error('Lot quantity changed'), { status: 409, code: 'LOT_QTY_CHANGED' });
       }
-    } else {
-      await run(`
-        UPDATE accounts SET 
-          total_purchases = total_purchases + ?, 
-          outstanding_udhaar = outstanding_udhaar + ? 
-        WHERE tenant_id = ? AND LOWER(TRIM(party_name)) = LOWER(TRIM(?))
-      `, [saleAmount, saleAmount, tenantId, cleanBuyerName]);
-    }
+      const freshLot = await queryOne(`SELECT remaining_quantity FROM sales_lots WHERE id = ?`, [lotId]);
+      newRemaining = freshLot ? freshLot.remaining_quantity : 0;
 
-    // Record Buyer Crate Transactions
-    if (buyerCratesIssued > 0) {
-      await run(`
-        INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
-        VALUES (?, ?, ?, 'party', ?, ?, 'Buyer', NULL, 'GIVEN', ?, 'sale', ?, ?)
-      `, [uid('CTX'), tenantId, entryDate, cleanBuyerName, buyerContact || '', buyerCratesIssued, saleId, `Dispatched with produce sale [Lot #${lotId}]`]);
-    }
-    if (buyerCratesReturned > 0) {
-      await run(`
-        INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
-        VALUES (?, ?, ?, 'party', ?, ?, 'Buyer', NULL, 'RECEIVED', ?, 'empty_return', ?, ?)
-      `, [uid('CTX'), tenantId, entryDate, cleanBuyerName, buyerContact || '', buyerCratesReturned, saleId, `Empty crates returned by buyer ${cleanBuyerName}`]);
-    }
+      await ensurePartyAndAccount({ tenantId, name: cleanBuyerName, type: 'Buyer', phone: buyerContact || '' });
 
-    // Automatic Balanced Double-Entry Journal Voucher (Dr = Cr)
-    const autoVoucherNo = `JV-SL-${Date.now().toString().slice(-6)}`;
-    await run(`
-      INSERT INTO journal_entries (id, tenant_id, voucher_no, date, debit_account, credit_account, amount, narration, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `, [
-      uid('JV'),
-      tenantId,
-      autoVoucherNo,
-      entryDate,
-      isImmediatePaid ? 'Cash in Hand (रोकड़ बही)' : `Sundry Debtors - ${cleanBuyerName}`,
-      `Sundry Creditors - ${lot.farmer_name || 'Farmer Produce'}`,
-      saleAmount,
-      `Lot Sale: ${qty} ${lot.unit || 'units'} of ${lot.commodity_name} (${lot.variety || 'Grade A'}) @ ₹${r}/unit [Lot #${lotId}]`,
-      req.user.name || 'System Auto Trade'
-    ]);
+      // Insert split sale with date and crate tracking
+      await run(`
+        INSERT INTO split_sales (id, lot_id, tenant_id, sale_code, buyer_name, buyer_contact, quantity, rate, arrival_rate, gross_amount, time, payment_mode, custom_expenses, date, buyer_crates_issued, buyer_crates_returned, storage_location, dami_pct)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `, [saleId, lotId, tenantId, saleId, cleanBuyerName, buyerContact || '', qty, r, lotArrRate, saleAmount, currentTime, modeStr, customExpStr, entryDate, buyerCratesIssued, buyerCratesReturned, storageLoc || null, damiPct]);
+
+      // Update Buyer Ledger debt (Cash/Immediate pays upfront; Credit increases Udhaar)
+      if (isImmediatePaid) {
+        await run(`
+          UPDATE accounts SET 
+            total_purchases = total_purchases + ?, 
+            total_paid = total_paid + ? 
+          WHERE tenant_id = ? AND LOWER(TRIM(party_name)) = LOWER(TRIM(?))
+        `, [saleAmount, saleAmount, tenantId, cleanBuyerName]);
+        if (/cash|immediate/i.test(modeStr)) {
+          await run(`
+            INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
+            VALUES (?, ?, 'JAMA', ?, ?, ?)
+          `, [uid('TX'), tenantId, `Spot Cash Sale - ${cleanBuyerName} [Lot #${lotId}]`, saleAmount, currentTime]);
+        }
+      } else {
+        await run(`
+          UPDATE accounts SET 
+            total_purchases = total_purchases + ?, 
+            outstanding_udhaar = outstanding_udhaar + ? 
+          WHERE tenant_id = ? AND LOWER(TRIM(party_name)) = LOWER(TRIM(?))
+        `, [saleAmount, saleAmount, tenantId, cleanBuyerName]);
+      }
+
+      // Record Buyer Crate Transactions
+      if (buyerCratesIssued > 0) {
+        await run(`
+          INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
+          VALUES (?, ?, ?, 'party', ?, ?, 'Buyer', NULL, 'GIVEN', ?, 'sale', ?, ?)
+        `, [uid('CTX'), tenantId, entryDate, cleanBuyerName, buyerContact || '', buyerCratesIssued, saleId, `Dispatched with produce sale [Lot #${lotId}]`]);
+      }
+      if (buyerCratesReturned > 0) {
+        await run(`
+          INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
+          VALUES (?, ?, ?, 'party', ?, ?, 'Buyer', NULL, 'RECEIVED', ?, 'empty_return', ?, ?)
+        `, [uid('CTX'), tenantId, entryDate, cleanBuyerName, buyerContact || '', buyerCratesReturned, saleId, `Empty crates returned by buyer ${cleanBuyerName}`]);
+      }
+
+      // Automatic Balanced Double-Entry Journal Voucher (Dr = Cr)
+      await run(`
+        INSERT INTO journal_entries (id, tenant_id, voucher_no, date, debit_account, credit_account, amount, narration, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `, [
+        uid('JV'),
+        tenantId,
+        autoVoucherNo,
+        entryDate,
+        isImmediatePaid ? CASH_ACCOUNT : `${DEBTOR_PREFIX}${cleanBuyerName}`,
+        `${CREDITOR_PREFIX}${lot.farmer_name || 'Farmer Produce'}`,
+        saleAmount,
+        `Lot Sale: ${qty} ${lot.unit || 'units'} of ${lot.commodity_name} (${lot.variety || 'Grade A'}) @ ₹${r}/unit [Lot #${lotId}]`,
+        req.user.name || 'System Auto Trade'
+      ]);
+    });
 
     await auditLog({
       tenantId,
@@ -863,6 +880,9 @@ router.post('/lots/:id/split', authenticate, async (req, res) => {
 
     res.json({ message: `Sold ${qty} units to ${buyerName} at ₹${r}! Journal Voucher ${autoVoucherNo} posted.`, saleId, remaining: newRemaining, voucherNo: autoVoucherNo });
   } catch (err) {
+    if (err && err.code === 'LOT_QTY_CHANGED') {
+      return res.status(409).json({ error: 'This lot no longer has that much stock. Refresh and try again.', code: 'LOT_QTY_CHANGED' });
+    }
     return sendSafeError(res, err, 'Failed to record split sale.');
   }
 });
@@ -910,16 +930,21 @@ router.post('/quick-trade', authenticate, async (req, res) => {
       return res.status(400).json({ error: 'Please specify at least one buyer sale with buyer name, quantity and rate.' });
     }
 
+    const totalSold = validSales.reduce((sum, sale) => sum + sale.quantity, 0);
+    if (totalSold > totalArrived) {
+      return res.status(400).json({ error: `Sold quantity (${totalSold}) is more than the arrived quantity (${totalArrived}).`, code: 'OVERSOLD' });
+    }
+    const remainingQty = totalArrived - totalSold;
+    const lotStatus = remainingQty > 0 ? 'live' : 'sold';
+    const arrivalStatus = remainingQty > 0 ? 'Ready for Sale' : 'Sold Out';
+
+    const rates = tenantRates(await queryOne(`SELECT * FROM tenants WHERE id = ?`, [tenantId]));
     const consignmentId = uid('ARV');
     const customLot = (manualLotNo || (rawLots[0] && (rawLots[0].manualLotNo || rawLots[0].manual_lot_no)) || '').trim();
     let lotId = consignmentId.replace('ARV-', 'LOT-');
     if (customLot) {
       const existingLot = await queryOne(`SELECT id FROM sales_lots WHERE id = ?`, [customLot]);
       lotId = existingLot ? uid('LOT-' + customLot.replace(/[^a-zA-Z0-9_-]/g, '')) : customLot;
-    }
-
-    if (farmerName && farmerName.trim() && farmerName.trim() !== 'Produce Consignor') {
-      await ensurePartyAndAccount({ tenantId, name: farmerName, type: 'Farmer', phone: farmerPhone || '' });
     }
 
     const totalF = parseFloat(totalFreight) || 0;
@@ -943,138 +968,144 @@ router.post('/quick-trade', authenticate, async (req, res) => {
     const farmerCratesBal = farmerCratesIn - farmerCratesReturned;
     const freightPaymentMode = (req.body.freightPaymentMode || req.body.freight_payment_mode || 'cash').trim();
 
-    // 1. Inward Arrival with agent, custom entryDate, driver, and Crate/Storage fields
-    await run(`
-      INSERT INTO arrivals (
-        id, tenant_id, date, time, truck_no, driver_name, driver_phone, farmer_name, farmer_phone, 
-        commodity, variety, quantity, total_freight, freight_advance_paid, freight_balance, arrival_rate, 
-        total_arrival_amount, status, transferred_to_lot, lot_id, manual_lot_no, custom_expenses, agent_name, agent_phone, 
-        inward_type, storage_location, driver_crates_in, driver_crates_out, driver_crates_balance,
-        farmer_crates_in, farmer_crates_returned, farmer_crates_balance, freight_payment_mode
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Sold Out', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `, [
-      consignmentId, tenantId, entryDate, currentTime, (truckNo || 'LOCAL-TRUCK').toUpperCase(),
-      dName || null, dPhone || null, farmerName || 'Produce Consignor', farmerPhone || '',
-      commodity || 'Produce', selectedVariety, totalArrived, totalF, advF, Math.max(0, totalF - advF),
-      arrRate, totalArrAmount, lotId, customLot || null, customExpStr, agentName || null, agentPhone || null,
-      inwardType, storageLocation || null, driverCratesIn, driverCratesOut, driverCratesBal,
-      farmerCratesIn, farmerCratesReturned, farmerCratesBal, freightPaymentMode
-    ]);
-
-    // 2. Sales Lot with Storage and Crate fields
-    await run(`
-      INSERT INTO sales_lots (id, tenant_id, arrival_id, commodity_name, variety, farmer_name, total_quantity, remaining_quantity, arrival_rate, status, truck_no, freight_advance_paid, custom_expenses, agent_name, inward_type, storage_location, crates_balance)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, 'sold', ?, ?, ?, ?, ?, ?, 0)
-    `, [lotId, tenantId, consignmentId, commodity || 'Produce', selectedVariety, farmerName || 'Produce Consignor', totalArrived, arrRate, (truckNo || 'LOCAL-TRUCK').toUpperCase(), advF, customExpStr, agentName || null, inwardType, storageLocation || null]);
-
-    // Crate Transactions for Driver and Farmer
-    if (driverCratesIn > 0) {
-      await run(`
-        INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
-        VALUES (?, ?, ?, 'driver', ?, ?, 'Driver', ?, 'RECEIVED', ?, 'arrival', ?, ?)
-      `, [uid('CTX'), tenantId, entryDate, dName || 'Driver', dPhone, truckNo, driverCratesIn, consignmentId, `Quick trade vehicle inward: ${driverCratesIn} crates`]);
-    }
-    if (driverCratesOut > 0) {
-      await run(`
-        INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
-        VALUES (?, ?, ?, 'driver', ?, ?, 'Driver', ?, 'GIVEN', ?, 'empty_return', ?, ?)
-      `, [uid('CTX'), tenantId, entryDate, dName || 'Driver', dPhone, truckNo, driverCratesOut, consignmentId, `Empty crates returned to driver ${dName || truckNo}`]);
-    }
-    if (farmerCratesIn > 0) {
-      await run(`
-        INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
-        VALUES (?, ?, ?, 'party', ?, ?, 'Farmer', NULL, 'RECEIVED', ?, 'arrival', ?, ?)
-      `, [uid('CTX'), tenantId, entryDate, farmerName, farmerPhone, farmerCratesIn, consignmentId, `Grower produce inward in ${farmerCratesIn} crates`]);
-    }
-    if (farmerCratesReturned > 0) {
-      await run(`
-        INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
-        VALUES (?, ?, ?, 'party', ?, ?, 'Farmer', NULL, 'GIVEN', ?, 'empty_return', ?, ?)
-      `, [uid('CTX'), tenantId, entryDate, farmerName, farmerPhone, farmerCratesReturned, consignmentId, `Empty crates returned to grower ${farmerName}`]);
-    }
-
-    // 3. Buyer Split Sales, Ledgers & Auto Double-Entry Journal Vouchers
     const postedVouchers = [];
-    for (let s of validSales) {
-      const sId = uid('SL');
-      const gross = s.gross;
-      const sExpStr = s.customExpenses ? (typeof s.customExpenses === 'string' ? s.customExpenses : JSON.stringify(s.customExpenses)) : null;
-      const bCratesIn = parseInt(s.buyerCratesIssued || s.buyer_crates_issued, 10) || 0;
-      const bCratesOut = parseInt(s.buyerCratesReturned || s.buyer_crates_returned, 10) || 0;
-      const sMode = String(s.paymentMode || 'Credit (7 Days)').trim();
-      const sIsImmediate = /^(immediate|cash|upi|paid|neft|rtgs|bank)/i.test(sMode);
+    await withTransaction(async () => {
+      if (farmerName && farmerName.trim() && farmerName.trim() !== 'Produce Consignor') {
+        await ensurePartyAndAccount({ tenantId, name: farmerName, type: 'Farmer', phone: farmerPhone || '' });
+      }
 
-      await ensurePartyAndAccount({ tenantId, name: s.buyerName, type: 'Buyer', phone: s.buyerContact || '' });
-
+      // 1. Inward Arrival with agent, custom entryDate, driver, and Crate/Storage fields
       await run(`
-        INSERT INTO split_sales (id, lot_id, tenant_id, sale_code, buyer_name, buyer_contact, quantity, rate, arrival_rate, gross_amount, time, payment_mode, custom_expenses, date, buyer_crates_issued, buyer_crates_returned)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `, [sId, lotId, tenantId, sId, s.buyerName, s.buyerContact || '', s.quantity, s.rate, arrRate, gross, currentTime, sMode, sExpStr, entryDate, bCratesIn, bCratesOut]);
-
-      // Record buyer crate transaction
-      if (bCratesIn > 0) {
-        await run(`
-          INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
-          VALUES (?, ?, ?, 'party', ?, ?, 'Buyer', NULL, 'GIVEN', ?, 'sale', ?, ?)
-        `, [uid('CTX'), tenantId, entryDate, s.buyerName, s.buyerContact || '', bCratesIn, sId, `Crates dispatched to ${s.buyerName} [Quick Trade]`]);
-      }
-      if (bCratesOut > 0) {
-        await run(`
-          INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
-          VALUES (?, ?, ?, 'party', ?, ?, 'Buyer', NULL, 'RECEIVED', ?, 'empty_return', ?, ?)
-        `, [uid('CTX'), tenantId, entryDate, s.buyerName, s.buyerContact || '', bCratesOut, sId, `Empty crates returned by ${s.buyerName}`]);
-      }
-
-      // Update buyer ledger (auto-created above if free-typed)
-      if (sIsImmediate) {
-        await run(`
-          UPDATE accounts SET 
-            total_purchases = total_purchases + ?, 
-            total_paid = total_paid + ? 
-          WHERE tenant_id = ? AND LOWER(TRIM(party_name)) = LOWER(TRIM(?))
-        `, [gross, gross, tenantId, s.buyerName]);
-        if (/cash|immediate/i.test(sMode)) {
-          await run(`
-            INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
-            VALUES (?, ?, 'JAMA', ?, ?, ?)
-          `, [uid('TX'), tenantId, `Quick Cash Sale - ${s.buyerName} [Consignment #${consignmentId}]`, gross, currentTime]);
-        }
-      } else {
-        await run(`
-          UPDATE accounts SET 
-            total_purchases = total_purchases + ?, 
-            outstanding_udhaar = outstanding_udhaar + ? 
-          WHERE tenant_id = ? AND LOWER(TRIM(party_name)) = LOWER(TRIM(?))
-        `, [gross, gross, tenantId, s.buyerName]);
-      }
-
-      // Automatic Double Entry Journal Voucher (Dr = Cr)
-      const autoVoucherNo = `JV-QT-${Date.now().toString().slice(-6)}`;
-      await run(`
-        INSERT INTO journal_entries (id, tenant_id, voucher_no, date, debit_account, credit_account, amount, narration, created_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO arrivals (
+          id, tenant_id, date, time, truck_no, driver_name, driver_phone, farmer_name, farmer_phone, 
+          commodity, variety, quantity, total_freight, freight_advance_paid, freight_balance, arrival_rate, 
+          total_arrival_amount, status, transferred_to_lot, lot_id, manual_lot_no, custom_expenses, agent_name, agent_phone, 
+          inward_type, storage_location, driver_crates_in, driver_crates_out, driver_crates_balance,
+          farmer_crates_in, farmer_crates_returned, farmer_crates_balance, freight_payment_mode
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `, [
-        uid('JV'),
-        tenantId,
-        autoVoucherNo,
-        entryDate,
-        sIsImmediate ? 'Cash in Hand (रोकड़ बही)' : `Sundry Debtors - ${s.buyerName}`,
-        `Sundry Creditors - ${farmerName || 'Farmer Produce'}`,
-        gross,
-        `Quick Trade Sale: ${s.quantity} units ${commodity || 'Produce'} (${selectedVariety || 'Standard'}) @ ₹${s.rate}/unit to ${s.buyerName} [Consignment #${consignmentId}]`,
-        req.user.name || 'System Auto Trade'
+        consignmentId, tenantId, entryDate, currentTime, (truckNo || 'LOCAL-TRUCK').toUpperCase(),
+        dName || null, dPhone || null, farmerName || 'Produce Consignor', farmerPhone || '',
+        commodity || 'Produce', selectedVariety, totalArrived, totalF, advF, Math.max(0, totalF - advF),
+        arrRate, totalArrAmount, arrivalStatus, lotId, customLot || null, customExpStr, agentName || null, agentPhone || null,
+        inwardType, storageLocation || null, driverCratesIn, driverCratesOut, driverCratesBal,
+        farmerCratesIn, farmerCratesReturned, farmerCratesBal, freightPaymentMode
       ]);
-      postedVouchers.push(autoVoucherNo);
-    }
 
-    // 4. Log Driver Cash Advance in Rokad if paid in cash
-    if (advF > 0 && freightPaymentMode === 'cash') {
+      // 2. Sales Lot with Storage and Crate fields
       await run(`
-        INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
-        VALUES (?, ?, 'KHARCH', ?, ?, ?)
-      `, [uid('TX'), tenantId, `Driver Freight Advance (${truckNo} / ${farmerName})`, advF, currentTime]);
-    }
+        INSERT INTO sales_lots (id, tenant_id, arrival_id, commodity_name, variety, farmer_name, total_quantity, remaining_quantity, arrival_rate, status, truck_no, freight_advance_paid, custom_expenses, agent_name, inward_type, storage_location, crates_balance)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+      `, [lotId, tenantId, consignmentId, commodity || 'Produce', selectedVariety, farmerName || 'Produce Consignor', totalArrived, remainingQty, arrRate, lotStatus, (truckNo || 'LOCAL-TRUCK').toUpperCase(), advF, customExpStr, agentName || null, inwardType, storageLocation || null]);
+
+      // Crate Transactions for Driver and Farmer
+      if (driverCratesIn > 0) {
+        await run(`
+          INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
+          VALUES (?, ?, ?, 'driver', ?, ?, 'Driver', ?, 'RECEIVED', ?, 'arrival', ?, ?)
+        `, [uid('CTX'), tenantId, entryDate, dName || 'Driver', dPhone, truckNo, driverCratesIn, consignmentId, `Quick trade vehicle inward: ${driverCratesIn} crates`]);
+      }
+      if (driverCratesOut > 0) {
+        await run(`
+          INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
+          VALUES (?, ?, ?, 'driver', ?, ?, 'Driver', ?, 'GIVEN', ?, 'empty_return', ?, ?)
+        `, [uid('CTX'), tenantId, entryDate, dName || 'Driver', dPhone, truckNo, driverCratesOut, consignmentId, `Empty crates returned to driver ${dName || truckNo}`]);
+      }
+      if (farmerCratesIn > 0) {
+        await run(`
+          INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
+          VALUES (?, ?, ?, 'party', ?, ?, 'Farmer', NULL, 'RECEIVED', ?, 'arrival', ?, ?)
+        `, [uid('CTX'), tenantId, entryDate, farmerName, farmerPhone, farmerCratesIn, consignmentId, `Grower produce inward in ${farmerCratesIn} crates`]);
+      }
+      if (farmerCratesReturned > 0) {
+        await run(`
+          INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
+          VALUES (?, ?, ?, 'party', ?, ?, 'Farmer', NULL, 'GIVEN', ?, 'empty_return', ?, ?)
+        `, [uid('CTX'), tenantId, entryDate, farmerName, farmerPhone, farmerCratesReturned, consignmentId, `Empty crates returned to grower ${farmerName}`]);
+      }
+
+      // 3. Buyer Split Sales, Ledgers & Auto Double-Entry Journal Vouchers
+      for (let s of validSales) {
+        const sId = uid('SL');
+        const gross = s.gross;
+        const sExpStr = s.customExpenses ? (typeof s.customExpenses === 'string' ? s.customExpenses : JSON.stringify(s.customExpenses)) : null;
+        const bCratesIn = parseInt(s.buyerCratesIssued || s.buyer_crates_issued, 10) || 0;
+        const bCratesOut = parseInt(s.buyerCratesReturned || s.buyer_crates_returned, 10) || 0;
+        const sMode = String(s.paymentMode || 'Credit (7 Days)').trim();
+        const sIsImmediate = /^(immediate|cash|upi|paid|neft|rtgs|bank)/i.test(sMode);
+
+        await ensurePartyAndAccount({ tenantId, name: s.buyerName, type: 'Buyer', phone: s.buyerContact || '' });
+
+        await run(`
+          INSERT INTO split_sales (id, lot_id, tenant_id, sale_code, buyer_name, buyer_contact, quantity, rate, arrival_rate, gross_amount, time, payment_mode, custom_expenses, date, buyer_crates_issued, buyer_crates_returned, dami_pct)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `, [sId, lotId, tenantId, sId, s.buyerName, s.buyerContact || '', s.quantity, s.rate, arrRate, gross, currentTime, sMode, sExpStr, entryDate, bCratesIn, bCratesOut, saleDamiPct(s.damiPct, rates)]);
+
+        // Record buyer crate transaction
+        if (bCratesIn > 0) {
+          await run(`
+            INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
+            VALUES (?, ?, ?, 'party', ?, ?, 'Buyer', NULL, 'GIVEN', ?, 'sale', ?, ?)
+          `, [uid('CTX'), tenantId, entryDate, s.buyerName, s.buyerContact || '', bCratesIn, sId, `Crates dispatched to ${s.buyerName} [Quick Trade]`]);
+        }
+        if (bCratesOut > 0) {
+          await run(`
+            INSERT INTO crate_transactions (id, tenant_id, date, entity_type, entity_name, entity_phone, party_type, vehicle_no, movement_type, crates_count, reference_type, reference_id, notes)
+            VALUES (?, ?, ?, 'party', ?, ?, 'Buyer', NULL, 'RECEIVED', ?, 'empty_return', ?, ?)
+          `, [uid('CTX'), tenantId, entryDate, s.buyerName, s.buyerContact || '', bCratesOut, sId, `Empty crates returned by ${s.buyerName}`]);
+        }
+
+        // Update buyer ledger (auto-created above if free-typed)
+        if (sIsImmediate) {
+          await run(`
+            UPDATE accounts SET 
+              total_purchases = total_purchases + ?, 
+              total_paid = total_paid + ? 
+            WHERE tenant_id = ? AND LOWER(TRIM(party_name)) = LOWER(TRIM(?))
+          `, [gross, gross, tenantId, s.buyerName]);
+          if (/cash|immediate/i.test(sMode)) {
+            await run(`
+              INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
+              VALUES (?, ?, 'JAMA', ?, ?, ?)
+            `, [uid('TX'), tenantId, `Quick Cash Sale - ${s.buyerName} [Consignment #${consignmentId}]`, gross, currentTime]);
+          }
+        } else {
+          await run(`
+            UPDATE accounts SET 
+              total_purchases = total_purchases + ?, 
+              outstanding_udhaar = outstanding_udhaar + ? 
+            WHERE tenant_id = ? AND LOWER(TRIM(party_name)) = LOWER(TRIM(?))
+          `, [gross, gross, tenantId, s.buyerName]);
+        }
+
+        // Automatic Double Entry Journal Voucher (Dr = Cr)
+        const autoVoucherNo = uid('JV-QT');
+        await run(`
+          INSERT INTO journal_entries (id, tenant_id, voucher_no, date, debit_account, credit_account, amount, narration, created_by)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `, [
+          uid('JV'),
+          tenantId,
+          autoVoucherNo,
+          entryDate,
+          sIsImmediate ? CASH_ACCOUNT : `${DEBTOR_PREFIX}${s.buyerName}`,
+          `${CREDITOR_PREFIX}${farmerName || 'Farmer Produce'}`,
+          gross,
+          `Quick Trade Sale: ${s.quantity} units ${commodity || 'Produce'} (${selectedVariety || 'Standard'}) @ ₹${s.rate}/unit to ${s.buyerName} [Consignment #${consignmentId}]`,
+          req.user.name || 'System Auto Trade'
+        ]);
+        postedVouchers.push(autoVoucherNo);
+      }
+
+      // 4. Log Driver Cash Advance in Rokad if paid in cash
+      if (advF > 0 && freightPaymentMode === 'cash') {
+        await run(`
+          INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
+          VALUES (?, ?, 'KHARCH', ?, ?, ?)
+        `, [uid('TX'), tenantId, `Driver Freight Advance (${truckNo} / ${farmerName})`, advF, currentTime]);
+      }
+    });
 
     await auditLog({
       tenantId,
@@ -1136,6 +1167,8 @@ router.get('/reports/data', authenticate, async (req, res) => {
         (s.rate - COALESCE(s.arrival_rate, l.arrival_rate, 0)) as unit_margin,
         ((s.rate - COALESCE(s.arrival_rate, l.arrival_rate, 0)) * s.quantity) as gross_margin,
         s.gross_amount,
+        s.dami_pct,
+        s.date,
         s.time,
         s.payment_mode,
         s.created_at,

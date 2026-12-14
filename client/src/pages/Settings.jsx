@@ -4,6 +4,16 @@ import { sanitizeText, sanitizeSafeUrl } from '../utils/sanitize';
 import { useTenant, THEME_PRESETS } from '../context/TenantContext';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { unitLabel } from '../i18n/units';
+import { HINDI_NAME_EXAMPLES } from '../constants/examples';
+import { PLAN_PRICES, ANNUAL_SAVING_PCT } from '../constants/plans';
+import { getTenantRates } from '../utils/rates';
+
+const PRIMARY_FLOW_KEYS = {
+  'quick-trade': 'common.quick_trade',
+  arrivals: 'common.arrivals',
+  dashboard: 'common.dashboard'
+};
 import { 
   Building2, 
   Palette, 
@@ -34,10 +44,11 @@ import {
 } from 'lucide-react';
 
 export default function Settings() {
-  const { currentTenant, activeTenant, applyTheme, refreshTenant, workspaceConfig, setIsOnboardingModalOpen } = useTenant();
+  const { currentTenant, activeTenant, applyTheme, refreshTenant, workspaceConfig, workspaceTitle, setIsOnboardingModalOpen } = useTenant();
   const tenant = currentTenant || activeTenant;
+  const firmRates = getTenantRates(tenant);
   const { user } = useAuth();
-  const { language, t } = useLanguage();
+  const { t } = useLanguage();
 
   const [activeTab, setActiveTab] = useState(() => {
     const saved = sessionStorage.getItem('settings_active_subtab');
@@ -110,19 +121,26 @@ export default function Settings() {
   });
 
   // 2. Statutory Rates Form
-  const [ratesForm, setRatesForm] = useState({
-    standard_commission: '6.0',
-    palledari_rate_per_box: '10',
-    apmc_cess: '1.0',
-    rdf_fee: '1.0',
-    interest_rate: '18.0',
-    opening_cash: '0'
-  });
+  const ratesToForm = (record) => {
+    const r = getTenantRates(record);
+    return {
+      standard_commission: String(r.commissionPct),
+      buyer_dami_pct: String(r.damiPct),
+      market_fee_pct: String(r.marketFeePct),
+      rdf_pct: String(r.rdfPct),
+      palledari_rate_per_box: String(r.unloadingPalledariPerUnit),
+      loading_palledari_per_unit: String(r.loadingPalledariPerUnit),
+      interest_rate_annual: String(r.interestAnnualPct),
+      credit_days: String(r.creditDays),
+      opening_cash: (record?.opening_cash !== undefined && record?.opening_cash !== null) ? String(record.opening_cash) : '0'
+    };
+  };
+  const [ratesForm, setRatesForm] = useState(() => ratesToForm(null));
 
   // 3. Printer & Format Form
   const [printerForm, setPrinterForm] = useState({
     bill_format: 'thermal',
-    bill_disclaimer: 'Payment is due within 15 calendar days as per Delhi APMC Act. Delayed payment incurs 18% p.a. statutory interest.'
+    bill_disclaimer: t('settings.defaultBillDisclaimer')
   });
 
   // Modals state - Party Master
@@ -166,8 +184,8 @@ export default function Settings() {
     defaultUnit: 'Box (20kg)',
     unitWeightKg: '20',
     tareDeductionKg: '1.0',
-    standardCommissionPct: '6.0',
-    palledariRatePerUnit: '10'
+    standardCommissionPct: String(firmRates.commissionPct),
+    palledariRatePerUnit: String(firmRates.unloadingPalledariPerUnit)
   });
 
   const [showEditCommodityModal, setShowEditCommodityModal] = useState(false);
@@ -179,8 +197,8 @@ export default function Settings() {
     defaultUnit: 'Box (20kg)',
     unitWeightKg: '20',
     tareDeductionKg: '1.0',
-    standardCommissionPct: '6.0',
-    palledariRatePerUnit: '10',
+    standardCommissionPct: String(firmRates.commissionPct),
+    palledariRatePerUnit: String(firmRates.unloadingPalledariPerUnit),
     active: 1
   });
 
@@ -212,18 +230,11 @@ export default function Settings() {
         logo_url: tenant.logo_url || ''
       });
 
-      setRatesForm({
-        standard_commission: tenant.standard_commission?.toString() || '6.0',
-        palledari_rate_per_box: tenant.palledari_rate_per_box?.toString() || '10',
-        apmc_cess: '1.0',
-        rdf_fee: '1.0',
-        interest_rate: '18.0',
-        opening_cash: (tenant.opening_cash !== undefined && tenant.opening_cash !== null) ? tenant.opening_cash.toString() : '0'
-      });
+      setRatesForm(ratesToForm(tenant));
 
       setPrinterForm({
         bill_format: tenant.bill_format || 'thermal',
-        bill_disclaimer: tenant.bill_disclaimer || 'Payment is due within 15 calendar days as per Delhi APMC Act. Delayed payment incurs 18% p.a. statutory interest.'
+        bill_disclaimer: tenant.bill_disclaimer || t('settings.defaultBillDisclaimer')
       });
     }
   }, [tenant]);
@@ -317,7 +328,7 @@ export default function Settings() {
   // Party Import / Export Handlers
   const handleExportParties = () => {
     if (!parties || parties.length === 0) {
-      setMessage({ type: 'error', text: 'No parties to export.' });
+      setMessage({ type: 'error', text: t('settings.noPartiesExport') });
       return;
     }
     const headers = [
@@ -365,7 +376,7 @@ export default function Settings() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    setMessage({ type: 'success', text: `Exported ${parties.length} parties to CSV!` });
+    setMessage({ type: 'success', text: t('settings.exportedPartiesCsv', { length: parties.length }) });
   };
 
   const handleDownloadTemplate = () => {
@@ -478,15 +489,15 @@ export default function Settings() {
         const text = evt.target.result;
         const parsedParties = parseCSV(text);
         if (parsedParties.length === 0) {
-          setMessage({ type: 'error', text: 'No valid party rows found in CSV. Please verify file format.' });
+          setMessage({ type: 'error', text: t('settings.noValidPartyRowsFound') });
           return;
         }
         setLoading(true);
         const res = await api.importParties(parsedParties);
-        setMessage({ type: 'success', text: res.message || `Successfully imported ${parsedParties.length} parties!` });
+        setMessage({ type: 'success', text: res.message || t('settings.partiesImported', { count: parsedParties.length }) });
         loadParties();
       } catch (err) {
-        setMessage({ type: 'error', text: err.message || 'Failed to import parties: ' + err.message });
+        setMessage({ type: 'error', text: err.message || t('errors.importParties') });
       } finally {
         setLoading(false);
         if (e.target) e.target.value = '';
@@ -507,12 +518,12 @@ export default function Settings() {
         grade: varietyForm.grade || 'Grade A',
         defaultRate: parseFloat(varietyForm.defaultRate) || 0
       });
-      setMessage({ type: 'success', text: `Variety "${varietyForm.name}" added successfully!` });
+      setMessage({ type: 'success', text: t('settings.varietyAddedSuccessfully', { name: varietyForm.name }) });
       setShowAddVarietyModal(false);
       setVarietyForm({ commodityName: '', name: '', nameHi: '', grade: 'Grade A', defaultRate: '' });
       loadVarieties();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to add variety.' });
+      setMessage({ type: 'error', text: err.message || t('errors.addVariety') });
     }
   };
 
@@ -539,22 +550,22 @@ export default function Settings() {
         grade: editVarietyForm.grade,
         defaultRate: parseFloat(editVarietyForm.defaultRate) || 0
       });
-      setMessage({ type: 'success', text: `Variety "${editVarietyForm.name}" updated successfully!` });
+      setMessage({ type: 'success', text: t('settings.varietyUpdatedSuccessfully', { name: editVarietyForm.name }) });
       setShowEditVarietyModal(false);
       loadVarieties();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to update variety.' });
+      setMessage({ type: 'error', text: err.message || t('errors.updateVariety') });
     }
   };
 
   const handleDeleteVariety = async (id, name) => {
-    if (!window.confirm(`Are you sure you want to delete variety "${name}"?`)) return;
+    if (!window.confirm(t('settings.youSureYouWantDelete', { name: name }))) return;
     try {
       await api.deleteVariety(id);
-      setMessage({ type: 'success', text: `Variety "${name}" deleted.` });
+      setMessage({ type: 'success', text: t('settings.varietyDeleted', { name: name }) });
       loadVarieties();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to delete variety.' });
+      setMessage({ type: 'error', text: err.message || t('errors.deleteVariety') });
     }
   };
 
@@ -571,12 +582,12 @@ export default function Settings() {
         defaultAmount: parseFloat(expenseForm.defaultAmount) || 0,
         isMandatory: expenseForm.isMandatory
       });
-      setMessage({ type: 'success', text: `Expense head "${expenseForm.name}" created successfully!` });
+      setMessage({ type: 'success', text: t('settings.expenseHeadCreatedSuccessfully', { name: expenseForm.name }) });
       setShowAddExpenseModal(false);
       setExpenseForm({ name: '', hindiName: '', target: 'farmer', type: 'per_unit', defaultAmount: '', isMandatory: false });
       loadExpenses();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to create expense head.' });
+      setMessage({ type: 'error', text: err.message || t('errors.createExpenseHead') });
     }
   };
 
@@ -607,22 +618,22 @@ export default function Settings() {
         isMandatory: editExpenseForm.isMandatory,
         isActive: editExpenseForm.isActive
       });
-      setMessage({ type: 'success', text: `Expense head "${editExpenseForm.name}" updated successfully!` });
+      setMessage({ type: 'success', text: t('settings.expenseHeadUpdatedSuccessfully', { name: editExpenseForm.name }) });
       setShowEditExpenseModal(false);
       loadExpenses();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to update expense head.' });
+      setMessage({ type: 'error', text: err.message || t('errors.updateExpenseHead') });
     }
   };
 
   const handleDeleteExpense = async (id, name) => {
-    if (!window.confirm(`Are you sure you want to delete expense head "${name}"?`)) return;
+    if (!window.confirm(t('settings.youSureYouWantDelete2', { name: name }))) return;
     try {
       await api.deleteExpense(id);
-      setMessage({ type: 'success', text: `Expense head "${name}" deleted.` });
+      setMessage({ type: 'success', text: t('settings.expenseHeadDeleted', { name: name }) });
       loadExpenses();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to delete expense head.' });
+      setMessage({ type: 'error', text: err.message || t('errors.deleteExpenseHead') });
     }
   };
 
@@ -630,67 +641,67 @@ export default function Settings() {
   const SUBSCRIPTION_PLANS = [
     {
       id: 'Free',
-      name: t('Free Trial', 'मुफ़्त परीक्षण (Free Trial)'),
-      priceMonthly: 0,
-      priceAnnual: 0,
-      tag: t('Free Forever', 'हमेशा मुफ़्त'),
+      name: t('settings.freeTrial'),
+      priceMonthly: PLAN_PRICES.Free.monthly,
+      priceAnnual: PLAN_PRICES.Free.annual,
+      tag: t('settings.freeForever'),
       color: 'slate',
       features: [
-        '1 Shop Munshi / User',
-        'Up to 50 Consignments/month',
-        'Basic Inward Arrivals & Truck Log',
-        'Basic Rokad Cashbook',
-        'Standard Thermal Slip Print'
+        t('plans.freeFeature1'),
+        t('plans.freeFeature2'),
+        t('plans.freeFeature3'),
+        t('plans.freeFeature4'),
+        t('plans.freeFeature5')
       ]
     },
     {
       id: 'Starter',
-      name: t('Mandi Starter', 'शुरुआती आढ़त (Starter)'),
-      priceMonthly: 999,
-      priceAnnual: 9999,
-      tag: t('Best for Small Agencies', 'छोटी आढ़त के लिए'),
+      name: t('settings.mandiStarter'),
+      priceMonthly: PLAN_PRICES.Starter.monthly,
+      priceAnnual: PLAN_PRICES.Starter.annual,
+      tag: t('settings.bestSmallAgencies'),
       color: 'blue',
       features: [
-        '2 Users (Munshi + Cashier)',
-        'Up to 250 Consignments/month',
-        'Full Bahi-Khata Ledger & Udhaar Aging',
-        'Multi-Buyer Lot Split Sales',
-        'WhatsApp Teep & J-Form PDF Sharing',
-        '15-Day Statutory APMC Interest'
+        t('plans.starterFeature1'),
+        t('plans.starterFeature2'),
+        t('plans.starterFeature3'),
+        t('plans.starterFeature4'),
+        t('plans.starterFeature5'),
+        t('plans.starterFeature6')
       ]
     },
     {
       id: 'Pro',
-      name: t('Mandi Pro', 'मंडी प्रो (बेस्ट सेलर)'),
-      priceMonthly: 2499,
-      priceAnnual: 24999,
-      tag: t('⭐ Most Popular', '⭐ बेस्ट चॉइस'),
+      name: t('settings.mandiPro'),
+      priceMonthly: PLAN_PRICES.Pro.monthly,
+      priceAnnual: PLAN_PRICES.Pro.annual,
+      tag: t('settings.mostPopular'),
       popular: true,
       color: 'emerald',
       features: [
-        '5 Users (Admin, Cashier, Munshis)',
-        'Unlimited Trucks & Consignments',
-        'Automated Double-Entry Journal (Dr = Cr)',
-        'Full Trial Balance & Balance Sheet',
-        'Custom Mandi Expense Heads (Farmer & Buyer)',
-        'Varieties & Grades Master Configuration',
-        'Priority WhatsApp & Call Support'
+        t('plans.proFeature1'),
+        t('plans.proFeature2'),
+        t('plans.proFeature3'),
+        t('plans.proFeature4'),
+        t('plans.proFeature5'),
+        t('plans.proFeature6'),
+        t('plans.proFeature7')
       ]
     },
     {
       id: 'Enterprise',
-      name: t('Corporate Mandi', 'कॉर्पोरेट मंडी लीडर'),
-      priceMonthly: 4999,
-      priceAnnual: 49999,
-      tag: 'Multi-Branch & Cold Storage',
+      name: t('settings.corporateMandi'),
+      priceMonthly: PLAN_PRICES.Enterprise.monthly,
+      priceAnnual: PLAN_PRICES.Enterprise.annual,
+      tag: t('plans.enterpriseTag'),
       color: 'purple',
       features: [
-        'Unlimited Staff Accounts',
-        'Multi-Branch & Yard Storage Sync',
-        'Cold Storage Integration Ready',
-        'Custom APMC Statutory Tax Engines',
-        'Dedicated Account Manager (24/7)',
-        'Data Backup & Custom Reports'
+        t('plans.enterpriseFeature1'),
+        t('plans.enterpriseFeature2'),
+        t('plans.enterpriseFeature3'),
+        t('plans.enterpriseFeature4'),
+        t('plans.enterpriseFeature5'),
+        t('plans.enterpriseFeature6')
       ]
     }
   ];
@@ -715,12 +726,12 @@ export default function Settings() {
       });
       setMessage({
         type: 'success',
-        text: `🎉 Congratulations! Successfully subscribed to ${selectedPlanForBuy.name} (${billingCycle.toUpperCase()})! Invoice: ${res.invoiceNo || 'INV-' + Date.now().toString().slice(-4)}`
+        text: t('settings.congratulationsSuccessfullySubscribedInvoice', { name: selectedPlanForBuy.name, billingCycle: billingCycle.toUpperCase(), value: res.invoiceNo || 'INV-' + Date.now().toString().slice(-4) })
       });
       setShowBuyPlanModal(false);
       refreshTenant();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Subscription failed.' });
+      setMessage({ type: 'error', text: err.message || t('errors.subscription') });
     } finally {
       setSubscribing(false);
     }
@@ -735,7 +746,7 @@ export default function Settings() {
       ? sanitizeSafeUrl(profileForm.logo_url, { allowDataImage: true })
       : '';
     if (profileForm.logo_url && !cleanedLogo) {
-      setMessage({ type: 'error', text: 'Invalid logo URL. Use https://, http://, or PNG/JPG/WebP image upload.' });
+      setMessage({ type: 'error', text: t('settings.invalidLogoUrlUseHttps') });
       return;
     }
     try {
@@ -747,10 +758,10 @@ export default function Settings() {
         apmc_license_no: sanitizeText(profileForm.apmc_license_no, 100),
         logo_url: cleanedLogo
       });
-      setMessage({ type: 'success', text: 'Firm identity and banking details saved successfully!' });
+      setMessage({ type: 'success', text: t('settings.firmIdentityBankingDetailsSaved') });
       refreshTenant();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to save firm profile.' });
+      setMessage({ type: 'error', text: err.message || t('errors.saveFirmProfile') });
     }
   };
 
@@ -762,10 +773,10 @@ export default function Settings() {
       applyTheme(themeKey);
       await api.updateTenant(tenant.id, { theme_color: themeKey });
       localStorage.setItem('mandi_theme', themeKey);
-      setMessage({ type: 'success', text: `Theme updated to ${themeKey.toUpperCase()} and applied across your workspace!` });
+      setMessage({ type: 'success', text: t('settings.themeUpdatedAppliedAcrossWorkspace', { themeKey: themeKey.toUpperCase() }) });
       refreshTenant();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to save theme.' });
+      setMessage({ type: 'error', text: err.message || t('errors.saveTheme') });
     }
   };
 
@@ -777,15 +788,21 @@ export default function Settings() {
     try {
       await api.updateTenant(tenant.id, {
         standard_commission: parseFloat(ratesForm.standard_commission),
-        palledari_rate_per_box: parseFloat(ratesForm.palledari_rate_per_box)
+        buyer_dami_pct: parseFloat(ratesForm.buyer_dami_pct),
+        market_fee_pct: parseFloat(ratesForm.market_fee_pct),
+        rdf_pct: parseFloat(ratesForm.rdf_pct),
+        palledari_rate_per_box: parseFloat(ratesForm.palledari_rate_per_box),
+        loading_palledari_per_unit: parseFloat(ratesForm.loading_palledari_per_unit),
+        interest_rate_annual: parseFloat(ratesForm.interest_rate_annual),
+        credit_days: parseInt(ratesForm.credit_days, 10)
       });
       if (ratesForm.opening_cash !== undefined && ratesForm.opening_cash !== '') {
         await api.setOpeningCash(parseFloat(ratesForm.opening_cash) || 0);
       }
-      setMessage({ type: 'success', text: 'Statutory APMC rates and opening cash saved successfully!' });
+      setMessage({ type: 'success', text: t('settings.statutoryApmcRatesOpeningCash') });
       refreshTenant();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to save rates.' });
+      setMessage({ type: 'error', text: err.message || t('errors.saveRates') });
     }
   };
 
@@ -796,10 +813,10 @@ export default function Settings() {
     setMessage(null);
     try {
       await api.updateTenant(tenant.id, printerForm);
-      setMessage({ type: 'success', text: 'Default invoice format & disclaimer saved!' });
+      setMessage({ type: 'success', text: t('settings.defaultInvoiceFormatDisclaimerSaved') });
       refreshTenant();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to save printer settings.' });
+      setMessage({ type: 'error', text: err.message || t('errors.savePrinter') });
     }
   };
 
@@ -808,22 +825,22 @@ export default function Settings() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
-      setMessage({ type: 'error', text: 'Only PNG, JPG, WebP, or GIF images are allowed.' });
+      setMessage({ type: 'error', text: t('settings.onlyPngJpgWebpGif') });
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
-      setMessage({ type: 'error', text: 'Logo image must be smaller than 2MB.' });
+      setMessage({ type: 'error', text: t('settings.logoImageMustSmallerThan') });
       return;
     }
     const reader = new FileReader();
     reader.onload = (event) => {
       const safeDataUrl = sanitizeSafeUrl(event.target.result, { allowDataImage: true });
       if (!safeDataUrl) {
-        setMessage({ type: 'error', text: 'Unsupported image format.' });
+        setMessage({ type: 'error', text: t('settings.unsupportedImageFormat') });
         return;
       }
       setProfileForm(prev => ({ ...prev, logo_url: safeDataUrl }));
-      setMessage({ type: 'success', text: 'Logo image loaded! Click "Save Profile & Banking" to apply permanently.' });
+      setMessage({ type: 'success', text: t('settings.logoImageLoadedClickSave') });
     };
     reader.readAsDataURL(file);
   };
@@ -840,12 +857,12 @@ export default function Settings() {
         openingBalance: parseFloat(partyForm.openingBalance) || 0,
         paymentTermsDays: parseInt(partyForm.paymentTermsDays) || 15
       });
-      setMessage({ type: 'success', text: `Party "${partyForm.name}" [${partyForm.shortCode.toUpperCase()}] added successfully!` });
+      setMessage({ type: 'success', text: t('settings.partyAddedSuccessfully', { name: partyForm.name, shortCode: partyForm.shortCode.toUpperCase() }) });
       setShowAddPartyModal(false);
       setPartyForm(initialPartyState);
       loadParties();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to add party.' });
+      setMessage({ type: 'error', text: err.message || t('errors.addParty') });
     }
   };
 
@@ -890,23 +907,23 @@ export default function Settings() {
         openingBalance: parseFloat(editPartyForm.openingBalance) || 0,
         paymentTermsDays: parseInt(editPartyForm.paymentTermsDays) || 15
       });
-      setMessage({ type: 'success', text: `Party "${editPartyForm.name}" [${editPartyForm.shortCode.toUpperCase()}] updated successfully!` });
+      setMessage({ type: 'success', text: t('settings.partyUpdatedSuccessfully', { name: editPartyForm.name, shortCode: editPartyForm.shortCode.toUpperCase() }) });
       setShowEditPartyModal(false);
       loadParties();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to update party.' });
+      setMessage({ type: 'error', text: err.message || t('errors.updateParty') });
     }
   };
 
   // Delete Party
   const handleDeleteParty = async (id, partyName) => {
-    if (!window.confirm(`Delete party "${partyName}"?`)) return;
+    if (!window.confirm(t('settings.deleteParty', { partyName: partyName }))) return;
     try {
       await api.deleteParty(id);
-      setMessage({ type: 'success', text: `Party deleted.` });
+      setMessage({ type: 'success', text: t('settings.partyDeleted') });
       loadParties();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to delete party.' });
+      setMessage({ type: 'error', text: err.message || t('errors.deleteParty') });
     }
   };
 
@@ -916,7 +933,7 @@ export default function Settings() {
     setMessage(null);
     try {
       await api.addCommodity(commodityForm);
-      setMessage({ type: 'success', text: `Commodity "${commodityForm.nameEn}" added to master catalog!` });
+      setMessage({ type: 'success', text: t('settings.commodityAddedMasterCatalog', { nameEn: commodityForm.nameEn }) });
       setShowAddCommodityModal(false);
       setCommodityForm({
         nameEn: '',
@@ -925,12 +942,12 @@ export default function Settings() {
         defaultUnit: 'Box (20kg)',
         unitWeightKg: '20',
         tareDeductionKg: '1.0',
-        standardCommissionPct: '6.0',
-        palledariRatePerUnit: '10'
+        standardCommissionPct: String(firmRates.commissionPct),
+        palledariRatePerUnit: String(firmRates.unloadingPalledariPerUnit)
       });
       loadCommodities();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to add commodity.' });
+      setMessage({ type: 'error', text: err.message || t('errors.addCommodity') });
     }
   };
 
@@ -944,8 +961,8 @@ export default function Settings() {
       defaultUnit: c.default_unit || 'Box (20kg)',
       unitWeightKg: (c.unit_weight_kg || 20).toString(),
       tareDeductionKg: (c.tare_deduction_kg || 1.0).toString(),
-      standardCommissionPct: (c.standard_commission_pct || 6.0).toString(),
-      palledariRatePerUnit: (c.palledari_rate_per_unit || 10).toString(),
+      standardCommissionPct: String(c.standard_commission_pct ?? firmRates.commissionPct),
+      palledariRatePerUnit: String(c.palledari_rate_per_unit ?? firmRates.unloadingPalledariPerUnit),
       active: c.active !== undefined ? c.active : 1
     });
     setShowEditCommodityModal(true);
@@ -956,23 +973,23 @@ export default function Settings() {
     setMessage(null);
     try {
       await api.updateCommodity(editCommodityForm.id, editCommodityForm);
-      setMessage({ type: 'success', text: `Commodity "${editCommodityForm.nameEn}" updated successfully!` });
+      setMessage({ type: 'success', text: t('settings.commodityUpdatedSuccessfully', { nameEn: editCommodityForm.nameEn }) });
       setShowEditCommodityModal(false);
       loadCommodities();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to update commodity.' });
+      setMessage({ type: 'error', text: err.message || t('errors.updateCommodity') });
     }
   };
 
   const handleDeleteCommodity = async (id, name) => {
-    if (!window.confirm(`Are you sure you want to delete commodity "${name}"?`)) return;
+    if (!window.confirm(t('settings.youSureYouWantDelete3', { name: name }))) return;
     setMessage(null);
     try {
       await api.deleteCommodity(id);
-      setMessage({ type: 'success', text: `Commodity "${name}" deleted successfully.` });
+      setMessage({ type: 'success', text: t('settings.commodityDeletedSuccessfully', { name: name }) });
       loadCommodities();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to delete commodity.' });
+      setMessage({ type: 'error', text: err.message || t('errors.deleteCommodity') });
     }
   };
 
@@ -983,7 +1000,7 @@ export default function Settings() {
     const cleanName = sanitizeText(memberForm.name, 100);
     const cleanPin = String(memberForm.pin || '').trim();
     if (!cleanName || cleanPin.length < 4) {
-      setMessage({ type: 'error', text: 'Staff name and a PIN/Password of at least 4 characters are required.' });
+      setMessage({ type: 'error', text: t('settings.staffNamePinPasswordLeast') });
       return;
     }
     try {
@@ -993,23 +1010,23 @@ export default function Settings() {
         phone: sanitizeText(memberForm.mobile, 30),
         pin: cleanPin
       });
-      setMessage({ type: 'success', text: `Staff member "${cleanName}" added successfully!` });
+      setMessage({ type: 'success', text: t('settings.staffMemberAddedSuccessfully', { cleanName: cleanName }) });
       setShowAddMemberModal(false);
       setMemberForm({ name: '', role: 'Munshi (Data Entry)', mobile: '', pin: '' });
       loadMembers();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to add member.' });
+      setMessage({ type: 'error', text: err.message || t('errors.addMember') });
     }
   };
 
   const handleDeleteMember = async (userId, memberName) => {
-    if (!window.confirm(`Remove staff member "${memberName}"?`)) return;
+    if (!window.confirm(t('settings.removeStaffMember', { memberName: memberName }))) return;
     try {
       await api.deleteTenantMember(userId);
-      setMessage({ type: 'success', text: `Staff member removed.` });
+      setMessage({ type: 'success', text: t('settings.staffMemberRemoved') });
       loadMembers();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to remove member.' });
+      setMessage({ type: 'error', text: err.message || t('errors.removeMember') });
     }
   };
 
@@ -1025,10 +1042,10 @@ export default function Settings() {
       <div>
         <h1 className="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
           <Building2 className="w-7 h-7 text-emerald-700" />
-          {t('Mandi Settings & Master Configuration', 'मंडी सेटिंग्स एवं मास्टर कॉन्फ़िगरेशन')}
+          {t('settings.mandiSettingsMasterConfiguration')}
         </h1>
         <p className="text-sm text-gray-500 mt-1">
-          {t('Full control of your APMC agency identity, banking, multi-theme branding, party short codes, commodities & team.', 'अपनी एपीएमसी एजेंसी विवरण, बैंक खाता, थीम रंग, पार्टी शॉर्ट कोड, फसल सूची और मुनीम स्टाफ का पूर्ण प्रबंधन।')}
+          {t('settings.fullControlApmcAgencyIdentity')}
         </p>
       </div>
 
@@ -1044,18 +1061,18 @@ export default function Settings() {
       {/* Settings Navigation Tabs (Same as previous system) */}
       <div className="flex border-b border-gray-200 gap-2 overflow-x-auto pb-1 text-xs font-bold select-none">
         {[
-          { id: 'PROFILE', labelEn: '1. Firm Profile & Bank', labelHi: '1. फर्म विवरण व बैंक', icon: Building2 },
-          { id: 'THEME', labelEn: '2. Multi-Theme Palette', labelHi: '2. थीम रंग चयन', icon: Palette },
-          { id: 'STATUTORY', labelEn: '3. Statutory APMC Rates', labelHi: '3. मंडी शुल्क दरें', icon: Scale },
-          { id: 'PRINTER', labelEn: '4. Printer & Formats', labelHi: '4. प्रिंटर व फॉर्मेट', icon: Printer },
-          { id: 'PARTIES', labelEn: '5. Party Master', labelHi: '5. पार्टी मास्टर (शॉर्ट कोड)', icon: Tag },
-          { id: 'COMMODITIES', labelEn: '6. Commodity Master', labelHi: '6. फसल मास्टर', icon: Apple },
-          { id: 'TEAM', labelEn: '7. Staff & Munshis', labelHi: '7. स्टाफ एवं मुनीम', icon: Users },
-          { id: 'VARIETIES', labelEn: '8. Varieties & Grades', labelHi: '8. किस्म व ग्रेड मास्टर', icon: Sparkles },
-          { id: 'EXPENSES', labelEn: '9. Expense Heads', labelHi: '9. मंडी खर्चे (कटौतियां)', icon: Receipt },
-          { id: 'PLANS', labelEn: '10. Subscription Plans', labelHi: '10. सब्सक्रिप्शन व प्लान', icon: Crown },
-          { id: 'AUDIT_LOGS', labelEn: '11. Audit Logs', labelHi: '11. ऑडिट लॉग्स', icon: History },
-          { id: 'WORKSPACE', labelEn: '12. Business Onboarding & Screens', labelHi: '12. व्यापार मॉडल व स्क्रीन सेटिंग्स', icon: Sparkles }
+          { id: 'PROFILE', icon: Building2 },
+          { id: 'THEME', icon: Palette },
+          { id: 'STATUTORY', icon: Scale },
+          { id: 'PRINTER', icon: Printer },
+          { id: 'PARTIES', icon: Tag },
+          { id: 'COMMODITIES', icon: Apple },
+          { id: 'TEAM', icon: Users },
+          { id: 'VARIETIES', icon: Sparkles },
+          { id: 'EXPENSES', icon: Receipt },
+          { id: 'PLANS', icon: Crown },
+          { id: 'AUDIT_LOGS', icon: History },
+          { id: 'WORKSPACE', icon: Sparkles }
         ].map(tItem => {
           const Icon = tItem.icon;
           const isActive = activeTab === tItem.id;
@@ -1071,7 +1088,7 @@ export default function Settings() {
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
-              {language === 'hi' ? tItem.labelHi : tItem.labelEn}
+              {t(`settings.tab_${tItem.id}`)}
             </button>
           );
         })}
@@ -1081,16 +1098,16 @@ export default function Settings() {
       {activeTab === 'PROFILE' && (
         <form onSubmit={handleSaveProfile} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 text-xs">
           <div className="border-b border-slate-100 pb-3">
-            <h3 className="text-sm font-bold text-slate-900">{t('Firm Profile & Banking Details', 'फर्म विवरण एवं बैंक खाते की जानकारी')}</h3>
-            <p className="text-slate-500 text-[11px]">Printed on official bills, J-Forms, Purcha slips and Teep vouchers.</p>
+            <h3 className="text-sm font-bold text-slate-900">{t('settings.firmProfileBankingDetails')}</h3>
+            <p className="text-slate-500 text-[11px]">{t('settings.printedOfficialBillsJForms')}</p>
           </div>
 
           {/* Logo & Agency Brand Identity Section */}
           <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3.5">
             <div className="flex items-center justify-between">
               <div>
-                <span className="font-bold text-slate-800 text-xs block">{t('Agency Logo & Brand Icon', 'फर्म का लोगो एवं प्रतीक चिन्ह')}</span>
-                <span className="text-[11px] text-slate-500">Appears on sidebar, invoices, Form J vouchers, and letterhead headers.</span>
+                <span className="font-bold text-slate-800 text-xs block">{t('settings.agencyLogoBrandIcon')}</span>
+                <span className="text-[11px] text-slate-500">{t('settings.appearsSidebarInvoicesFormJ')}</span>
               </div>
               {profileForm.logo_url && (
                 <button
@@ -1098,7 +1115,7 @@ export default function Settings() {
                   onClick={() => setProfileForm({ ...profileForm, logo_url: '' })}
                   className="text-rose-600 hover:text-rose-800 text-[11px] font-bold cursor-pointer"
                 >
-                  Remove Image Logo ✕
+                  {t('settings.removeImageLogo')}
                 </button>
               )}
             </div>
@@ -1110,7 +1127,7 @@ export default function Settings() {
                 style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#ffffff' }}
               >
                 {sanitizeSafeUrl(profileForm.logo_url, { allowDataImage: true }) ? (
-                  <img src={sanitizeSafeUrl(profileForm.logo_url, { allowDataImage: true })} alt="Logo" className="w-full h-full object-contain p-1" />
+                  <img src={sanitizeSafeUrl(profileForm.logo_url, { allowDataImage: true })} alt={t('settings.logo')} className="w-full h-full object-contain p-1" />
                 ) : (
                   <span>{profileForm.logo_icon || '🍎'}</span>
                 )}
@@ -1120,7 +1137,7 @@ export default function Settings() {
               <div className="flex-1 space-y-2 w-full">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">Upload Logo Image (PNG / JPG / WebP)</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.uploadLogoImagePngJpg')}</label>
                     <input
                       type="file"
                       accept="image/*"
@@ -1129,10 +1146,10 @@ export default function Settings() {
                     />
                   </div>
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">{t('Or Logo Image URL', 'या लोगो इमेज यूआरएल')}</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.logoImageUrl')}</label>
                     <input
                       type="url"
-                      placeholder="https://example.com/logo.png"
+                      placeholder={t('settings.httpsExampleComLogoPng')}
                       value={profileForm.logo_url}
                       onChange={(e) => setProfileForm({ ...profileForm, logo_url: e.target.value })}
                       className="w-full p-2 bg-white border border-slate-300 rounded-xl font-mono text-[11px]"
@@ -1142,7 +1159,7 @@ export default function Settings() {
 
                 {/* Quick Emoji Picker */}
                 <div>
-                  <label className="font-bold text-slate-600 block mb-1 text-[11px]">{t('Or Choose Standard Mandi Emoji Icon', 'या मानक मंडी इमोजी प्रतीक चुनें')}</label>
+                  <label className="font-bold text-slate-600 block mb-1 text-[11px]">{t('settings.chooseStandardMandiEmojiIcon')}</label>
                   <div className="flex flex-wrap gap-1.5">
                     {['🍎', '🥭', '🍇', '🍌', '🥔', '🧅', '🌾', '🌽', '🥦', '🥑', '🏢', '📦', '⚖️', '💰', '🚚'].map(emoji => (
                       <button
@@ -1167,7 +1184,7 @@ export default function Settings() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="font-bold text-slate-700 block mb-1">Firm Legal Name *</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.firmLegalName')}</label>
               <input
                 type="text"
                 required
@@ -1177,10 +1194,10 @@ export default function Settings() {
               />
             </div>
             <div>
-              <label className="font-bold text-slate-700 block mb-1">{t('Hindi Name', 'हिंदी नाम')}</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName')}</label>
               <input
                 type="text"
-                placeholder="e.g. श्री गणेश फ्रूट कंपनी"
+                placeholder={HINDI_NAME_EXAMPLES.firm}
                 value={profileForm.hindi_name}
                 onChange={(e) => setProfileForm({ ...profileForm, hindi_name: e.target.value })}
                 className="w-full p-2.5 border border-slate-300 rounded-xl font-medium"
@@ -1190,7 +1207,7 @@ export default function Settings() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
-              <label className="font-bold text-slate-700 block mb-1">Proprietor Name</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.proprietorName')}</label>
               <input
                 type="text"
                 value={profileForm.proprietor}
@@ -1199,7 +1216,7 @@ export default function Settings() {
               />
             </div>
             <div>
-              <label className="font-bold text-slate-700 block mb-1">Shop / Shed No. *</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.shopShedNo')}</label>
               <input
                 type="text"
                 required
@@ -1209,7 +1226,7 @@ export default function Settings() {
               />
             </div>
             <div>
-              <label className="font-bold text-slate-700 block mb-1">APMC License No. *</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.apmcLicenseNo')}</label>
               <input
                 type="text"
                 required
@@ -1222,7 +1239,7 @@ export default function Settings() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
-              <label className="font-bold text-slate-700 block mb-1">Mandi Market Name</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.mandiMarketName')}</label>
               <input
                 type="text"
                 value={profileForm.mandi_name}
@@ -1231,7 +1248,7 @@ export default function Settings() {
               />
             </div>
             <div>
-              <label className="font-bold text-slate-700 block mb-1">Official Mobile / Phone</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.officialMobilePhone')}</label>
               <input
                 type="text"
                 value={profileForm.phone}
@@ -1240,7 +1257,7 @@ export default function Settings() {
               />
             </div>
             <div>
-              <label className="font-bold text-slate-700 block mb-1">GSTIN Number</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.gstinNumber')}</label>
               <input
                 type="text"
                 value={profileForm.gstin}
@@ -1254,44 +1271,44 @@ export default function Settings() {
           <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
             <div className="font-bold text-slate-800 flex items-center gap-2">
               <CreditCard className="w-4 h-4 text-emerald-700" />
-              <span>{t('Banking & Digital UPI Settlement', 'बैंक खाता एवं डिजिटल यूपीआई विवरण')}</span>
+              <span>{t('settings.bankingDigitalUpiSettlement')}</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Bank Name</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.bankName')}</label>
                 <input
                   type="text"
-                  placeholder="e.g. State Bank of India"
+                  placeholder={t('settings.eGStateBankIndia')}
                   value={profileForm.bank_name}
                   onChange={(e) => setProfileForm({ ...profileForm, bank_name: e.target.value })}
                   className="w-full p-2 bg-white border border-slate-300 rounded-xl"
                 />
               </div>
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Account Number</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.accountNumber')}</label>
                 <input
                   type="text"
-                  placeholder="Account No."
+                  placeholder={t('settings.accountNo')}
                   value={profileForm.account_no}
                   onChange={(e) => setProfileForm({ ...profileForm, account_no: e.target.value })}
                   className="w-full p-2 bg-white border border-slate-300 rounded-xl font-mono"
                 />
               </div>
               <div>
-                <label className="font-bold text-slate-700 block mb-1">IFSC Code</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.ifscCode')}</label>
                 <input
                   type="text"
-                  placeholder="e.g. SBIN0001234"
+                  placeholder={t('settings.eGSbin0001234')}
                   value={profileForm.ifsc}
                   onChange={(e) => setProfileForm({ ...profileForm, ifsc: e.target.value })}
                   className="w-full p-2 bg-white border border-slate-300 rounded-xl font-mono uppercase"
                 />
               </div>
               <div>
-                <label className="font-bold text-slate-700 block mb-1">UPI ID (Scan to Pay)</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.upiIdScanPay')}</label>
                 <input
                   type="text"
-                  placeholder="mandi@upi"
+                  placeholder={t('settings.mandiUpi')}
                   value={profileForm.upi_id}
                   onChange={(e) => setProfileForm({ ...profileForm, upi_id: e.target.value })}
                   className="w-full p-2 bg-white border border-slate-300 rounded-xl font-mono text-emerald-800 font-bold"
@@ -1305,7 +1322,7 @@ export default function Settings() {
               type="submit"
               className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-sm transition-all flex items-center gap-2"
             >
-              <Save className="w-4 h-4" /> Save Profile &amp; Banking
+              <Save className="w-4 h-4" /> {t('settings.saveProfileBanking')}
             </button>
           </div>
         </form>
@@ -1315,8 +1332,8 @@ export default function Settings() {
       {activeTab === 'THEME' && (
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 text-xs">
           <div className="border-b border-slate-100 pb-3">
-            <h3 className="text-sm font-bold text-slate-900">{t('Multi-Theme Palette', 'थीम रंग चयन')}</h3>
-            <p className="text-slate-500 text-[11px]">Select a tailored wholesale market color theme. Changes apply instantly across the entire interface and save permanently.</p>
+            <h3 className="text-sm font-bold text-slate-900">{t('settings.multiThemePalette')}</h3>
+            <p className="text-slate-500 text-[11px]">{t('settings.selectTailoredWholesaleMarketColor')}</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1335,20 +1352,20 @@ export default function Settings() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
                       <span className="w-6 h-6 rounded-full shadow-inner border border-white" style={{ backgroundColor: preset.value }}></span>
-                      <span className="font-bold text-slate-900 text-xs">{preset.name}</span>
+                      <span className="font-bold text-slate-900 text-xs">{t(`themes.${preset.id}`)}</span>
                     </div>
                     {isSelected && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-900 text-white flex items-center gap-1">
-                        ✓ Active
+                        {t('settings.active')}
                       </span>
                     )}
                   </div>
 
                   {/* Visual Swatch Preview */}
                   <div className="flex items-center gap-1 rounded-lg p-1.5 bg-white border border-slate-200">
-                    <div className="w-8 h-4 rounded" style={{ backgroundColor: preset.value }} title="Primary"></div>
-                    <div className="w-8 h-4 rounded" style={{ backgroundColor: preset.dark }} title="Dark"></div>
-                    <div className="w-8 h-4 rounded" style={{ backgroundColor: preset.light }} title="Light"></div>
+                    <div className="w-8 h-4 rounded" style={{ backgroundColor: preset.value }} title={t('settings.primary')}></div>
+                    <div className="w-8 h-4 rounded" style={{ backgroundColor: preset.dark }} title={t('settings.dark')}></div>
+                    <div className="w-8 h-4 rounded" style={{ backgroundColor: preset.light }} title={t('settings.light')}></div>
                     <span className="text-[10px] font-mono text-slate-400 ml-auto">{preset.value}</span>
                   </div>
 
@@ -1359,7 +1376,7 @@ export default function Settings() {
                       isSelected ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
-                    {isSelected ? 'Currently Applied' : 'Apply Theme →'}
+                    {isSelected ? t('settings.currentlyApplied') : t('settings.applyTheme')}
                   </button>
                 </div>
               );
@@ -1372,13 +1389,13 @@ export default function Settings() {
       {activeTab === 'STATUTORY' && (
         <form onSubmit={handleSaveRates} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 text-xs max-w-2xl">
           <div className="border-b border-slate-100 pb-3">
-            <h3 className="text-sm font-bold text-slate-900">{t('Statutory APMC Delhi Rates & Bye-Laws', 'मंडी शुल्क एवं कानूनी दरें')}</h3>
-            <p className="text-slate-500 text-[11px]">Applied to auction lots, consignor settlement Teeps, and buyer purcha calculations.</p>
+            <h3 className="text-sm font-bold text-slate-900">{t('settings.statutoryApmcDelhiRatesBye')}</h3>
+            <p className="text-slate-500 text-[11px]">{t('settings.appliedAuctionLotsConsignorSettlement')}</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="font-bold text-slate-700 block mb-1">Standard Arhat Commission (%)</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.standardArhatCommission')}</label>
               <input
                 type="number"
                 step="0.1"
@@ -1387,62 +1404,117 @@ export default function Settings() {
                 onChange={(e) => setRatesForm({ ...ratesForm, standard_commission: e.target.value })}
                 className="w-full p-2.5 border border-slate-300 rounded-xl font-bold font-mono text-emerald-800"
               />
-              <span className="text-[10px] text-slate-400">Delhi APMC standard is 6.0% (Fruit/Veg) or 2.5%</span>
+              <span className="text-[10px] text-slate-400">{t('settings.commissionRateHint')}</span>
             </div>
 
             <div>
-              <label className="font-bold text-slate-700 block mb-1">Buyer Brokerage / Dami (%)</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.buyerBrokerageDami')}</label>
               <input
                 type="number"
                 step="0.1"
-                value="2.0"
-                disabled
-                className="w-full p-2.5 border border-slate-300 rounded-xl font-bold font-mono bg-slate-100 text-slate-600"
+                min="0"
+                max="100"
+                required
+                value={ratesForm.buyer_dami_pct}
+                onChange={(e) => setRatesForm({ ...ratesForm, buyer_dami_pct: e.target.value })}
+                className="w-full p-2.5 border border-slate-300 rounded-xl font-bold font-mono"
               />
-              <span className="text-[10px] text-slate-400">Fixed at 2.0% per APMC Trade Byelaw</span>
+              <span className="text-[10px] text-slate-400">{t('settings.damiRateHint')}</span>
             </div>
 
             <div>
-              <label className="font-bold text-slate-700 block mb-1">Palledari / Box Unloading Rate (₹)</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.palledariBoxUnloadingRate')}</label>
               <input
                 type="number"
-                step="1"
+                step="0.5"
+                min="0"
                 required
                 value={ratesForm.palledari_rate_per_box}
                 onChange={(e) => setRatesForm({ ...ratesForm, palledari_rate_per_box: e.target.value })}
                 className="w-full p-2.5 border border-slate-300 rounded-xl font-bold font-mono"
               />
-              <span className="text-[10px] text-slate-400">Per box / sack unloading labor charge</span>
+              <span className="text-[10px] text-slate-400">{t('settings.perBoxSackUnloadingLabor')}</span>
             </div>
 
             <div>
-              <label className="font-bold text-slate-700 block mb-1">APMC Cess + RDF (%)</label>
-              <input
-                type="text"
-                disabled
-                value="1.0% + 1.0% = 2.0%"
-                className="w-full p-2.5 border border-slate-300 rounded-xl font-bold font-mono bg-slate-100 text-slate-600"
-              />
-              <span className="text-[10px] text-slate-400">Remitted monthly via Form 'M'</span>
-            </div>
-
-            <div className="sm:col-span-2 p-3 bg-rose-50 border border-rose-200 rounded-xl">
-              <label className="font-bold text-rose-900 block mb-1">15-Day Debtor Delayed Payment Interest (% per annum)</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.loadingPalledariRate')}</label>
               <input
                 type="number"
                 step="0.5"
-                value={ratesForm.interest_rate}
-                onChange={(e) => setRatesForm({ ...ratesForm, interest_rate: e.target.value })}
-                className="w-full p-2.5 border border-rose-300 rounded-xl font-bold font-mono text-rose-800 bg-white"
+                min="0"
+                required
+                value={ratesForm.loading_palledari_per_unit}
+                onChange={(e) => setRatesForm({ ...ratesForm, loading_palledari_per_unit: e.target.value })}
+                className="w-full p-2.5 border border-slate-300 rounded-xl font-bold font-mono"
               />
-              <span className="text-[10px] text-rose-700 mt-1 block">
-                Per Delhi Agricultural Produce Marketing Regulation Act, buyer credit exceeding 15 calendar days incurs 18% p.a. interest.
+              <span className="text-[10px] text-slate-400">{t('settings.loadingPalledariHint')}</span>
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.marketFeePct')}</label>
+              <input
+                type="number"
+                step="0.1"
+                min="0"
+                max="100"
+                required
+                value={ratesForm.market_fee_pct}
+                onChange={(e) => setRatesForm({ ...ratesForm, market_fee_pct: e.target.value })}
+                className="w-full p-2.5 border border-slate-300 rounded-xl font-bold font-mono"
+              />
+              <span className="text-[10px] text-slate-400">{t('settings.remittedMonthlyViaFormM')}</span>
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.rdfPct')}</label>
+              <input
+                type="number"
+                step="0.1"
+                min="0"
+                max="100"
+                required
+                value={ratesForm.rdf_pct}
+                onChange={(e) => setRatesForm({ ...ratesForm, rdf_pct: e.target.value })}
+                className="w-full p-2.5 border border-slate-300 rounded-xl font-bold font-mono"
+              />
+              <span className="text-[10px] text-slate-400">{t('settings.remittedMonthlyViaFormM')}</span>
+            </div>
+
+            <div className="sm:col-span-2 p-3 bg-rose-50 border border-rose-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="font-bold text-rose-900 block mb-1">{t('settings.creditDays')}</label>
+                <input
+                  type="number"
+                  step="1"
+                  min="0"
+                  max="365"
+                  required
+                  value={ratesForm.credit_days}
+                  onChange={(e) => setRatesForm({ ...ratesForm, credit_days: e.target.value })}
+                  className="w-full p-2.5 border border-rose-300 rounded-xl font-bold font-mono text-rose-800 bg-white"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-rose-900 block mb-1">{t('settings.delayedPaymentInterest')}</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="100"
+                  required
+                  value={ratesForm.interest_rate_annual}
+                  onChange={(e) => setRatesForm({ ...ratesForm, interest_rate_annual: e.target.value })}
+                  className="w-full p-2.5 border border-rose-300 rounded-xl font-bold font-mono text-rose-800 bg-white"
+                />
+              </div>
+              <span className="sm:col-span-2 text-[10px] text-rose-700 block">
+                {t('settings.delayedPaymentInterestHint', { days: ratesForm.credit_days || 0, pct: ratesForm.interest_rate_annual || 0 })}
               </span>
             </div>
 
             <div className="sm:col-span-2 p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
               <label className="font-bold text-emerald-950 block mb-1">
-                {t('Opening Cash in Hand (आरंभिक रोकड़ शेष ₹)', 'आरंभिक रोकड़ शेष (₹) - गल्ला / तिजोरी')}
+                {t('settings.openingCashHand')}
               </label>
               <input
                 type="number"
@@ -1454,7 +1526,7 @@ export default function Settings() {
                 placeholder="0"
               />
               <span className="text-[10px] text-emerald-700 mt-1 block">
-                {t('Default is ₹0 for new accounts. Enter the initial cash amount in your Mandi shop drawer or safe to initialize the Rokad cashbook.', 'नए खातों हेतु यह ₹0 रहेगा। अपनी दुकान के गल्ले की शुरुआत की नकद राशि यहाँ दर्ज करें।')}
+                {t('settings.default0NewAccountsEnter')}
               </span>
             </div>
           </div>
@@ -1464,7 +1536,7 @@ export default function Settings() {
               type="submit"
               className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-sm transition-all flex items-center gap-2"
             >
-              <Save className="w-4 h-4" /> Save Rates &amp; Charges
+              <Save className="w-4 h-4" /> {t('settings.saveRatesCharges')}
             </button>
           </div>
         </form>
@@ -1474,12 +1546,12 @@ export default function Settings() {
       {activeTab === 'PRINTER' && (
         <form onSubmit={handleSavePrinter} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 text-xs max-w-2xl">
           <div className="border-b border-slate-100 pb-3">
-            <h3 className="text-sm font-bold text-slate-900">{t('Printer Format & Custom Disclaimers', 'प्रिंटर फॉर्मेट एवं कानूनी नियम')}</h3>
-            <p className="text-slate-500 text-[11px]">Configure default invoice print layout for thermal receipt rolls or standard A4 documents.</p>
+            <h3 className="text-sm font-bold text-slate-900">{t('settings.printerFormatCustomDisclaimers')}</h3>
+            <p className="text-slate-500 text-[11px]">{t('settings.configureDefaultInvoicePrintLayout')}</p>
           </div>
 
           <div>
-            <label className="font-bold text-slate-700 block mb-1">Default Bill / Slip Format</label>
+            <label className="font-bold text-slate-700 block mb-1">{t('settings.defaultBillSlipFormat')}</label>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
@@ -1491,8 +1563,8 @@ export default function Settings() {
                 }`}
               >
                 <div className="text-base mb-1">🧾</div>
-                <div>Thermal POS Receipt (80mm / 58mm)</div>
-                <div className="text-[10px] font-normal text-slate-500 mt-0.5">High-speed roll printer for fast auction counter</div>
+                <div>{t('settings.thermalPosReceipt80mm58mm')}</div>
+                <div className="text-[10px] font-normal text-slate-500 mt-0.5">{t('settings.highSpeedRollPrinterFast')}</div>
               </button>
 
               <button
@@ -1505,21 +1577,21 @@ export default function Settings() {
                 }`}
               >
                 <div className="text-base mb-1">📄</div>
-                <div>Standard A4 / A5 Legal Bill</div>
-                <div className="text-[10px] font-normal text-slate-500 mt-0.5">Full-page invoice for official accounting</div>
+                <div>{t('settings.standardA4A5LegalBill')}</div>
+                <div className="text-[10px] font-normal text-slate-500 mt-0.5">{t('settings.fullPageInvoiceOfficialAccounting')}</div>
               </button>
             </div>
           </div>
 
           <div>
-            <label className="font-bold text-slate-700 block mb-1">Custom Bill Terms &amp; APMC Disclaimers</label>
+            <label className="font-bold text-slate-700 block mb-1">{t('settings.customBillTermsApmcDisclaimers')}</label>
             <textarea
               rows={4}
               value={printerForm.bill_disclaimer}
               onChange={(e) => setPrinterForm({ ...printerForm, bill_disclaimer: e.target.value })}
               className="w-full p-3 border border-slate-300 rounded-xl leading-relaxed"
             />
-            <span className="text-[10px] text-slate-400">Printed at the bottom of Buyer Purcha and Farmer Teep slips.</span>
+            <span className="text-[10px] text-slate-400">{t('settings.printedBottomBuyerPurchaFarmer')}</span>
           </div>
 
           <div className="flex justify-end pt-2">
@@ -1527,7 +1599,7 @@ export default function Settings() {
               type="submit"
               className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-sm transition-all flex items-center gap-2"
             >
-              <Save className="w-4 h-4" /> Save Printer Settings
+              <Save className="w-4 h-4" /> {t('settings.savePrinterSettings')}
             </button>
           </div>
         </form>
@@ -1538,15 +1610,15 @@ export default function Settings() {
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden text-xs space-y-4 p-5">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">{t('Party Master (Short Codes)', 'पार्टी मास्टर (शॉर्ट कोड)')}</h3>
-              <p className="text-slate-500 text-[11px]">Manage buyer short codes (AGW, RJD) and farmer accounts for instant auction allocation.</p>
+              <h3 className="text-sm font-bold text-slate-900">{t('settings.partyMasterShortCodes')}</h3>
+              <p className="text-slate-500 text-[11px]">{t('settings.manageBuyerShortCodesAgw')}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <div className="relative flex-1 sm:w-44">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Search short code or name..."
+                  placeholder={t('settings.searchShortCodeName')}
                   value={partySearch}
                   onChange={(e) => setPartySearch(e.target.value)}
                   className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-emerald-600 outline-none"
@@ -1558,10 +1630,10 @@ export default function Settings() {
                 type="button"
                 onClick={handleDownloadTemplate}
                 className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl font-bold shadow-xs shrink-0 flex items-center gap-1 cursor-pointer transition-all"
-                title="Download CSV format template with sample records"
+                title={t('settings.downloadCsvFormatTemplateSample')}
               >
                 <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
-                <span>{t('Template', 'टेम्पलेट')}</span>
+                <span>{t('settings.template')}</span>
               </button>
 
               {/* Export Parties CSV */}
@@ -1569,10 +1641,10 @@ export default function Settings() {
                 type="button"
                 onClick={handleExportParties}
                 className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl font-bold shadow-xs shrink-0 flex items-center gap-1 cursor-pointer transition-all"
-                title="Export all parties to Excel / CSV"
+                title={t('settings.exportAllPartiesExcelCsv')}
               >
                 <Download className="w-3.5 h-3.5 text-blue-700" />
-                <span>{t('Export', 'एक्सपोर्ट')}</span>
+                <span>{t('settings.export')}</span>
               </button>
 
               {/* Import Parties CSV */}
@@ -1587,17 +1659,17 @@ export default function Settings() {
                 type="button"
                 onClick={() => importFileRef.current?.click()}
                 className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl font-bold shadow-xs shrink-0 flex items-center gap-1 cursor-pointer transition-all"
-                title="Upload & Import Parties from Excel / CSV"
+                title={t('settings.uploadImportPartiesExcelCsv')}
               >
                 <Upload className="w-3.5 h-3.5 text-amber-700" />
-                <span>{t('Import', 'इम्पोर्ट')}</span>
+                <span>{t('settings.import')}</span>
               </button>
 
               <button
                 onClick={() => setShowAddPartyModal(true)}
                 className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-xs shrink-0 flex items-center gap-1 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" /> Add Party
+                <Plus className="w-3.5 h-3.5" /> {t('settings.addParty')}
               </button>
             </div>
           </div>
@@ -1606,19 +1678,19 @@ export default function Settings() {
             <table className="w-full text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
                 <tr>
-                  <th className="p-3">Short Code</th>
-                  <th className="p-3">Party Name &amp; Details</th>
-                  <th className="p-3 text-center">Type</th>
-                  <th className="p-3">Mobile &amp; Bank / UPI</th>
-                  <th className="p-3 text-right">Credit &amp; Terms</th>
-                  <th className="p-3 text-right">Actions</th>
+                  <th className="p-3">{t('settings.shortCode')}</th>
+                  <th className="p-3">{t('settings.partyNameDetails')}</th>
+                  <th className="p-3 text-center">{t('settings.type')}</th>
+                  <th className="p-3">{t('settings.mobileBankUpi')}</th>
+                  <th className="p-3 text-right">{t('settings.creditTerms')}</th>
+                  <th className="p-3 text-right">{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
-                  <tr><td colSpan="6" className="text-center py-8 text-slate-400">Loading parties...</td></tr>
+                  <tr><td colSpan="6" className="text-center py-8 text-slate-400">{t('settings.loadingParties')}</td></tr>
                 ) : filteredParties.length === 0 ? (
-                  <tr><td colSpan="6" className="text-center py-8 text-slate-400">No parties found matching criteria.</td></tr>
+                  <tr><td colSpan="6" className="text-center py-8 text-slate-400">{t('settings.noPartiesFoundMatchingCriteria')}</td></tr>
                 ) : (
                   filteredParties.map(p => (
                     <tr key={p.id} className="hover:bg-slate-50">
@@ -1635,7 +1707,7 @@ export default function Settings() {
                         )}
                         {(p.gstin || p.pan) && (
                           <span className="block text-[9px] font-mono text-slate-400">
-                            {p.gstin ? `GST: ${p.gstin}` : `PAN: ${p.pan}`}
+                            {p.gstin ? t('settings.gst', { gstin: p.gstin }) : t('settings.pan', { pan: p.pan })}
                           </span>
                         )}
                       </td>
@@ -1650,7 +1722,7 @@ export default function Settings() {
                         <div className="font-mono text-xs">{p.mobile || '—'}</div>
                         {(p.bank_name || p.account_no) && (
                           <div className="text-[10px] font-mono text-slate-500 flex items-center gap-1">
-                            <span>🏦 {p.bank_name || 'Bank'}</span>
+                            <span>🏦 {p.bank_name || t('settings.bank')}</span>
                             {p.account_no && <span>• ...{p.account_no.slice(-4)}</span>}
                           </div>
                         )}
@@ -1663,11 +1735,11 @@ export default function Settings() {
                       <td className="p-3 text-right">
                         <div className="font-mono font-bold text-slate-900">₹{(p.credit_limit || 0).toLocaleString()}</div>
                         <div className="text-[10px] text-slate-400 font-mono">
-                          {p.payment_terms_days ? `${p.payment_terms_days} days` : '15 days'} credit
+                          {p.payment_terms_days ? t('settings.days', { payment_terms_days: p.payment_terms_days }) : t('settings.n15Days')} {t('settings.credit')}
                         </div>
                         {p.opening_balance > 0 && (
                           <div className="text-[9px] font-mono text-amber-700 font-bold">
-                            Op: ₹{p.opening_balance} ({p.balance_type || 'Dr'})
+                            {t('settings.op')}{p.opening_balance} ({p.balance_type || t('settings.dr')})
                           </div>
                         )}
                       </td>
@@ -1675,14 +1747,14 @@ export default function Settings() {
                         <button
                           onClick={() => handleOpenEditParty(p)}
                           className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors border border-blue-200"
-                          title="Edit Party Details & Bank (विवरण संपादित करें)"
+                          title={t('settings.editPartyDetailsBank')}
                         >
-                          <Edit className="w-3 h-3" /> Edit
+                          <Edit className="w-3 h-3" /> {t('common.edit')}
                         </button>
                         <button
                           onClick={() => handleDeleteParty(p.id, p.name)}
                           className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors"
-                          title="Delete Party"
+                          title={t('settings.deleteParty2')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1701,14 +1773,14 @@ export default function Settings() {
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden text-xs space-y-4 p-5">
           <div className="flex justify-between items-center">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">Commodity Master Catalog (फसल व जिंस)</h3>
-              <p className="text-slate-500 text-[11px]">Configured produce varieties with tare weights and commission rates.</p>
+              <h3 className="text-sm font-bold text-slate-900">{t('settings.commodityMasterCatalog')}</h3>
+              <p className="text-slate-500 text-[11px]">{t('settings.configuredProduceVarietiesTareWeights')}</p>
             </div>
             <button
               onClick={() => setShowAddCommodityModal(true)}
               className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-xs flex items-center gap-1 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" /> Add Commodity
+              <Plus className="w-3.5 h-3.5" /> {t('settings.addCommodity')}
             </button>
           </div>
 
@@ -1716,18 +1788,18 @@ export default function Settings() {
             <table className="w-full text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
                 <tr>
-                  <th className="p-3">Commodity Name</th>
-                  <th className="p-3 text-center">Category</th>
-                  <th className="p-3">Unit &amp; Wt (Kg)</th>
-                  <th className="p-3 text-right">Tare Deduction</th>
-                  <th className="p-3 text-right">Commission %</th>
-                  <th className="p-3 text-right">Palledari (₹)</th>
-                  <th className="p-3 text-right">Actions</th>
+                  <th className="p-3">{t('settings.commodityName')}</th>
+                  <th className="p-3 text-center">{t('settings.category')}</th>
+                  <th className="p-3">{t('settings.unitWtKg')}</th>
+                  <th className="p-3 text-right">{t('settings.tareDeduction')}</th>
+                  <th className="p-3 text-right">{t('settings.commission')}</th>
+                  <th className="p-3 text-right">{t('settings.palledari')}</th>
+                  <th className="p-3 text-right">{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {commodities.length === 0 ? (
-                  <tr><td colSpan="7" className="text-center py-8 text-slate-400">No commodities registered yet.</td></tr>
+                  <tr><td colSpan="7" className="text-center py-8 text-slate-400">{t('settings.noCommoditiesRegisteredYet')}</td></tr>
                 ) : (
                   commodities.map(c => (
                     <tr key={c.id} className="hover:bg-slate-50">
@@ -1737,25 +1809,25 @@ export default function Settings() {
                       </td>
                       <td className="p-3 text-center">
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700">
-                          {c.category || 'Produce'}
+                          {c.category || t('settings.produce')}
                         </span>
                       </td>
-                      <td className="p-3 font-mono">{c.default_unit || 'Box'} ({c.unit_weight_kg || 20} kg)</td>
-                      <td className="p-3 text-right font-mono">{c.tare_deduction_kg || 1.0} kg</td>
-                      <td className="p-3 text-right font-mono font-bold text-emerald-700">{c.standard_commission_pct || 6.0}%</td>
-                      <td className="p-3 text-right font-mono">₹{c.palledari_rate_per_unit || 10}</td>
+                      <td className="p-3 font-mono">{c.default_unit || t('settings.box')} ({c.unit_weight_kg || 20} {t('settings.kg')}</td>
+                      <td className="p-3 text-right font-mono">{c.tare_deduction_kg || 1.0} {t('settings.kg2')}</td>
+                      <td className="p-3 text-right font-mono font-bold text-emerald-700">{c.standard_commission_pct ?? firmRates.commissionPct}%</td>
+                      <td className="p-3 text-right font-mono">₹{c.palledari_rate_per_unit ?? firmRates.unloadingPalledariPerUnit}</td>
                       <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
                         <button
                           onClick={() => handleOpenEditCommodity(c)}
                           className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors border border-blue-200"
-                          title="Edit Commodity (फसल कॉन्फ़िगरेशन एडिट करें)"
+                          title={t('settings.editCommodity')}
                         >
-                          <Edit className="w-3 h-3" /> Edit
+                          <Edit className="w-3 h-3" /> {t('common.edit')}
                         </button>
                         <button
                           onClick={() => handleDeleteCommodity(c.id, c.name_en || c.name)}
                           className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors"
-                          title="Delete Commodity"
+                          title={t('settings.deleteCommodity')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1774,14 +1846,14 @@ export default function Settings() {
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden text-xs space-y-4 p-5">
           <div className="flex justify-between items-center">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">Agency Team &amp; Munshis (स्टाफ प्रबंधन)</h3>
-              <p className="text-slate-500 text-[11px]">Staff members authorized to enter trade consignments, auctions, and cash transactions.</p>
+              <h3 className="text-sm font-bold text-slate-900">{t('settings.agencyTeamMunshis')}</h3>
+              <p className="text-slate-500 text-[11px]">{t('settings.staffMembersAuthorizedEnterTrade')}</p>
             </div>
             <button
               onClick={() => setShowAddMemberModal(true)}
               className="px-3.5 py-1.5 bg-purple-700 hover:bg-purple-800 text-white rounded-xl font-bold shadow-xs flex items-center gap-1 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" /> Add Staff Member
+              <Plus className="w-3.5 h-3.5" /> {t('settings.addStaffMember')}
             </button>
           </div>
 
@@ -1789,16 +1861,16 @@ export default function Settings() {
             <table className="w-full text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
                 <tr>
-                  <th className="p-3">Staff Name</th>
-                  <th className="p-3">Role &amp; Responsibilities</th>
-                  <th className="p-3">Mobile Phone</th>
-                  <th className="p-3">Permissions</th>
-                  <th className="p-3 text-right">Actions</th>
+                  <th className="p-3">{t('settings.staffName')}</th>
+                  <th className="p-3">{t('settings.roleResponsibilities')}</th>
+                  <th className="p-3">{t('settings.mobilePhone2')}</th>
+                  <th className="p-3">{t('settings.permissions')}</th>
+                  <th className="p-3 text-right">{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {members.length === 0 ? (
-                  <tr><td colSpan="5" className="text-center py-8 text-slate-400">No staff members found.</td></tr>
+                  <tr><td colSpan="5" className="text-center py-8 text-slate-400">{t('settings.noStaffMembersFound')}</td></tr>
                 ) : (
                   members.map(m => (
                     <tr key={m.id} className="hover:bg-slate-50">
@@ -1809,13 +1881,13 @@ export default function Settings() {
                         </span>
                       </td>
                       <td className="p-3 font-mono text-slate-600">{m.phone || '—'}</td>
-                      <td className="p-3 text-slate-500 text-[11px]">{m.permissions || 'Standard Access'}</td>
+                      <td className="p-3 text-slate-500 text-[11px]">{m.permissions || t('settings.standardAccess')}</td>
                       <td className="p-3 text-right">
                         {m.role !== 'shop_admin' && (
                           <button
                             onClick={() => handleDeleteMember(m.id, m.name)}
                             className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded"
-                            title="Remove Member"
+                            title={t('settings.removeMember')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1837,10 +1909,10 @@ export default function Settings() {
             <div>
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-purple-600" />
-                Varieties & Quality Grades Master (किस्म व ग्रेड मास्टर)
+                {t('settings.varietiesQualityGradesMaster')}
               </h3>
               <p className="text-slate-500 text-[11px]">
-                Configure produce variety names (e.g. Royal Delicious, Golden Grade A) and quality grades for quick autocomplete on Inward Arrivals and Sales.
+                {t('settings.configureProduceVarietyNamesE')}
               </p>
             </div>
             <button
@@ -1850,7 +1922,7 @@ export default function Settings() {
               }}
               className="px-3.5 py-1.5 bg-purple-700 hover:bg-purple-800 text-white rounded-xl font-bold shadow-xs flex items-center gap-1 cursor-pointer transition-colors"
             >
-              <Plus className="w-3.5 h-3.5" /> Add Variety (नई किस्म)
+              <Plus className="w-3.5 h-3.5" /> {t('settings.addVariety')}
             </button>
           </div>
 
@@ -1858,11 +1930,11 @@ export default function Settings() {
             <table className="w-full text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
                 <tr>
-                  <th className="p-3">Variety / Quality Name</th>
-                  <th className="p-3">Linked Commodity</th>
-                  <th className="p-3 text-center">Grade</th>
-                  <th className="p-3 text-right">Default Rate (₹)</th>
-                  <th className="p-3 text-right">Actions</th>
+                  <th className="p-3">{t('settings.varietyQualityName')}</th>
+                  <th className="p-3">{t('settings.linkedCommodity')}</th>
+                  <th className="p-3 text-center">{t('settings.grade')}</th>
+                  <th className="p-3 text-right">{t('settings.defaultRate')}</th>
+                  <th className="p-3 text-right">{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1870,7 +1942,7 @@ export default function Settings() {
                   <tr>
                     <td colSpan="5" className="text-center py-10 text-slate-400">
                       <Sparkles className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                      No produce varieties registered yet. Click &quot;Add Variety&quot; to configure your first quality grade.
+                      {t('settings.noProduceVarietiesRegisteredYet')}
                     </td>
                   </tr>
                 ) : (
@@ -1882,12 +1954,12 @@ export default function Settings() {
                       </td>
                       <td className="p-3 text-slate-700 font-medium">
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-800">
-                          {v.commodity_name || 'All Commodities'}
+                          {v.commodity_name || t('settings.allCommodities')}
                         </span>
                       </td>
                       <td className="p-3 text-center">
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
-                          {v.grade || 'Standard'}
+                          {v.grade || t('settings.standard')}
                         </span>
                       </td>
                       <td className="p-3 text-right font-mono font-bold text-emerald-700">
@@ -1897,14 +1969,14 @@ export default function Settings() {
                         <button
                           onClick={() => handleOpenEditVariety(v)}
                           className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors border border-blue-200"
-                          title="Edit Variety"
+                          title={t('settings.editVariety')}
                         >
-                          <Edit className="w-3 h-3" /> Edit
+                          <Edit className="w-3 h-3" /> {t('common.edit')}
                         </button>
                         <button
                           onClick={() => handleDeleteVariety(v.id, v.name)}
                           className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors"
-                          title="Delete Variety"
+                          title={t('settings.deleteVariety')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1925,10 +1997,10 @@ export default function Settings() {
             <div>
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Receipt className="w-4 h-4 text-emerald-600" />
-                {t('Mandi Expense Heads & Deductions', 'मंडी खर्चे व कटौतियां')}
+                {t('settings.mandiExpenseHeadsDeductions')}
               </h3>
               <p className="text-slate-500 text-[11px]">
-                {t('Configure standard APMC charges, palledari (labour), freight, bardana, and custom deductions for Farmers (Inward) and Buyers (Sales Invoices).', 'किसान आवक व खरीदार बिक्री के लिए मानक मंडी शुल्क, पल्लेदारी, भाड़ा, बारदाना और कस्टम कटौतियां सेट करें।')}
+                {t('settings.configureStandardApmcChargesPalledari')}
               </p>
             </div>
             <button
@@ -1938,17 +2010,17 @@ export default function Settings() {
               }}
               className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-xs flex items-center gap-1 cursor-pointer transition-colors"
             >
-              <Plus className="w-3.5 h-3.5" /> {t('Add Expense Head', 'नया खर्च जोड़ें')}
+              <Plus className="w-3.5 h-3.5" /> {t('settings.addExpenseHead')}
             </button>
           </div>
 
           {/* Filter Bar */}
           <div className="flex items-center gap-2 pt-1 border-b border-slate-100 pb-2">
-            <span className="text-slate-400 font-bold uppercase text-[10px]">{t('Filter Target:', 'फ़िल्टर:')}</span>
+            <span className="text-slate-400 font-bold uppercase text-[10px]">{t('settings.filterTarget')}</span>
             {[
-              { id: 'ALL', label: t('All Expenses', 'सभी खर्चे') },
-              { id: 'farmer', label: t('Farmer Deductions', 'किसान से कटौती') },
-              { id: 'buyer', label: t('Buyer Charges', 'खरीदार प्रभार') }
+              { id: 'ALL', label: t('settings.allExpenses') },
+              { id: 'farmer', label: t('settings.farmerDeductions') },
+              { id: 'buyer', label: t('settings.buyerCharges') }
             ].map(f => (
               <button
                 key={f.id}
@@ -1969,12 +2041,12 @@ export default function Settings() {
             <table className="w-full text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
                 <tr>
-                  <th className="p-3">Expense Head</th>
-                  <th className="p-3 text-center">Applied To (Target)</th>
-                  <th className="p-3 text-center">Calculation Type</th>
-                  <th className="p-3 text-right">Default Amount / Rate</th>
-                  <th className="p-3 text-center">Mandatory</th>
-                  <th className="p-3 text-right">Actions</th>
+                  <th className="p-3">{t('settings.expenseHead')}</th>
+                  <th className="p-3 text-center">{t('settings.appliedTarget')}</th>
+                  <th className="p-3 text-center">{t('settings.calculationType')}</th>
+                  <th className="p-3 text-right">{t('settings.defaultAmountRate')}</th>
+                  <th className="p-3 text-center">{t('settings.mandatory')}</th>
+                  <th className="p-3 text-right">{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1982,7 +2054,7 @@ export default function Settings() {
                   <tr>
                     <td colSpan="6" className="text-center py-10 text-slate-400">
                       <Receipt className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                      No expense heads configured for this filter. Click &quot;Add Expense Head&quot; to define standard Mandi charges.
+                      {t('settings.noExpenseHeadsConfiguredFilter')}
                     </td>
                   </tr>
                 ) : (
@@ -2000,14 +2072,14 @@ export default function Settings() {
                               ? 'bg-amber-50 text-amber-700 border-amber-200'
                               : 'bg-blue-50 text-blue-700 border-blue-200'
                           }`}>
-                            {exp.target === 'farmer' ? t('🌾 Farmer (Inward)', '🌾 किसान (आवक)') : t('🛒 Buyer (Sales)', '🛒 खरीदार (बिक्री)')}
+                            {exp.target === 'farmer' ? t('settings.farmerInward') : t('settings.buyerSales')}
                           </span>
                         </td>
                         <td className="p-3 text-center">
                           <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-100 text-slate-700">
-                            {exp.type === 'per_unit' && t('₹ / Unit', '₹ / नग')}
-                            {exp.type === 'percentage' && t('% of Gross', 'प्रतिशत (%)')}
-                            {exp.type === 'fixed' && t('Flat Fixed (₹)', 'एकमुश्त ₹')}
+                            {exp.type === 'per_unit' && t('settings.unit')}
+                            {exp.type === 'percentage' && t('settings.gross')}
+                            {exp.type === 'fixed' && t('settings.flatFixed')}
                           </span>
                         </td>
                         <td className="p-3 text-right font-mono font-bold text-slate-900">
@@ -2016,24 +2088,24 @@ export default function Settings() {
                         <td className="p-3 text-center">
                           {exp.is_mandatory ? (
                             <span className="text-emerald-700 font-bold text-[10px] bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                              Mandatory
+                              {t('settings.mandatory')}
                             </span>
                           ) : (
-                            <span className="text-slate-400 text-[10px]">Optional</span>
+                            <span className="text-slate-400 text-[10px]">{t('settings.optional')}</span>
                           )}
                         </td>
                         <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
                           <button
                             onClick={() => handleOpenEditExpense(exp)}
                             className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors border border-blue-200"
-                            title="Edit Expense"
+                            title={t('settings.editExpense')}
                           >
-                            <Edit className="w-3 h-3" /> Edit
+                            <Edit className="w-3 h-3" /> {t('common.edit')}
                           </button>
                           <button
                             onClick={() => handleDeleteExpense(exp.id, exp.name)}
                             className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors"
-                            title="Delete Expense"
+                            title={t('settings.deleteExpense')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -2055,16 +2127,16 @@ export default function Settings() {
             <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <div>
                 <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 mb-2">
-                  <Crown className="w-3.5 h-3.5" /> Current Active Plan
+                  <Crown className="w-3.5 h-3.5" /> {t('settings.currentActivePlan')}
                 </span>
                 <h2 className="text-2xl font-black tracking-tight flex items-center gap-2">
-                  {(tenant?.plan || tenant?.subscription_plan || 'Free').toUpperCase()} TIER
+                  {(tenant?.plan || tenant?.subscription_plan || 'Free').toUpperCase()} {t('settings.tier')}
                   <span className="text-xs font-bold text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
-                    Active &bull; {tenant?.sub_status || tenant?.subscription_status || 'Active'}
+                    {t('settings.active2')} {tenant?.sub_status || tenant?.subscription_status || t('common.active')}
                   </span>
                 </h2>
                 <p className="text-slate-300 text-xs mt-1 max-w-xl">
-                  {tenant?.firm_name} is operating on the {tenant?.plan || tenant?.subscription_plan || 'Free'} tier. Upgrade to unlock unlimited consignments, double-entry automated trial balance & balance sheet, custom expense heads, and multi-user access.
+                  {tenant?.firm_name} {t('settings.operating')} {tenant?.plan || tenant?.subscription_plan || t('settings.free')} {t('settings.tierUpgradeUnlockUnlimitedConsignments')}
                 </p>
               </div>
 
@@ -2079,7 +2151,7 @@ export default function Settings() {
                       : 'text-white/80 hover:text-white'
                   }`}
                 >
-                  {t('Monthly', 'मासिक')}
+                  {t('settings.monthly')}
                 </button>
                 <button
                   type="button"
@@ -2090,9 +2162,9 @@ export default function Settings() {
                       : 'text-white/80 hover:text-white'
                   }`}
                 >
-                  {t('Annual', 'वार्षिक')}
+                  {t('settings.annual')}
                   <span className="bg-amber-400 text-slate-900 text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase">
-                    Save 20%
+                    {t('settings.savePct', { pct: ANNUAL_SAVING_PCT })}
                   </span>
                 </button>
               </div>
@@ -2118,7 +2190,7 @@ export default function Settings() {
                 >
                   {plan.popular && (
                     <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-emerald-600 text-white text-[10px] font-black uppercase px-3 py-0.5 rounded-full shadow-sm tracking-wider">
-                      Most Popular
+                      {t('settings.mostPopular2')}
                     </div>
                   )}
 
@@ -2150,7 +2222,7 @@ export default function Settings() {
                       </div>
                       {billingCycle === 'annual' && plan.priceMonthly > 0 && (
                         <p className="text-[10px] text-emerald-600 font-bold mt-0.5">
-                          Equivalent to ₹{Math.round(price / 12).toLocaleString('en-IN')}/mo &bull; 2 Months Free
+                          {t('settings.equivalent')}{Math.round(price / 12).toLocaleString('en-IN')}{t('settings.mo2MonthsFree')}
                         </p>
                       )}
                     </div>
@@ -2174,7 +2246,7 @@ export default function Settings() {
                         disabled
                         className="w-full py-2.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-500 cursor-default flex items-center justify-center gap-1.5"
                       >
-                        <CheckCircle className="w-4 h-4 text-emerald-600" /> {t('Current Plan', 'सक्रिय प्लान')}
+                        <CheckCircle className="w-4 h-4 text-emerald-600" /> {t('settings.currentPlan')}
                       </button>
                     ) : (
                       <button
@@ -2188,7 +2260,7 @@ export default function Settings() {
                             : 'bg-slate-900 hover:bg-slate-800 text-white'
                         }`}
                       >
-                        <Crown className="w-3.5 h-3.5" /> {t('Buy Plan', 'प्लान खरीदें')}
+                        <Crown className="w-3.5 h-3.5" /> {t('settings.buyPlan')}
                       </button>
                     )}
                   </div>
@@ -2206,10 +2278,10 @@ export default function Settings() {
             <div>
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <History className="w-4 h-4 text-emerald-700" />
-                {t('Audit Logs & Activity Trail', 'ऑडिट लॉग्स एवं सिस्टम गतिविधि')}
+                {t('settings.auditLogsActivityTrail')}
               </h3>
               <p className="text-slate-500 text-[11px] mt-0.5">
-                {t('Track who made what entry, edits, deletions, timestamps, and IP addresses for full APMC transparency.', 'किस उपयोगकर्ता ने कौन सा सौदा, आवक, बिल या पार्टी प्रविष्टि दर्ज की, उसका समय और विवरण।')}
+                {t('settings.trackWhoMadeWhatEntry')}
               </p>
             </div>
             <button
@@ -2218,14 +2290,14 @@ export default function Settings() {
               className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loadingAuditLogs ? 'animate-spin' : ''}`} />
-              {t('Refresh Logs', 'रिफ्रेश करें')}
+              {t('settings.refreshLogs')}
             </button>
           </div>
 
           {/* Filters Bar */}
           <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div>
-              <label className="font-bold text-slate-700 block mb-1 text-[11px]">{t('From Date', 'प्रारंभिक तिथि')}</label>
+              <label className="font-bold text-slate-700 block mb-1 text-[11px]">{t('settings.date')}</label>
               <input
                 type="date"
                 value={auditFromDate}
@@ -2234,7 +2306,7 @@ export default function Settings() {
               />
             </div>
             <div>
-              <label className="font-bold text-slate-700 block mb-1 text-[11px]">{t('To Date', 'अंतिम तिथि')}</label>
+              <label className="font-bold text-slate-700 block mb-1 text-[11px]">{t('settings.date2')}</label>
               <input
                 type="date"
                 value={auditToDate}
@@ -2243,46 +2315,46 @@ export default function Settings() {
               />
             </div>
             <div>
-              <label className="font-bold text-slate-700 block mb-1 text-[11px]">{t('Filter Action', 'गतिविधि प्रकार')}</label>
+              <label className="font-bold text-slate-700 block mb-1 text-[11px]">{t('settings.filterAction')}</label>
               <select
                 value={auditActionFilter}
                 onChange={(e) => setAuditActionFilter(e.target.value)}
                 className="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs font-medium"
               >
-                <option value="">{t('All Actions (सभी)', 'All Actions')}</option>
-                <option value="CREATE_ARRIVAL">CREATE_ARRIVAL (गाड़ी आवक)</option>
-                <option value="CREATE_SPLIT_SALE">CREATE_SPLIT_SALE (बिक्री लॉट)</option>
-                <option value="QUICK_TRADE">QUICK_TRADE (एकल सौदा)</option>
-                <option value="ADD_PARTY">ADD_PARTY (पार्टी जोड़ना)</option>
-                <option value="UPDATE_PARTY">UPDATE_PARTY (पार्टी संशोधन)</option>
-                <option value="DELETE_PARTY">DELETE_PARTY (पार्टी हटाना)</option>
-                <option value="IMPORT_PARTIES">IMPORT_PARTIES (पार्टी इम्पोर्ट)</option>
-                <option value="UPDATE_OPENING_CASH">UPDATE_OPENING_CASH (रोकड़ शेष)</option>
-                <option value="PAYMENT_RECEIVED">PAYMENT_RECEIVED (भुगतान प्राप्ति)</option>
-                <option value="CASH_RECEIPT">CASH_RECEIPT (रोकड़ जमा)</option>
-                <option value="CASH_PAYMENT">CASH_PAYMENT (रोकड़ नाम)</option>
+                <option value="">{t('settings.allActions')}</option>
+                <option value="CREATE_ARRIVAL">{t('settings.createArrival')}</option>
+                <option value="CREATE_SPLIT_SALE">{t('settings.createSplitSale')}</option>
+                <option value="QUICK_TRADE">{t('settings.quickTrade')}</option>
+                <option value="ADD_PARTY">{t('settings.addParty2')}</option>
+                <option value="UPDATE_PARTY">{t('settings.updateParty')}</option>
+                <option value="DELETE_PARTY">{t('settings.deleteParty3')}</option>
+                <option value="IMPORT_PARTIES">{t('settings.importParties')}</option>
+                <option value="UPDATE_OPENING_CASH">{t('settings.updateOpeningCash')}</option>
+                <option value="PAYMENT_RECEIVED">{t('settings.paymentReceived')}</option>
+                <option value="CASH_RECEIPT">{t('settings.cashReceipt')}</option>
+                <option value="CASH_PAYMENT">{t('settings.cashPayment')}</option>
               </select>
             </div>
             <div>
-              <label className="font-bold text-slate-700 block mb-1 text-[11px]">{t('Filter Staff / Munshi', 'स्टाफ / मुनीम')}</label>
+              <label className="font-bold text-slate-700 block mb-1 text-[11px]">{t('settings.filterStaffMunshi')}</label>
               <select
                 value={auditUserId}
                 onChange={(e) => setAuditUserId(e.target.value)}
                 className="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs font-medium"
               >
-                <option value="">{t('All Staff Members', 'सभी सदस्य')}</option>
+                <option value="">{t('settings.allStaffMembers')}</option>
                 {members.map(m => (
                   <option key={m.id} value={m.id}>{m.name} ({m.role})</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="font-bold text-slate-700 block mb-1 text-[11px]">{t('Search Details', 'विवरण में खोजें')}</label>
+              <label className="font-bold text-slate-700 block mb-1 text-[11px]">{t('settings.searchDetails')}</label>
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Lot, Party, Vehicle..."
+                  placeholder={t('settings.lotPartyVehicle')}
                   value={auditSearchText}
                   onChange={(e) => setAuditSearchText(e.target.value)}
                   className="w-full pl-8 pr-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs"
@@ -2294,7 +2366,7 @@ export default function Settings() {
           {/* Quick Metrics */}
           <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
             <span>
-              {t('Showing', 'दिखाए गए')} <b className="text-slate-900">{auditLogs.filter(l => !auditSearchText || l.details?.toLowerCase().includes(auditSearchText.toLowerCase()) || l.user_name?.toLowerCase().includes(auditSearchText.toLowerCase())).length}</b> {t('audit records', 'ऑडिट रिकॉर्ड्स')}
+              {t('settings.showing')} <b className="text-slate-900">{auditLogs.filter(l => !auditSearchText || l.details?.toLowerCase().includes(auditSearchText.toLowerCase()) || l.user_name?.toLowerCase().includes(auditSearchText.toLowerCase())).length}</b> {t('settings.auditRecords')}
             </span>
             {(auditActionFilter || auditFromDate || auditToDate || auditUserId || auditSearchText) && (
               <button
@@ -2308,7 +2380,7 @@ export default function Settings() {
                 }}
                 className="text-rose-600 font-bold hover:underline cursor-pointer"
               >
-                {t('Reset Filters ✕', 'फ़िल्टर हटाएं ✕')}
+                {t('settings.resetFilters')}
               </button>
             )}
           </div>
@@ -2318,19 +2390,19 @@ export default function Settings() {
             <table className="w-full text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
                 <tr>
-                  <th className="p-3">Timestamp / समय</th>
-                  <th className="p-3">User &amp; Role / उपयोगकर्ता</th>
-                  <th className="p-3">Action / गतिविधि</th>
-                  <th className="p-3">Target Entity / इकाई</th>
-                  <th className="p-3">Details / विवरण</th>
-                  <th className="p-3 text-right">IP Address</th>
+                  <th className="p-3">{t('settings.timestamp')}</th>
+                  <th className="p-3">{t('settings.userRole')}</th>
+                  <th className="p-3">{t('settings.action')}</th>
+                  <th className="p-3">{t('settings.targetEntity')}</th>
+                  <th className="p-3">{t('settings.details')}</th>
+                  <th className="p-3 text-right">{t('settings.ipAddress')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {loadingAuditLogs ? (
-                  <tr><td colSpan="6" className="text-center py-10 text-slate-400">Loading audit records...</td></tr>
+                  <tr><td colSpan="6" className="text-center py-10 text-slate-400">{t('settings.loadingAuditRecords')}</td></tr>
                 ) : auditLogs.length === 0 ? (
-                  <tr><td colSpan="6" className="text-center py-10 text-slate-400">No audit activity recorded for selected filters.</td></tr>
+                  <tr><td colSpan="6" className="text-center py-10 text-slate-400">{t('settings.noAuditActivityRecordedSelected')}</td></tr>
                 ) : (
                   auditLogs
                     .filter(l => !auditSearchText || l.details?.toLowerCase().includes(auditSearchText.toLowerCase()) || l.user_name?.toLowerCase().includes(auditSearchText.toLowerCase()) || l.entity_id?.toLowerCase().includes(auditSearchText.toLowerCase()))
@@ -2360,9 +2432,9 @@ export default function Settings() {
                             })}
                           </td>
                           <td className="p-3">
-                            <div className="font-bold text-slate-900">{log.user_name || 'System / Admin'}</div>
+                            <div className="font-bold text-slate-900">{log.user_name || t('settings.systemAdmin')}</div>
                             <span className="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                              {log.user_role || 'Staff'}
+                              {log.user_role || t('settings.staff')}
                             </span>
                           </td>
                           <td className="p-3">
@@ -2397,10 +2469,10 @@ export default function Settings() {
             <div>
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <span>{workspaceConfig?.icon || '🏢'}</span>
-                <span>{t('Workspace Personalization & Business Flow', 'कार्यक्षेत्र निजीकरण एवं व्यापार मॉडल')}</span>
+                <span>{t('settings.workspacePersonalizationBusinessFlow')}</span>
               </h3>
               <p className="text-slate-500 text-[11px] mt-0.5">
-                {t('Configure your mandi business type. The system automatically hides irrelevant fields and options to keep workflows clean and avoid confusion.', 'अपनी व्यापार श्रेणी के अनुसार स्क्रीन सेटिंग्स अनुकूलित करें ताकि अनावश्यक विकल्प हट जाएं।')}
+                {t('settings.configureMandiBusinessTypeSystem')}
               </p>
             </div>
             {user?.role === 'super_admin' ? (
@@ -2408,15 +2480,15 @@ export default function Settings() {
                 type="button"
                 onClick={() => setIsOnboardingModalOpen(true)}
                 className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer w-fit"
-                title="Super Admin: Update Mandi Business Model"
+                title={t('settings.superAdminUpdateMandiBusiness')}
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Change Business Type (बदलें)</span>
+                <span>{t('settings.changeBusinessType')}</span>
               </button>
             ) : (
               <div className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-600 text-xs font-bold rounded-xl border border-slate-200">
                 <span>🔒</span>
-                <span>{t('Managed by Super Admin', 'सुपर एडमिन द्वारा निर्धारित')}</span>
+                <span>{t('settings.managedSuperAdmin')}</span>
               </div>
             )}
           </div>
@@ -2428,24 +2500,21 @@ export default function Settings() {
                 {workspaceConfig?.icon || '🏢'}
               </span>
               <div>
-                <span className="text-[10px] font-black uppercase text-emerald-800 tracking-wider">Current Active Flow</span>
+                <span className="text-[10px] font-black uppercase text-emerald-800 tracking-wider">{t('settings.currentActiveFlow')}</span>
                 <h4 className="text-base font-black text-slate-900 leading-tight">
-                  {workspaceConfig?.businessTitle || 'APMC Mandi Commission Agent'}
+                  {workspaceTitle}
                 </h4>
-                <span className="text-xs font-semibold text-emerald-800">
-                  {workspaceConfig?.businessTitleHi || 'एपीएमसी मंडी आढ़ती'}
-                </span>
               </div>
             </div>
 
             <div className="flex flex-wrap gap-2 text-xs">
               <div className="bg-white px-3 py-1.5 rounded-xl border border-emerald-200 shadow-2xs">
-                <span className="text-[10px] text-slate-400 block font-bold">DEFAULT UNIT</span>
-                <span className="font-bold text-slate-800">{workspaceConfig?.defaultUnit || 'Box (20kg)'}</span>
+                <span className="text-[10px] text-slate-400 block font-bold">{t('settings.defaultUnit3')}</span>
+                <span className="font-bold text-slate-800">{unitLabel(workspaceConfig?.defaultUnit || 'Box (20kg)', t)}</span>
               </div>
               <div className="bg-white px-3 py-1.5 rounded-xl border border-emerald-200 shadow-2xs">
-                <span className="text-[10px] text-slate-400 block font-bold">PRIMARY SCREEN</span>
-                <span className="font-bold text-slate-800 capitalize">{workspaceConfig?.primaryFlow || 'quick-trade'}</span>
+                <span className="text-[10px] text-slate-400 block font-bold">{t('settings.primaryScreen')}</span>
+                <span className="font-bold text-slate-800">{t(PRIMARY_FLOW_KEYS[workspaceConfig?.primaryFlow] || 'common.quick_trade')}</span>
               </div>
             </div>
           </div>
@@ -2453,42 +2522,42 @@ export default function Settings() {
           {/* Feature Matrix / Active Toggles Display */}
           <div className="space-y-3">
             <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide">
-              {t('Active Features in This Workspace:', 'इस कार्यक्षेत्र में सक्रिय विकल्प:')}
+              {t('settings.activeFeaturesWorkspace')}
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
               <div className={`p-4 rounded-xl border ${workspaceConfig?.showCrates !== false ? 'border-emerald-300 bg-emerald-50/40 text-emerald-950' : 'border-slate-200 bg-slate-50 text-slate-400 opacity-60'}`}>
                 <div className="font-black text-sm flex items-center gap-1.5">
-                  <span>📦</span> Crate Ledger
+                  <span>📦</span> {t('settings.crateLedger')}
                 </div>
                 <div className="text-[11px] mt-1 font-medium">
-                  {workspaceConfig?.showCrates !== false ? '✓ Enabled in Inward, QuickTrade & BahiKhata' : '✕ Hidden (Not applicable)'}
+                  {workspaceConfig?.showCrates !== false ? t('settings.enabledInwardQuicktradeBahikhata') : t('settings.hiddenNotApplicable')}
                 </div>
               </div>
 
               <div className={`p-4 rounded-xl border ${workspaceConfig?.showChambers ? 'border-emerald-300 bg-emerald-50/40 text-emerald-950' : 'border-slate-200 bg-slate-50 text-slate-400 opacity-60'}`}>
                 <div className="font-black text-sm flex items-center gap-1.5">
-                  <span>❄️</span> Ripening Chambers
+                  <span>❄️</span> {t('settings.ripeningChambers')}
                 </div>
                 <div className="text-[11px] mt-1 font-medium">
-                  {workspaceConfig?.showChambers ? '✓ Enabled (Cold storage lot allocation)' : '✕ Hidden (Direct trade only)'}
+                  {workspaceConfig?.showChambers ? t('settings.enabledColdStorageLotAllocation') : t('settings.hiddenDirectTradeOnly')}
                 </div>
               </div>
 
               <div className={`p-4 rounded-xl border ${workspaceConfig?.showDriverFreight !== false ? 'border-emerald-300 bg-emerald-50/40 text-emerald-950' : 'border-slate-200 bg-slate-50 text-slate-400 opacity-60'}`}>
                 <div className="font-black text-sm flex items-center gap-1.5">
-                  <span>🚚</span> Driver Freight Head
+                  <span>🚚</span> {t('settings.driverFreightHead')}
                 </div>
                 <div className="text-[11px] mt-1 font-medium">
-                  {workspaceConfig?.showDriverFreight !== false ? '✓ Enabled (Transport & driver ledger)' : '✕ Hidden'}
+                  {workspaceConfig?.showDriverFreight !== false ? t('settings.enabledTransportDriverLedger') : t('settings.hidden')}
                 </div>
               </div>
 
               <div className={`p-4 rounded-xl border ${workspaceConfig?.showAgent !== false ? 'border-emerald-300 bg-emerald-50/40 text-emerald-950' : 'border-slate-200 bg-slate-50 text-slate-400 opacity-60'}`}>
                 <div className="font-black text-sm flex items-center gap-1.5">
-                  <span>🤝</span> Broker / Agent
+                  <span>🤝</span> {t('settings.brokerAgent')}
                 </div>
                 <div className="text-[11px] mt-1 font-medium">
-                  {workspaceConfig?.showAgent !== false ? '✓ Enabled (Agent brokerage)' : '✕ Hidden'}
+                  {workspaceConfig?.showAgent !== false ? t('settings.enabledAgentBrokerage') : t('settings.hidden')}
                 </div>
               </div>
             </div>
@@ -2502,8 +2571,8 @@ export default function Settings() {
           <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b pb-3">
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">Add New Party Master (नई पार्टी प्रविष्टि)</h3>
-                <p className="text-[11px] text-slate-500">Configure buyer / farmer profile, bank settlement, and credit limit.</p>
+                <h3 className="font-bold text-slate-900 text-sm">{t('settings.addNewPartyMaster')}</h3>
+                <p className="text-[11px] text-slate-500">{t('settings.configureBuyerFarmerProfileBank')}</p>
               </div>
               <button onClick={() => setShowAddPartyModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
             </div>
@@ -2511,9 +2580,9 @@ export default function Settings() {
             {/* Modal Internal Tabs */}
             <div className="flex border-b border-slate-200 gap-1 pb-1 text-xs font-bold">
               {[
-                { id: 'BASIC', label: '1. Basic & Contact (संपर्क)' },
-                { id: 'BANK', label: '2. Bank & UPI (खाता)' },
-                { id: 'TAX', label: '3. Tax, Address & Credit (उधारी)' }
+                { id: 'BASIC', label: t('settings.partyTab_BASIC') },
+                { id: 'BANK', label: t('settings.partyTab_BANK') },
+                { id: 'TAX', label: t('settings.partyTab_TAX') }
               ].map(tab => (
                 <button
                   key={tab.id}
@@ -2536,36 +2605,36 @@ export default function Settings() {
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Short Code *</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.shortCode2')}</label>
                       <input
                         type="text"
                         required
-                        placeholder="e.g. AGW"
+                        placeholder={t('settings.eGAgw')}
                         value={partyForm.shortCode}
                         onChange={(e) => setPartyForm({ ...partyForm, shortCode: e.target.value.toUpperCase() })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase font-black text-emerald-800 focus:ring-2 focus:ring-emerald-600 outline-none"
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Type *</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.type2')}</label>
                       <select
                         value={partyForm.type}
                         onChange={(e) => setPartyForm({ ...partyForm, type: e.target.value })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-emerald-600 outline-none"
                       >
-                        <option value="Buyer">Buyer (खरीदार / व्यापारी)</option>
-                        <option value="Farmer">Farmer (किसान / उत्पादक)</option>
-                        <option value="Agent">Agent (कमीशन एजेंट / दलाल)</option>
+                        <option value="Buyer">{t('settings.buyer')}</option>
+                        <option value="Farmer">{t('settings.farmer')}</option>
+                        <option value="Agent">{t('settings.agent')}</option>
                       </select>
                     </div>
                   </div>
 
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">Full Legal / Trade Name *</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.fullLegalTradeName')}</label>
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Aggarwal Wholesale Mart"
+                      placeholder={t('settings.eGAggarwalWholesaleMart')}
                       value={partyForm.name}
                       onChange={(e) => setPartyForm({ ...partyForm, name: e.target.value })}
                       className="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:ring-2 focus:ring-emerald-600 outline-none"
@@ -2574,17 +2643,17 @@ export default function Settings() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Proprietor / Father's Name</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.proprietorFatherSName')}</label>
                       <input
                         type="text"
-                        placeholder="e.g. Ramesh Aggarwal"
+                        placeholder={t('settings.eGRameshAggarwal')}
                         value={partyForm.fatherName}
                         onChange={(e) => setPartyForm({ ...partyForm, fatherName: e.target.value })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl"
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Primary Mobile Phone *</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.primaryMobilePhone')}</label>
                       <input
                         type="tel"
                         required
@@ -2597,10 +2666,10 @@ export default function Settings() {
                   </div>
 
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">Alternate Phone / WhatsApp</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.alternatePhoneWhatsapp')}</label>
                     <input
                       type="tel"
-                      placeholder="Optional alternate mobile"
+                      placeholder={t('settings.optionalAlternateMobile')}
                       value={partyForm.alternateMobile}
                       onChange={(e) => setPartyForm({ ...partyForm, alternateMobile: e.target.value })}
                       className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
@@ -2613,14 +2682,14 @@ export default function Settings() {
               {partyModalTab === 'BANK' && (
                 <div className="space-y-3">
                   <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 text-emerald-900 text-[11px]">
-                    Used for direct RTGS/NEFT online payments to farmers and collecting UPI payments from buyers.
+                    {t('settings.usedDirectRtgsNeftOnline')}
                   </div>
 
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">Account Holder Name</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.accountHolderName')}</label>
                     <input
                       type="text"
-                      placeholder="As per bank passbook"
+                      placeholder={t('settings.perBankPassbook')}
                       value={partyForm.accountHolder}
                       onChange={(e) => setPartyForm({ ...partyForm, accountHolder: e.target.value })}
                       className="w-full p-2.5 border border-slate-300 rounded-xl font-bold"
@@ -2629,20 +2698,20 @@ export default function Settings() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Bank Name</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.bankName')}</label>
                       <input
                         type="text"
-                        placeholder="e.g. State Bank of India, HDFC"
+                        placeholder={t('settings.eGStateBankIndia2')}
                         value={partyForm.bankName}
                         onChange={(e) => setPartyForm({ ...partyForm, bankName: e.target.value })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl"
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Account Number</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.accountNumber')}</label>
                       <input
                         type="text"
-                        placeholder="Bank account number"
+                        placeholder={t('settings.bankAccountNumber')}
                         value={partyForm.accountNo}
                         onChange={(e) => setPartyForm({ ...partyForm, accountNo: e.target.value })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
@@ -2652,20 +2721,20 @@ export default function Settings() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">IFSC Code</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.ifscCode')}</label>
                       <input
                         type="text"
-                        placeholder="e.g. SBIN0001234"
+                        placeholder={t('settings.eGSbin0001234')}
                         value={partyForm.ifsc}
                         onChange={(e) => setPartyForm({ ...partyForm, ifsc: e.target.value.toUpperCase() })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">UPI ID (VPA)</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.upiIdVpa')}</label>
                       <input
                         type="text"
-                        placeholder="party@upi"
+                        placeholder={t('settings.partyUpi')}
                         value={partyForm.upiId}
                         onChange={(e) => setPartyForm({ ...partyForm, upiId: e.target.value })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-emerald-800 font-bold"
@@ -2680,20 +2749,20 @@ export default function Settings() {
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">PAN Number</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.panNumber')}</label>
                       <input
                         type="text"
-                        placeholder="ABCDE1234F"
+                        placeholder={t('settings.abcde1234f')}
                         value={partyForm.pan}
                         onChange={(e) => setPartyForm({ ...partyForm, pan: e.target.value.toUpperCase() })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">GSTIN Number</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.gstinNumber')}</label>
                       <input
                         type="text"
-                        placeholder="07AAAAA0000A1Z5"
+                        placeholder={t('settings.n07aaaaa0000a1z5')}
                         value={partyForm.gstin}
                         onChange={(e) => setPartyForm({ ...partyForm, gstin: e.target.value.toUpperCase() })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
@@ -2702,10 +2771,10 @@ export default function Settings() {
                   </div>
 
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">Address / Mandi Shop No.</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.addressMandiShopNo')}</label>
                     <input
                       type="text"
-                      placeholder="Shop 14, New Subzi Mandi"
+                      placeholder={t('settings.shop14NewSubziMandi')}
                       value={partyForm.address}
                       onChange={(e) => setPartyForm({ ...partyForm, address: e.target.value })}
                       className="w-full p-2.5 border border-slate-300 rounded-xl"
@@ -2714,27 +2783,27 @@ export default function Settings() {
 
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">City / District</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.cityDistrict')}</label>
                       <input
                         type="text"
-                        placeholder="Delhi / Shimla"
+                        placeholder={t('settings.delhiShimla')}
                         value={partyForm.city}
                         onChange={(e) => setPartyForm({ ...partyForm, city: e.target.value })}
                         className="w-full p-2 border border-slate-300 rounded-xl"
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">State</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.state')}</label>
                       <input
                         type="text"
-                        placeholder="Delhi / HP"
+                        placeholder={t('settings.delhiHp')}
                         value={partyForm.state}
                         onChange={(e) => setPartyForm({ ...partyForm, state: e.target.value })}
                         className="w-full p-2 border border-slate-300 rounded-xl"
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">PIN Code</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.pinCode')}</label>
                       <input
                         type="text"
                         placeholder="110033"
@@ -2747,7 +2816,7 @@ export default function Settings() {
 
                   <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 border border-slate-200 rounded-xl">
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Credit Limit (₹)</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.creditLimit')}</label>
                       <input
                         type="number"
                         value={partyForm.creditLimit}
@@ -2756,7 +2825,7 @@ export default function Settings() {
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Opening Balance (₹)</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.openingBalance')}</label>
                       <input
                         type="number"
                         value={partyForm.openingBalance}
@@ -2765,27 +2834,27 @@ export default function Settings() {
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Balance Type</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.balanceType')}</label>
                       <select
                         value={partyForm.balanceType}
                         onChange={(e) => setPartyForm({ ...partyForm, balanceType: e.target.value })}
                         className="w-full p-2 border border-slate-300 rounded-xl font-bold bg-white"
                       >
-                        <option value="Dr">Dr (लेना / Receivable)</option>
-                        <option value="Cr">Cr (देना / Payable)</option>
+                        <option value="Dr">{t('settings.dr2')}</option>
+                        <option value="Cr">{t('settings.cr')}</option>
                       </select>
                     </div>
                   </div>
 
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">Payment Credit Terms (Days - उधार दिवस)</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.paymentCreditTerms')}</label>
                     <input
                       type="number"
                       value={partyForm.paymentTermsDays}
                       onChange={(e) => setPartyForm({ ...partyForm, paymentTermsDays: e.target.value })}
                       className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
                     />
-                    <span className="text-[10px] text-slate-400">Standard APMC credit cycle is 15 calendar days.</span>
+                    <span className="text-[10px] text-slate-400">{t('settings.standardApmcCreditCycle15')}</span>
                   </div>
                 </div>
               )}
@@ -2795,14 +2864,14 @@ export default function Settings() {
                   type="submit" 
                   className="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  <Save className="w-4 h-4" /> Save Party Code (पार्टी सुरक्षित करें)
+                  <Save className="w-4 h-4" /> {t('settings.savePartyCode')}
                 </button>
                 <button 
                   type="button" 
                   onClick={() => setShowAddPartyModal(false)} 
                   className="px-4 py-2.5 border border-slate-300 hover:bg-slate-50 rounded-xl font-bold text-slate-600 cursor-pointer"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
               </div>
             </form>
@@ -2816,8 +2885,8 @@ export default function Settings() {
           <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b pb-3">
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">Edit Party Details (पार्टी विवरण संपादित करें)</h3>
-                <p className="text-[11px] text-slate-500 font-mono">Code: {editPartyForm.shortCode} • ID: {editPartyForm.id}</p>
+                <h3 className="font-bold text-slate-900 text-sm">{t('settings.editPartyDetails')}</h3>
+                <p className="text-[11px] text-slate-500 font-mono">{t('settings.code')} {editPartyForm.shortCode} {t('settings.id')} {editPartyForm.id}</p>
               </div>
               <button onClick={() => setShowEditPartyModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
             </div>
@@ -2825,9 +2894,9 @@ export default function Settings() {
             {/* Modal Internal Tabs */}
             <div className="flex border-b border-slate-200 gap-1 pb-1 text-xs font-bold">
               {[
-                { id: 'BASIC', label: '1. Basic & Contact (संपर्क)' },
-                { id: 'BANK', label: '2. Bank & UPI (खाता)' },
-                { id: 'TAX', label: '3. Tax, Address & Credit (उधारी)' }
+                { id: 'BASIC', label: t('settings.partyTab_BASIC') },
+                { id: 'BANK', label: t('settings.partyTab_BANK') },
+                { id: 'TAX', label: t('settings.partyTab_TAX') }
               ].map(tab => (
                 <button
                   key={tab.id}
@@ -2850,7 +2919,7 @@ export default function Settings() {
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Short Code *</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.shortCode2')}</label>
                       <input
                         type="text"
                         required
@@ -2860,21 +2929,21 @@ export default function Settings() {
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Type *</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.type2')}</label>
                       <select
                         value={editPartyForm.type}
                         onChange={(e) => setEditPartyForm({ ...editPartyForm, type: e.target.value })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-blue-600 outline-none"
                       >
-                        <option value="Buyer">Buyer (खरीदार / व्यापारी)</option>
-                        <option value="Farmer">Farmer (किसान / उत्पादक)</option>
-                        <option value="Agent">Agent (कमीशन एजेंट / दलाल)</option>
+                        <option value="Buyer">{t('settings.buyer')}</option>
+                        <option value="Farmer">{t('settings.farmer')}</option>
+                        <option value="Agent">{t('settings.agent')}</option>
                       </select>
                     </div>
                   </div>
 
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">Full Legal / Trade Name *</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.fullLegalTradeName')}</label>
                     <input
                       type="text"
                       required
@@ -2886,7 +2955,7 @@ export default function Settings() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Proprietor / Father's Name</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.proprietorFatherSName')}</label>
                       <input
                         type="text"
                         value={editPartyForm.fatherName}
@@ -2895,7 +2964,7 @@ export default function Settings() {
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Primary Mobile Phone *</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.primaryMobilePhone')}</label>
                       <input
                         type="tel"
                         required
@@ -2907,7 +2976,7 @@ export default function Settings() {
                   </div>
 
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">Alternate Phone / WhatsApp</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.alternatePhoneWhatsapp')}</label>
                     <input
                       type="tel"
                       value={editPartyForm.alternateMobile}
@@ -2922,14 +2991,14 @@ export default function Settings() {
               {editPartyModalTab === 'BANK' && (
                 <div className="space-y-3">
                   <div className="p-3 bg-blue-50 rounded-xl border border-blue-200 text-blue-900 text-[11px]">
-                    Banking information for farmer RTGS/NEFT payments and digital UPI settlement.
+                    {t('settings.bankingInformationFarmerRtgsNeft')}
                   </div>
 
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">Account Holder Name</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.accountHolderName')}</label>
                     <input
                       type="text"
-                      placeholder="Account holder name"
+                      placeholder={t('settings.accountHolderName2')}
                       value={editPartyForm.accountHolder}
                       onChange={(e) => setEditPartyForm({ ...editPartyForm, accountHolder: e.target.value })}
                       className="w-full p-2.5 border border-slate-300 rounded-xl font-bold"
@@ -2938,20 +3007,20 @@ export default function Settings() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Bank Name</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.bankName')}</label>
                       <input
                         type="text"
-                        placeholder="e.g. State Bank of India"
+                        placeholder={t('settings.eGStateBankIndia')}
                         value={editPartyForm.bankName}
                         onChange={(e) => setEditPartyForm({ ...editPartyForm, bankName: e.target.value })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl"
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Account Number</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.accountNumber')}</label>
                       <input
                         type="text"
-                        placeholder="Account Number"
+                        placeholder={t('settings.accountNumber')}
                         value={editPartyForm.accountNo}
                         onChange={(e) => setEditPartyForm({ ...editPartyForm, accountNo: e.target.value })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
@@ -2961,20 +3030,20 @@ export default function Settings() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">IFSC Code</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.ifscCode')}</label>
                       <input
                         type="text"
-                        placeholder="e.g. SBIN0001234"
+                        placeholder={t('settings.eGSbin0001234')}
                         value={editPartyForm.ifsc}
                         onChange={(e) => setEditPartyForm({ ...editPartyForm, ifsc: e.target.value.toUpperCase() })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">UPI ID (VPA)</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.upiIdVpa')}</label>
                       <input
                         type="text"
-                        placeholder="party@upi"
+                        placeholder={t('settings.partyUpi')}
                         value={editPartyForm.upiId}
                         onChange={(e) => setEditPartyForm({ ...editPartyForm, upiId: e.target.value })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-blue-900 font-bold"
@@ -2989,20 +3058,20 @@ export default function Settings() {
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">PAN Number</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.panNumber')}</label>
                       <input
                         type="text"
-                        placeholder="ABCDE1234F"
+                        placeholder={t('settings.abcde1234f')}
                         value={editPartyForm.pan}
                         onChange={(e) => setEditPartyForm({ ...editPartyForm, pan: e.target.value.toUpperCase() })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">GSTIN Number</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.gstinNumber')}</label>
                       <input
                         type="text"
-                        placeholder="07AAAAA0000A1Z5"
+                        placeholder={t('settings.n07aaaaa0000a1z5')}
                         value={editPartyForm.gstin}
                         onChange={(e) => setEditPartyForm({ ...editPartyForm, gstin: e.target.value.toUpperCase() })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase"
@@ -3011,10 +3080,10 @@ export default function Settings() {
                   </div>
 
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">Address / Mandi Shop No.</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.addressMandiShopNo')}</label>
                     <input
                       type="text"
-                      placeholder="Shop 14, Mandi Yard"
+                      placeholder={t('settings.shop14MandiYard')}
                       value={editPartyForm.address}
                       onChange={(e) => setEditPartyForm({ ...editPartyForm, address: e.target.value })}
                       className="w-full p-2.5 border border-slate-300 rounded-xl"
@@ -3023,30 +3092,30 @@ export default function Settings() {
 
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">City / District</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.cityDistrict')}</label>
                       <input
                         type="text"
-                        placeholder="City"
+                        placeholder={t('settings.city')}
                         value={editPartyForm.city}
                         onChange={(e) => setEditPartyForm({ ...editPartyForm, city: e.target.value })}
                         className="w-full p-2 border border-slate-300 rounded-xl"
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">State</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.state')}</label>
                       <input
                         type="text"
-                        placeholder="State"
+                        placeholder={t('settings.state')}
                         value={editPartyForm.state}
                         onChange={(e) => setEditPartyForm({ ...editPartyForm, state: e.target.value })}
                         className="w-full p-2 border border-slate-300 rounded-xl"
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">PIN Code</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.pinCode')}</label>
                       <input
                         type="text"
-                        placeholder="PIN"
+                        placeholder={t('settings.pin')}
                         value={editPartyForm.pincode}
                         onChange={(e) => setEditPartyForm({ ...editPartyForm, pincode: e.target.value })}
                         className="w-full p-2 border border-slate-300 rounded-xl font-mono"
@@ -3056,7 +3125,7 @@ export default function Settings() {
 
                   <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 border border-slate-200 rounded-xl">
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Credit Limit (₹)</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.creditLimit')}</label>
                       <input
                         type="number"
                         value={editPartyForm.creditLimit}
@@ -3065,7 +3134,7 @@ export default function Settings() {
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Opening Balance (₹)</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.openingBalance')}</label>
                       <input
                         type="number"
                         value={editPartyForm.openingBalance}
@@ -3074,20 +3143,20 @@ export default function Settings() {
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">{t('Balance Type', 'बैलेंस प्रकार')}</label>
+                      <label className="font-bold text-slate-700 block mb-1">{t('settings.balanceType')}</label>
                       <select
                         value={editPartyForm.balanceType}
                         onChange={(e) => setEditPartyForm({ ...editPartyForm, balanceType: e.target.value })}
                         className="w-full p-2 border border-slate-300 rounded-xl font-bold bg-white"
                       >
-                        <option value="Dr">{t('Dr (Receivable)', 'Dr (लेना)')}</option>
-                        <option value="Cr">{t('Cr (Payable)', 'Cr (देना)')}</option>
+                        <option value="Dr">{t('settings.drReceivable')}</option>
+                        <option value="Cr">{t('settings.crPayable')}</option>
                       </select>
                     </div>
                   </div>
 
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">{t('Payment Credit Terms (Days)', 'उधार भुगतान अवधि (दिन)')}</label>
+                    <label className="font-bold text-slate-700 block mb-1">{t('settings.paymentCreditTermsDays')}</label>
                     <input
                       type="number"
                       value={editPartyForm.paymentTermsDays}
@@ -3103,14 +3172,14 @@ export default function Settings() {
                   type="submit" 
                   className="flex-1 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl font-bold shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  <Save className="w-4 h-4" /> {t('Update Party Details', 'विवरण अपडेट करें')}
+                  <Save className="w-4 h-4" /> {t('settings.updatePartyDetails')}
                 </button>
                 <button 
                   type="button" 
                   onClick={() => setShowEditPartyModal(false)} 
                   className="px-4 py-2.5 border border-slate-300 hover:bg-slate-50 rounded-xl font-bold text-slate-600 cursor-pointer"
                 >
-                  {t('Cancel', 'रद्द करें')}
+                  {t('settings.cancel')}
                 </button>
               </div>
             </form>
@@ -3123,16 +3192,16 @@ export default function Settings() {
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4">
             <div className="flex justify-between items-center border-b pb-3">
-              <h3 className="font-bold text-slate-900 text-sm">{t('Add Commodity', 'नई फसल जोड़ें')}</h3>
+              <h3 className="font-bold text-slate-900 text-sm">{t('settings.addCommodity')}</h3>
               <button onClick={() => setShowAddCommodityModal(false)} className="text-slate-400">✕</button>
             </div>
             <form onSubmit={handleAddCommoditySubmit} className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('Commodity Name (English) *', 'फसल का नाम (अंग्रेज़ी) *')}</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.commodityNameEnglish')}</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Apple - Royal Delicious"
+                  placeholder={t('settings.eGAppleRoyalDelicious')}
                   value={commodityForm.nameEn}
                   onChange={(e) => setCommodityForm({ ...commodityForm, nameEn: e.target.value })}
                   className="w-full p-2 border border-slate-300 rounded-xl font-bold"
@@ -3140,31 +3209,31 @@ export default function Settings() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('Hindi Name', 'हिन्दी नाम')}</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName2')}</label>
                   <input
                     type="text"
-                    placeholder="सेब - रॉयल"
+                    placeholder={HINDI_NAME_EXAMPLES.commodity}
                     value={commodityForm.nameHi}
                     onChange={(e) => setCommodityForm({ ...commodityForm, nameHi: e.target.value })}
                     className="w-full p-2 border border-slate-300 rounded-xl"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('Category', 'श्रेणी')}</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.category')}</label>
                   <select
                     value={commodityForm.category}
                     onChange={(e) => setCommodityForm({ ...commodityForm, category: e.target.value })}
                     className="w-full p-2 border border-slate-300 rounded-xl font-bold"
                   >
-                    <option value="Fruit">{t('Fruit', 'फल')}</option>
-                    <option value="Vegetable">{t('Vegetable', 'सब्जी')}</option>
-                    <option value="Grain">{t('Grain', 'अनाज')}</option>
+                    <option value="Fruit">{t('settings.fruit')}</option>
+                    <option value="Vegetable">{t('settings.vegetable')}</option>
+                    <option value="Grain">{t('settings.grain')}</option>
                   </select>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('Default Unit', 'मानक इकाई')}</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.defaultUnit')}</label>
                   <input
                     type="text"
                     value={commodityForm.defaultUnit}
@@ -3173,7 +3242,7 @@ export default function Settings() {
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('Unit Weight (Kg)', 'इकाई वजन (किलो)')}</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.unitWeightKg')}</label>
                   <input
                     type="number"
                     value={commodityForm.unitWeightKg}
@@ -3184,10 +3253,10 @@ export default function Settings() {
               </div>
               <div className="flex gap-2 pt-2">
                 <button type="submit" className="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold cursor-pointer">
-                  {t('Save Commodity', 'फसल सुरक्षित करें')}
+                  {t('settings.saveCommodity')}
                 </button>
                 <button type="button" onClick={() => setShowAddCommodityModal(false)} className="px-4 py-2.5 border rounded-xl cursor-pointer">
-                  {t('Cancel', 'रद्द करें')}
+                  {t('settings.cancel')}
                 </button>
               </div>
             </form>
@@ -3201,14 +3270,14 @@ export default function Settings() {
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b pb-3">
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">{t('Edit Commodity Configuration', 'फसल कॉन्फ़िगरेशन एडिट करें')}</h3>
-                <p className="text-[11px] text-slate-500 font-mono">ID: {editCommodityForm.id}</p>
+                <h3 className="font-bold text-slate-900 text-sm">{t('settings.editCommodityConfiguration')}</h3>
+                <p className="text-[11px] text-slate-500 font-mono">{t('settings.id2')} {editCommodityForm.id}</p>
               </div>
               <button onClick={() => setShowEditCommodityModal(false)} className="text-slate-400 hover:text-slate-700 text-lg p-1 cursor-pointer">✕</button>
             </div>
             <form onSubmit={handleSaveEditCommodity} className="space-y-3.5 text-xs">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('Commodity Name (English) *', 'फसल का नाम (अंग्रेज़ी) *')}</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.commodityNameEnglish')}</label>
                 <input
                   type="text"
                   required
@@ -3219,7 +3288,7 @@ export default function Settings() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('Hindi Name', 'हिन्दी नाम')}</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName2')}</label>
                   <input
                     type="text"
                     value={editCommodityForm.nameHi}
@@ -3228,23 +3297,23 @@ export default function Settings() {
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('Category', 'श्रेणी')}</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.category')}</label>
                   <select
                     value={editCommodityForm.category}
                     onChange={(e) => setEditCommodityForm({ ...editCommodityForm, category: e.target.value })}
                     className="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-emerald-600 outline-none"
                   >
-                    <option value="Fruit">{t('Fruit', 'फल')}</option>
-                    <option value="Vegetable">{t('Vegetable', 'सब्जी')}</option>
-                    <option value="Grain">{t('Grain', 'अनाज')}</option>
-                    <option value="Exotic">{t('Exotic Produce', 'विदेशी उत्पाद')}</option>
+                    <option value="Fruit">{t('settings.fruit')}</option>
+                    <option value="Vegetable">{t('settings.vegetable')}</option>
+                    <option value="Grain">{t('settings.grain')}</option>
+                    <option value="Exotic">{t('settings.exoticProduce')}</option>
                   </select>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('Default Unit', 'पैकिंग प्रकार')}</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.defaultUnit2')}</label>
                   <input
                     type="text"
                     value={editCommodityForm.defaultUnit}
@@ -3253,7 +3322,7 @@ export default function Settings() {
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('Unit Weight (Kg)', 'इकाई वजन (किलो)')}</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.unitWeightKg')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -3266,7 +3335,7 @@ export default function Settings() {
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('Tare Wt (Kg)', 'बारदाना वजन (किलो)')}</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.tareWtKg')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -3276,7 +3345,7 @@ export default function Settings() {
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('Commission %', 'आढ़त %')}</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.commission')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -3286,7 +3355,7 @@ export default function Settings() {
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('Palledari (₹)', 'पल्लेदारी (₹)')}</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.palledari')}</label>
                   <input
                     type="number"
                     step="1"
@@ -3306,7 +3375,7 @@ export default function Settings() {
                   className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
                 />
                 <label htmlFor="commodityActive" className="text-xs font-bold text-slate-700 cursor-pointer">
-                  {t('Active Produce for Trading & Auctions', 'व्यापार एवं नीलामी हेतु सक्रिय फसल')}
+                  {t('settings.activeProduceTradingAuctions')}
                 </label>
               </div>
 
@@ -3315,14 +3384,14 @@ export default function Settings() {
                   type="submit" 
                   className="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  <Save className="w-4 h-4" /> {t('Update Commodity Configuration', 'फसल कॉन्फ़िगरेशन अपडेट करें')}
+                  <Save className="w-4 h-4" /> {t('settings.updateCommodityConfiguration')}
                 </button>
                 <button 
                   type="button" 
                   onClick={() => setShowEditCommodityModal(false)} 
                   className="px-4 py-2.5 border border-slate-300 hover:bg-slate-50 rounded-xl font-bold text-slate-600 cursor-pointer"
                 >
-                  {t('Cancel', 'रद्द करें')}
+                  {t('settings.cancel')}
                 </button>
               </div>
             </form>
@@ -3335,36 +3404,36 @@ export default function Settings() {
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4">
             <div className="flex justify-between items-center border-b pb-3">
-              <h3 className="font-bold text-slate-900 text-sm">{t('Add Staff / Munshi', 'मुनीम / स्टाफ जोड़ें')}</h3>
+              <h3 className="font-bold text-slate-900 text-sm">{t('settings.addStaffMunshi')}</h3>
               <button onClick={() => setShowAddMemberModal(false)} className="text-slate-400">✕</button>
             </div>
             <form onSubmit={handleAddMemberSubmit} className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('Full Name *', 'पूरा नाम *')}</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.fullName')}</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Radhe Shyam"
+                  placeholder={t('settings.eGRadheShyam')}
                   value={memberForm.name}
                   onChange={(e) => setMemberForm({ ...memberForm, name: e.target.value })}
                   className="w-full p-2 border border-slate-300 rounded-xl font-bold"
                 />
               </div>
               <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('Role *', 'पद / भूमिका *')}</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.role')}</label>
                 <select
                   value={memberForm.role}
                   onChange={(e) => setMemberForm({ ...memberForm, role: e.target.value })}
                   className="w-full p-2 border border-slate-300 rounded-xl font-bold"
                 >
-                  <option value="Munshi (Data Entry)">{t('Munshi / Data Entry (Arrivals & Sales)', 'मुनीम / आवक-बिक्री प्रविष्टि')}</option>
-                  <option value="Accountant (Cashier)">{t('Accountant / Cashier (Ledgers & Cash)', 'रोकड़िया / मुनीम (खाता एवं रोकड़)')}</option>
-                  <option value="Shop Admin">{t('Shop Admin / Partner (Full Access)', 'मालिक / पार्टनर (पूर्ण अधिकार)')}</option>
+                  <option value="Munshi (Data Entry)">{t('settings.munshiDataEntryArrivalsSales')}</option>
+                  <option value="Accountant (Cashier)">{t('settings.accountantCashierLedgersCash')}</option>
+                  <option value="Shop Admin">{t('settings.shopAdminPartnerFullAccess')}</option>
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('Mobile Phone *', 'मोबाइल फोन *')}</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.mobilePhone')}</label>
                   <input
                     type="tel"
                     required
@@ -3375,7 +3444,7 @@ export default function Settings() {
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">{t('4-Digit PIN *', '4-अंकीय पिन *')}</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.n4DigitPin')}</label>
                   <input
                     type="password"
                     required
@@ -3388,10 +3457,10 @@ export default function Settings() {
               </div>
               <div className="flex gap-2 pt-2">
                 <button type="submit" className="flex-1 py-2.5 bg-purple-700 hover:bg-purple-800 text-white rounded-xl font-bold">
-                  {t('Confirm & Add Staff', 'पुष्टि करें और स्टाफ जोड़ें')}
+                  {t('settings.confirmAddStaff')}
                 </button>
                 <button type="button" onClick={() => setShowAddMemberModal(false)} className="px-4 py-2.5 border rounded-xl">
-                  {t('Cancel', 'रद्द करें')}
+                  {t('settings.cancel')}
                 </button>
               </div>
             </form>
@@ -3407,38 +3476,38 @@ export default function Settings() {
               <div>
                 <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-purple-600" />
-                  Add Variety &amp; Grade (नई किस्म जोड़ें)
+                  {t('settings.addVarietyGrade')}
                 </h3>
-                <p className="text-[11px] text-slate-500">Configure quality grade and benchmark rate for produce.</p>
+                <p className="text-[11px] text-slate-500">{t('settings.configureQualityGradeBenchmarkRate')}</p>
               </div>
               <button onClick={() => setShowAddVarietyModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
             </div>
 
             <form onSubmit={handleAddVarietySubmit} className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Linked Commodity (फसल / जिंस) *</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.linkedCommodity2')}</label>
                 <select
                   value={varietyForm.commodityName}
                   onChange={(e) => setVarietyForm({ ...varietyForm, commodityName: e.target.value })}
                   className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
                   required
                 >
-                  <option value="">-- Select Commodity --</option>
+                  <option value="">{t('settings.selectCommodity')}</option>
                   {commodities.map(c => (
                     <option key={c.id} value={c.name_en || c.name}>
                       {c.name_en || c.name} {c.name_hi ? `(${c.name_hi})` : ''}
                     </option>
                   ))}
-                  <option value="Produce">Other Produce (अन्य)</option>
+                  <option value="Produce">{t('settings.otherProduce')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Variety Name (English) *</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.varietyNameEnglish')}</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Royal Delicious, Golden Grade A"
+                  placeholder={t('settings.eGRoyalDeliciousGolden')}
                   value={varietyForm.name}
                   onChange={(e) => setVarietyForm({ ...varietyForm, name: e.target.value })}
                   className="w-full p-2 border border-slate-300 rounded-xl font-bold"
@@ -3446,10 +3515,10 @@ export default function Settings() {
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Hindi Name (हिंदी नाम - वैकल्पिक)</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName3')}</label>
                 <input
                   type="text"
-                  placeholder="उदा. रॉयल डिलीशियस, गोल्डन ए-ग्रेड"
+                  placeholder={HINDI_NAME_EXAMPLES.variety}
                   value={varietyForm.nameHi}
                   onChange={(e) => setVarietyForm({ ...varietyForm, nameHi: e.target.value })}
                   className="w-full p-2 border border-slate-300 rounded-xl"
@@ -3458,22 +3527,22 @@ export default function Settings() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Grade / Quality</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.gradeQuality')}</label>
                   <select
                     value={varietyForm.grade}
                     onChange={(e) => setVarietyForm({ ...varietyForm, grade: e.target.value })}
                     className="w-full p-2 border border-slate-300 rounded-xl bg-white"
                   >
-                    <option value="Grade A">Grade A (सुपीरियर)</option>
-                    <option value="Grade B">Grade B (मध्यम)</option>
-                    <option value="Grade C">Grade C (लोकल)</option>
-                    <option value="Supreme">Supreme Premium</option>
-                    <option value="Standard">Standard Medium</option>
-                    <option value="Small">Small / Chhanta</option>
+                    <option value="Grade A">{t('settings.grade2')}</option>
+                    <option value="Grade B">{t('settings.gradeB')}</option>
+                    <option value="Grade C">{t('settings.gradeC')}</option>
+                    <option value="Supreme">{t('settings.supremePremium')}</option>
+                    <option value="Standard">{t('settings.standardMedium')}</option>
+                    <option value="Small">{t('settings.smallChhanta')}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Default Rate (₹ / Nag)</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.defaultRateNag')}</label>
                   <input
                     type="number"
                     step="0.01"
@@ -3487,10 +3556,10 @@ export default function Settings() {
 
               <div className="flex gap-2 pt-3 border-t">
                 <button type="submit" className="flex-1 py-2.5 bg-purple-700 hover:bg-purple-800 text-white rounded-xl font-bold shadow-xs cursor-pointer">
-                  Save Variety (किस्म सेव करें)
+                  {t('settings.saveVariety')}
                 </button>
                 <button type="button" onClick={() => setShowAddVarietyModal(false)} className="px-4 py-2.5 border rounded-xl cursor-pointer">
-                  Cancel
+                  {t('common.cancel')}
                 </button>
               </div>
             </form>
@@ -3506,34 +3575,34 @@ export default function Settings() {
               <div>
                 <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                   <Edit className="w-4 h-4 text-blue-600" />
-                  Edit Variety &amp; Grade (किस्म संपादित करें)
+                  {t('settings.editVarietyGrade')}
                 </h3>
-                <p className="text-[11px] text-slate-500">Update quality grade and rate configuration.</p>
+                <p className="text-[11px] text-slate-500">{t('settings.updateQualityGradeRateConfiguration')}</p>
               </div>
               <button onClick={() => setShowEditVarietyModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
             </div>
 
             <form onSubmit={handleSaveEditVariety} className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Linked Commodity (फसल / जिंस) *</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.linkedCommodity2')}</label>
                 <select
                   value={editVarietyForm.commodityName}
                   onChange={(e) => setEditVarietyForm({ ...editVarietyForm, commodityName: e.target.value })}
                   className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
                   required
                 >
-                  <option value="">-- Select Commodity --</option>
+                  <option value="">{t('settings.selectCommodity')}</option>
                   {commodities.map(c => (
                     <option key={c.id} value={c.name_en || c.name}>
                       {c.name_en || c.name} {c.name_hi ? `(${c.name_hi})` : ''}
                     </option>
                   ))}
-                  <option value="Produce">Other Produce (अन्य)</option>
+                  <option value="Produce">{t('settings.otherProduce')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Variety Name (English) *</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.varietyNameEnglish')}</label>
                 <input
                   type="text"
                   required
@@ -3544,7 +3613,7 @@ export default function Settings() {
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Hindi Name (हिंदी नाम - वैकल्पिक)</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName3')}</label>
                 <input
                   type="text"
                   value={editVarietyForm.nameHi}
@@ -3555,22 +3624,22 @@ export default function Settings() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Grade / Quality</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.gradeQuality')}</label>
                   <select
                     value={editVarietyForm.grade}
                     onChange={(e) => setEditVarietyForm({ ...editVarietyForm, grade: e.target.value })}
                     className="w-full p-2 border border-slate-300 rounded-xl bg-white"
                   >
-                    <option value="Grade A">Grade A (सुपीरियर)</option>
-                    <option value="Grade B">Grade B (मध्यम)</option>
-                    <option value="Grade C">Grade C (लोकल)</option>
-                    <option value="Supreme">Supreme Premium</option>
-                    <option value="Standard">Standard Medium</option>
-                    <option value="Small">Small / Chhanta</option>
+                    <option value="Grade A">{t('settings.grade2')}</option>
+                    <option value="Grade B">{t('settings.gradeB')}</option>
+                    <option value="Grade C">{t('settings.gradeC')}</option>
+                    <option value="Supreme">{t('settings.supremePremium')}</option>
+                    <option value="Standard">{t('settings.standardMedium')}</option>
+                    <option value="Small">{t('settings.smallChhanta')}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Default Rate (₹ / Nag)</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.defaultRateNag')}</label>
                   <input
                     type="number"
                     step="0.01"
@@ -3583,10 +3652,10 @@ export default function Settings() {
 
               <div className="flex gap-2 pt-3 border-t">
                 <button type="submit" className="flex-1 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl font-bold shadow-xs cursor-pointer">
-                  Update Variety (अपडेट करें)
+                  {t('settings.updateVariety')}
                 </button>
                 <button type="button" onClick={() => setShowEditVarietyModal(false)} className="px-4 py-2.5 border rounded-xl cursor-pointer">
-                  Cancel
+                  {t('common.cancel')}
                 </button>
               </div>
             </form>
@@ -3602,20 +3671,20 @@ export default function Settings() {
               <div>
                 <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                   <Receipt className="w-4 h-4 text-emerald-600" />
-                  Add Mandi Expense Head (नया खर्च जोड़ें)
+                  {t('settings.addMandiExpenseHead')}
                 </h3>
-                <p className="text-[11px] text-slate-500">Configure standard deduction or charge rule.</p>
+                <p className="text-[11px] text-slate-500">{t('settings.configureStandardDeductionChargeRule')}</p>
               </div>
               <button onClick={() => setShowAddExpenseModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
             </div>
 
             <form onSubmit={handleAddExpenseSubmit} className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Expense Name (English) *</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.expenseNameEnglish')}</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Mandi Fee, Palledari, Bardana, Freight"
+                  placeholder={t('settings.eGMandiFeePalledari')}
                   value={expenseForm.name}
                   onChange={(e) => setExpenseForm({ ...expenseForm, name: e.target.value })}
                   className="w-full p-2 border border-slate-300 rounded-xl font-bold"
@@ -3623,10 +3692,10 @@ export default function Settings() {
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Hindi Name (हिंदी नाम - वैकल्पिक)</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName3')}</label>
                 <input
                   type="text"
-                  placeholder="उदा. मंडी शुल्क, पल्लेदारी, बारदाना, भाड़ा"
+                  placeholder={HINDI_NAME_EXAMPLES.expense}
                   value={expenseForm.hindiName}
                   onChange={(e) => setExpenseForm({ ...expenseForm, hindiName: e.target.value })}
                   className="w-full p-2 border border-slate-300 rounded-xl"
@@ -3635,33 +3704,33 @@ export default function Settings() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Applies To (Target Party) *</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.appliesTargetParty')}</label>
                   <select
                     value={expenseForm.target}
                     onChange={(e) => setExpenseForm({ ...expenseForm, target: e.target.value })}
                     className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
                   >
-                    <option value="farmer">🌾 Farmer (किसान आवक)</option>
-                    <option value="buyer">🛒 Buyer (खरीदार बिक्री)</option>
+                    <option value="farmer">{t('settings.farmer2')}</option>
+                    <option value="buyer">{t('settings.buyer2')}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Calculation Type *</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.calculationType2')}</label>
                   <select
                     value={expenseForm.type}
                     onChange={(e) => setExpenseForm({ ...expenseForm, type: e.target.value })}
                     className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
                   >
-                    <option value="per_unit">₹ / Nag (प्रति नग)</option>
-                    <option value="percentage">% of Gross (प्रतिशत)</option>
-                    <option value="fixed">Flat Fixed (एकमुश्त ₹)</option>
+                    <option value="per_unit">{t('settings.nag')}</option>
+                    <option value="percentage">{t('settings.gross2')}</option>
+                    <option value="fixed">{t('settings.flatFixed2')}</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="font-bold text-slate-700 block mb-1">
-                  Default Amount / Rate ({expenseForm.type === 'percentage' ? '%' : '₹'}) *
+                  {t('settings.defaultAmountRate2')}{expenseForm.type === 'percentage' ? '%' : '₹'}) *
                 </label>
                 <input
                   type="number"
@@ -3683,16 +3752,16 @@ export default function Settings() {
                   className="w-4 h-4 text-emerald-600 rounded cursor-pointer"
                 />
                 <label htmlFor="isMandatory" className="text-slate-700 font-bold cursor-pointer select-none">
-                  Mandatory by default (डिफ़ॉल्ट रूप से अनिवार्य)
+                  {t('settings.mandatoryDefault')}
                 </label>
               </div>
 
               <div className="flex gap-2 pt-3 border-t">
                 <button type="submit" className="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-xs cursor-pointer">
-                  Save Expense Head (खर्च सेव करें)
+                  {t('settings.saveExpenseHead')}
                 </button>
                 <button type="button" onClick={() => setShowAddExpenseModal(false)} className="px-4 py-2.5 border rounded-xl cursor-pointer">
-                  Cancel
+                  {t('common.cancel')}
                 </button>
               </div>
             </form>
@@ -3708,16 +3777,16 @@ export default function Settings() {
               <div>
                 <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                   <Edit className="w-4 h-4 text-blue-600" />
-                  Edit Expense Head (खर्च संशोधित करें)
+                  {t('settings.editExpenseHead')}
                 </h3>
-                <p className="text-[11px] text-slate-500">Update deduction rate and active status.</p>
+                <p className="text-[11px] text-slate-500">{t('settings.updateDeductionRateActiveStatus')}</p>
               </div>
               <button onClick={() => setShowEditExpenseModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
             </div>
 
             <form onSubmit={handleSaveEditExpense} className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Expense Name (English) *</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.expenseNameEnglish')}</label>
                 <input
                   type="text"
                   required
@@ -3728,7 +3797,7 @@ export default function Settings() {
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Hindi Name (हिंदी नाम - वैकल्पिक)</label>
+                <label className="font-bold text-slate-700 block mb-1">{t('settings.hindiName3')}</label>
                 <input
                   type="text"
                   value={editExpenseForm.hindiName}
@@ -3739,33 +3808,33 @@ export default function Settings() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Applies To (Target Party) *</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.appliesTargetParty')}</label>
                   <select
                     value={editExpenseForm.target}
                     onChange={(e) => setEditExpenseForm({ ...editExpenseForm, target: e.target.value })}
                     className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
                   >
-                    <option value="farmer">🌾 Farmer (किसान आवक)</option>
-                    <option value="buyer">🛒 Buyer (खरीदार बिक्री)</option>
+                    <option value="farmer">{t('settings.farmer2')}</option>
+                    <option value="buyer">{t('settings.buyer2')}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Calculation Type *</label>
+                  <label className="font-bold text-slate-700 block mb-1">{t('settings.calculationType2')}</label>
                   <select
                     value={editExpenseForm.type}
                     onChange={(e) => setEditExpenseForm({ ...editExpenseForm, type: e.target.value })}
                     className="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold"
                   >
-                    <option value="per_unit">₹ / Nag (प्रति नग)</option>
-                    <option value="percentage">% of Gross (प्रतिशत)</option>
-                    <option value="fixed">Flat Fixed (एकमुश्त ₹)</option>
+                    <option value="per_unit">{t('settings.nag')}</option>
+                    <option value="percentage">{t('settings.gross2')}</option>
+                    <option value="fixed">{t('settings.flatFixed2')}</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="font-bold text-slate-700 block mb-1">
-                  Default Amount / Rate ({editExpenseForm.type === 'percentage' ? '%' : '₹'}) *
+                  {t('settings.defaultAmountRate2')}{editExpenseForm.type === 'percentage' ? '%' : '₹'}) *
                 </label>
                 <input
                   type="number"
@@ -3785,7 +3854,7 @@ export default function Settings() {
                     onChange={(e) => setEditExpenseForm({ ...editExpenseForm, isMandatory: e.target.checked })}
                     className="w-4 h-4 text-emerald-600 rounded cursor-pointer"
                   />
-                  Mandatory by default
+                  {t('settings.mandatoryDefault2')}
                 </label>
 
                 <label className="flex items-center gap-2 text-slate-700 font-bold cursor-pointer select-none">
@@ -3795,16 +3864,16 @@ export default function Settings() {
                     onChange={(e) => setEditExpenseForm({ ...editExpenseForm, isActive: e.target.checked })}
                     className="w-4 h-4 text-emerald-600 rounded cursor-pointer"
                   />
-                  Active in Forms
+                  {t('settings.activeForms')}
                 </label>
               </div>
 
               <div className="flex gap-2 pt-3 border-t">
                 <button type="submit" className="flex-1 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl font-bold shadow-xs cursor-pointer">
-                  Update Expense (अपडेट करें)
+                  {t('settings.updateExpense')}
                 </button>
                 <button type="button" onClick={() => setShowEditExpenseModal(false)} className="px-4 py-2.5 border rounded-xl cursor-pointer">
-                  Cancel
+                  {t('common.cancel')}
                 </button>
               </div>
             </form>
@@ -3818,10 +3887,10 @@ export default function Settings() {
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b pb-3">
               <div>
-                <span className="text-[10px] font-black uppercase text-emerald-600 tracking-wider">Checkout &bull; प्लान खरीदें</span>
+                <span className="text-[10px] font-black uppercase text-emerald-600 tracking-wider">{t('settings.checkoutBuyPlan')}</span>
                 <h3 className="font-black text-slate-900 text-base flex items-center gap-2">
                   <Crown className="w-5 h-5 text-emerald-600" />
-                  Upgrade to {selectedPlanForBuy.name}
+                  {t('settings.upgrade')} {selectedPlanForBuy.name}
                 </h3>
               </div>
               <button onClick={() => setShowBuyPlanModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
@@ -3831,11 +3900,11 @@ export default function Settings() {
               {/* Plan Pricing Summary Card */}
               <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
                 <div className="flex justify-between items-center">
-                  <span className="font-bold text-slate-600">Selected Plan Tier:</span>
+                  <span className="font-bold text-slate-600">{t('settings.selectedPlanTier')}</span>
                   <span className="font-black text-slate-900 text-sm">{selectedPlanForBuy.id.toUpperCase()}</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="font-bold text-slate-600">Billing Cycle:</span>
+                  <span className="font-bold text-slate-600">{t('settings.billingCycle')}</span>
                   <div className="flex items-center gap-1 bg-white border border-slate-200 p-1 rounded-xl">
                     <button
                       type="button"
@@ -3844,7 +3913,7 @@ export default function Settings() {
                         billingCycle === 'monthly' ? 'bg-slate-900 text-white' : 'text-slate-600'
                       }`}
                     >
-                      Monthly
+                      {t('settings.monthly')}
                     </button>
                     <button
                       type="button"
@@ -3853,12 +3922,12 @@ export default function Settings() {
                         billingCycle === 'annual' ? 'bg-emerald-600 text-white' : 'text-slate-600'
                       }`}
                     >
-                      Annual (-20%)
+                      {t('settings.annualSavePct', { pct: ANNUAL_SAVING_PCT })}
                     </button>
                   </div>
                 </div>
                 <div className="flex justify-between items-center pt-2 border-t border-slate-200">
-                  <span className="font-black text-slate-900 text-sm">Total Payable (कुल देय):</span>
+                  <span className="font-black text-slate-900 text-sm">{t('settings.totalPayable')}</span>
                   <span className="font-black text-emerald-700 text-lg">
                     ₹{(billingCycle === 'annual' ? selectedPlanForBuy.priceAnnual : selectedPlanForBuy.priceMonthly).toLocaleString('en-IN')}
                   </span>
@@ -3867,13 +3936,13 @@ export default function Settings() {
 
               {/* Payment Method Selector */}
               <div>
-                <label className="font-bold text-slate-700 block mb-2">Select Payment Method (भुगतान विधि) *</label>
+                <label className="font-bold text-slate-700 block mb-2">{t('settings.selectPaymentMethod')}</label>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { id: 'UPI', label: 'UPI / QR Code', desc: 'GPay, PhonePe, Paytm', icon: '📱' },
-                    { id: 'NETBANKING', label: 'Net Banking / IMPS', desc: 'All Major Indian Banks', icon: '🏛️' },
-                    { id: 'CARD', label: 'Debit / Credit Card', desc: 'Visa, Rupay, Mastercard', icon: '💳' },
-                    { id: 'OFFLINE', label: 'Cheque / APMC Bank', desc: 'Direct Mandi Settlement', icon: '📝' }
+                    { id: 'UPI', label: t('settings.payMethod_UPI'), desc: t('settings.payMethodDesc_UPI'), icon: '📱' },
+                    { id: 'NETBANKING', label: t('settings.payMethod_NETBANKING'), desc: t('settings.payMethodDesc_NETBANKING'), icon: '🏛️' },
+                    { id: 'CARD', label: t('settings.payMethod_CARD'), desc: t('settings.payMethodDesc_CARD'), icon: '💳' },
+                    { id: 'OFFLINE', label: t('settings.payMethod_OFFLINE'), desc: t('settings.payMethodDesc_OFFLINE'), icon: '📝' }
                   ].map(pm => (
                     <div
                       key={pm.id}
@@ -3900,10 +3969,10 @@ export default function Settings() {
               <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-[11px] text-amber-900 space-y-1">
                 <p className="font-bold flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  Instant Activation Demo Flow
+                  {t('settings.instantActivationDemoFlow')}
                 </p>
                 <p className="text-amber-800 text-[10px] leading-relaxed">
-                  Razorpay / Cashfree Mandi PG integration is scheduled for production release. In this release, clicking &quot;Confirm &amp; Activate Plan&quot; simulates payment approval and instantly updates your firm&apos;s subscription in Supabase with an auto-generated invoice.
+                  {t('settings.razorpayCashfreeMandiPgIntegration')}
                 </p>
               </div>
 
@@ -3915,11 +3984,11 @@ export default function Settings() {
                   className="flex-1 py-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
                 >
                   {subscribing ? (
-                    <span>Activating Subscription...</span>
+                    <span>{t('settings.activatingSubscription')}</span>
                   ) : (
                     <>
                       <Crown className="w-4 h-4" />
-                      Confirm &amp; Activate Plan (पुष्टि करें और प्लान शुरू करें)
+                      {t('settings.confirmActivatePlan')}
                     </>
                   )}
                 </button>
@@ -3929,7 +3998,7 @@ export default function Settings() {
                   disabled={subscribing}
                   className="px-4 py-3 border border-slate-300 rounded-xl font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
               </div>
             </form>

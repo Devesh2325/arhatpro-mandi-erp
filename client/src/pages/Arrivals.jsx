@@ -26,7 +26,7 @@ import {
 import PartySearchSelect from '../components/PartySearchSelect';
 
 export default function Arrivals() {
-  const { t, isHindi } = useLanguage();
+  const { t, localize } = useLanguage();
   const { workspaceConfig } = useTenant();
   const [activeView, setActiveView] = useState('FORM'); // 'FORM' (Default: Inline full-page entry form) | 'REGISTER' (Consignments Register)
   const [arrivals, setArrivals] = useState([]);
@@ -169,13 +169,13 @@ export default function Arrivals() {
       const lotCreated = res.lotId || res.manualLotNo || 'LOT-AUTO';
       setMessage({ 
         type: 'success', 
-        text: `Consignment registered successfully! Generated Lot: ${lotCreated}`,
+        text: t('arrivals.consignmentRegisteredSuccessfullyGeneratedLot', { lotCreated: lotCreated }),
         lotId: lotCreated
       });
       loadData();
       resetToFresh();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to register consignment.' });
+      setMessage({ type: 'error', text: err.message || t('errors.registerConsignment') });
     } finally {
       setSubmitting(false);
     }
@@ -225,9 +225,9 @@ export default function Arrivals() {
           }`}
         >
           <Truck className="w-4 h-4 text-emerald-400" />
-          <span>{t('1. New Inward Entry Form', '1. नई गाड़ी आवक फॉर्म')}</span>
+          <span>{t('arrivals.n1NewInwardEntryForm')}</span>
           <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-emerald-500/20 text-emerald-300 font-bold">
-            Live Form
+            {t('arrivals.liveForm')}
           </span>
         </button>
 
@@ -241,9 +241,9 @@ export default function Arrivals() {
           }`}
         >
           <ClipboardList className="w-4 h-4 text-blue-400" />
-          <span>{t('2. Inward Consignments Register', '2. गाड़ी आवक रजिस्टर')}</span>
+          <span>{t('arrivals.n2InwardConsignmentsRegister')}</span>
           <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-100 text-slate-700 font-bold border border-slate-200">
-            {arrivals.length} Trucks
+            {arrivals.length} {t('arrivals.trucks')}
           </span>
         </button>
       </div>
@@ -262,7 +262,7 @@ export default function Arrivals() {
               onClick={() => setActiveView('REGISTER')}
               className="px-3 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold shrink-0 flex items-center gap-1 cursor-pointer transition-colors"
             >
-              <span>{t('View in Register', 'रजिस्टर में देखें')}</span>
+              <span>{t('arrivals.viewRegister')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           )}
@@ -280,17 +280,14 @@ export default function Arrivals() {
                   🚚
                 </span>
                 <h1 className="text-xl font-black text-slate-900">
-                  {t('Inward Consignment & Truck Arrival Engine', 'गाड़ी आवक एवं यार्ड लॉट प्रविष्टि')}
+                  {t('arrivals.inwardConsignmentTruckArrivalEngine')}
                 </h1>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
-                  {t('Direct Form Mode', 'प्रत्यक्ष फॉर्म मोड')}
+                  {t('arrivals.directFormMode')}
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                {t(
-                  'Record vehicle entry, gate pass, farmer consignor, driver logistics & yard lot creation in a single full-page direct form.',
-                  'एकल फॉर्म: गाड़ी आवक, किसान चालान, चालक भाड़ा पेशगी और यार्ड लॉट निर्माण बिना किसी डायलॉग विंडो के।'
-                )}
+                {t('arrivals.recordVehicleEntryGatePass')}
               </p>
             </div>
 
@@ -299,10 +296,10 @@ export default function Arrivals() {
                 type="button"
                 onClick={resetToFresh}
                 className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer border border-slate-200"
-                title="Clear all fields for fresh consignment"
+                title={t('arrivals.clearAllFieldsFreshConsignment')}
               >
                 <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
-                {t('fresh_form', 'नया फॉर्म')}
+                {t('arrivals.freshForm')}
               </button>
 
               <button
@@ -311,7 +308,7 @@ export default function Arrivals() {
                 className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
               >
                 <ClipboardList className="w-3.5 h-3.5 text-slate-300" />
-                <span>{t('View Register', 'आवक रजिस्टर')} ({arrivals.length})</span>
+                <span>{t('arrivals.viewRegister2')} ({arrivals.length})</span>
               </button>
             </div>
           </div>
@@ -321,10 +318,10 @@ export default function Arrivals() {
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
               <div>
                 <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
-                  {t('Inward Bags / Crates', 'कुल आवक नग')}
+                  {t('arrivals.inwardBagsCrates')}
                 </span>
                 <span className="text-xl font-black text-slate-800 font-mono mt-0.5 block">
-                  {totalInwardBagsEntered ? `${totalInwardBagsEntered} Bags` : '0 Bags'}
+                  {totalInwardBagsEntered ? t('arrivals.bags', { totalInwardBagsEntered: totalInwardBagsEntered }) : t('arrivals.n0Bags')}
                 </span>
               </div>
               <span className="text-2xl p-2 bg-slate-50 rounded-xl border border-slate-100">📦</span>
@@ -333,7 +330,7 @@ export default function Arrivals() {
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
               <div>
                 <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
-                  {t('Total Inward Valuation', 'आवक लागत / मूल्य')}
+                  {t('arrivals.totalInwardValuation')}
                 </span>
                 <span className="text-xl font-black text-emerald-700 font-mono mt-0.5 block">
                   ₹{currentInwardValue.toLocaleString('en-IN')}
@@ -345,7 +342,7 @@ export default function Arrivals() {
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
               <div>
                 <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
-                  {t('Freight Balance Payable', 'शेष भाड़ा देय')}
+                  {t('arrivals.freightBalancePayable')}
                 </span>
                 <span className="text-xl font-black text-amber-700 font-mono mt-0.5 block">
                   ₹{currentFreightDue.toLocaleString('en-IN')}
@@ -363,14 +360,14 @@ export default function Arrivals() {
               <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
                 <Calendar className="w-4 h-4 text-emerald-700" />
                 <h2 className="text-xs font-bold text-slate-800 uppercase tracking-wide">
-                  {t('1. Consignment Date & Lot Identifier', '1. आवक दिनांक व लॉट पहचान')}
+                  {t('arrivals.n1ConsignmentDateLotIdentifier')}
                 </h2>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1 flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-emerald-700" />
-                    {t('Entry Date *', 'आवक दिनांक *')}
+                    {t('arrivals.entryDate')}
                   </label>
                   <input
                     type="date"
@@ -379,28 +376,28 @@ export default function Arrivals() {
                     onChange={(e) => setFormData({ ...formData, entry_date: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 bg-white focus:ring-2 focus:ring-emerald-600 outline-none"
                   />
-                  <span className="text-[10px] text-slate-400 mt-1 block">{t('Defaults to today (can select backdate)', 'डिफ़ॉल्ट आज की तारीख (पिछली तारीख भी चुन सकते हैं)')}</span>
+                  <span className="text-[10px] text-slate-400 mt-1 block">{t('arrivals.defaultsTodayCanSelectBackdate')}</span>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">
-                    {t('Lot Number (Manual / Auto)', 'लॉट नंबर (वैकल्पिक / खाली छोड़ें तो स्वतः बनेगा)')}
+                    {t('arrivals.lotNumberManualAuto')}
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. LOT-A101 (or blank for auto)"
+                    placeholder={t('arrivals.eGLotA101Blank')}
                     value={formData.manual_lot_no}
                     onChange={(e) => setFormData({ ...formData, manual_lot_no: e.target.value.toUpperCase() })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono uppercase font-black text-indigo-900 bg-white focus:ring-2 focus:ring-emerald-600 outline-none"
                   />
-                  <span className="text-[10px] text-slate-400 mt-1 block">{t('Leave blank to auto-generate LOT-xxxx', 'खाली छोड़ें तो सिस्टम स्वतः LOT-xxxx बना देगा')}</span>
+                  <span className="text-[10px] text-slate-400 mt-1 block">{t('arrivals.leaveBlankAutoGenerateLot')}</span>
                 </div>
               </div>
 
               {/* Inward Destination & Storage Flow (Direct Sale vs Storage / Chamber) */}
               <div className="pt-3 border-t border-slate-100 space-y-2">
                 <label className="block text-xs font-bold text-slate-800">
-                  {t('Inward Flow & Destination *', 'आवक प्रकार व स्थान *')}
+                  {t('arrivals.inwardFlowDestination')}
                 </label>
                 <div className={`grid grid-cols-1 ${workspaceConfig?.showChambers !== false ? 'sm:grid-cols-2' : ''} gap-3`}>
                   <button
@@ -414,9 +411,9 @@ export default function Arrivals() {
                   >
                     <div>
                       <p className="font-black text-xs flex items-center gap-1.5">
-                        <span>⚡ {t('Direct Sale / Yard Auction', 'सीधी बिक्री / फड़ नीलामी')}</span>
+                        <span>⚡ {t('arrivals.directSaleYardAuction')}</span>
                       </p>
-                      <p className="text-[10px] text-slate-500 mt-0.5">{t('Same-day auction & immediate sale', 'तुरंत सीधी बिक्री / फड़ नीलामी')}</p>
+                      <p className="text-[10px] text-slate-500 mt-0.5">{t('arrivals.sameDayAuctionImmediateSale')}</p>
                     </div>
                     {formData.inward_type === 'direct' && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
                   </button>
@@ -433,9 +430,9 @@ export default function Arrivals() {
                     >
                       <div>
                         <p className="font-black text-xs flex items-center gap-1.5">
-                          <span>❄️ {t('Storage / Ripening Chamber / Godown', 'स्टोरेज / राइपनिंग चैंबर / गोदाम')}</span>
+                          <span>❄️ {t('arrivals.storageRipeningChamberGodown')}</span>
                         </p>
-                        <p className="text-[10px] text-slate-500 mt-0.5">{t('Indirect / future sale from chamber storage', 'स्टोरेज / राइपनिंग चैंबर / माल गोदाम')}</p>
+                        <p className="text-[10px] text-slate-500 mt-0.5">{t('arrivals.indirectFutureSaleChamberStorage')}</p>
                       </div>
                       {formData.inward_type === 'storage' && <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0" />}
                     </button>
@@ -446,18 +443,18 @@ export default function Arrivals() {
                   <div className="p-3 bg-indigo-50/70 border border-indigo-200 rounded-2xl grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
                     <div>
                       <label className="block text-xs font-bold text-indigo-950 mb-1">
-                        {t('Chamber / Storage Location *', 'चैंबर / गोदाम नं. व स्थान *')}
+                        {t('arrivals.chamberStorageLocation')}
                       </label>
                       <input
                         type="text"
-                        placeholder="e.g. Chamber-4 (Ripening) or Cold Room A-2"
+                        placeholder={t('arrivals.eGChamber4Ripening')}
                         value={formData.storage_location}
                         onChange={(e) => setFormData({ ...formData, storage_location: e.target.value })}
                         className="w-full px-3 py-2 border border-indigo-300 rounded-xl text-xs font-bold text-indigo-950 bg-white focus:ring-2 focus:ring-indigo-600 outline-none"
                       />
                     </div>
                     <div className="flex items-center text-[11px] text-indigo-800 leading-tight">
-                      <span>💡 <strong>Banana & Cold Storage:</strong> Mal will be stored in this chamber with crate tracking and can be auctioned later from the Sales register.</span>
+                      <span>💡 <strong>{t('arrivals.bananaColdStorage')}</strong> {t('arrivals.malWillStoredChamberCrate')}</span>
                     </div>
                   </div>
                 )}
@@ -469,36 +466,36 @@ export default function Arrivals() {
               <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
                 <Truck className="w-4 h-4 text-emerald-700" />
                 <h2 className="text-xs font-bold text-slate-800 uppercase tracking-wide">
-                  {t('2. Vehicle & Driver Transport Details', '2. वाहन व चालक परिवहन विवरण')}
+                  {t('arrivals.n2VehicleDriverTransportDetails')}
                 </h2>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">{t('Truck Number *', 'गाड़ी नंबर *')}</label>
+                  <label className="block font-bold text-slate-700 mb-1">{t('arrivals.truckNumber')}</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. DL-01-AB-1234"
+                    placeholder={t('arrivals.eGDl01Ab')}
                     value={formData.truck_no}
                     onChange={(e) => setFormData({ ...formData, truck_no: e.target.value.toUpperCase() })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs uppercase font-mono font-bold focus:ring-2 focus:ring-emerald-600 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">{t('Driver Name', 'चालक का नाम')}</label>
+                  <label className="block font-bold text-slate-700 mb-1">{t('arrivals.driverName')}</label>
                   <input
                     type="text"
-                    placeholder={t('Driver Name', 'चालक का नाम')}
+                    placeholder={t('arrivals.driverName')}
                     value={formData.driver_name}
                     onChange={(e) => setFormData({ ...formData, driver_name: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-600 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">{t('Driver Mobile', 'चालक मोबाइल')}</label>
+                  <label className="block font-bold text-slate-700 mb-1">{t('arrivals.driverMobile')}</label>
                   <input
                     type="text"
-                    placeholder="10-digit mobile"
+                    placeholder={t('arrivals.n10DigitMobile')}
                     value={formData.driver_mobile}
                     onChange={(e) => setFormData({ ...formData, driver_mobile: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-emerald-600 outline-none"
@@ -508,7 +505,7 @@ export default function Arrivals() {
 
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 pt-1">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">{t('Total Freight (₹)', 'कुल गाड़ी भाड़ा (₹)')}</label>
+                  <label className="block font-bold text-slate-700 mb-1">{t('arrivals.totalFreight')}</label>
                   <input
                     type="number"
                     placeholder="₹ 0"
@@ -518,7 +515,7 @@ export default function Arrivals() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">{t('Freight Advance (₹)', 'चालक पेशगी भाड़ा (₹)')}</label>
+                  <label className="block font-bold text-slate-700 mb-1">{t('arrivals.freightAdvance')}</label>
                   <input
                     type="number"
                     placeholder="₹ 0"
@@ -528,21 +525,21 @@ export default function Arrivals() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-500 mb-1">{t('Balance Freight Due (₹)', 'शेष भाड़ा देय (₹)')}</label>
+                  <label className="block font-bold text-slate-500 mb-1">{t('arrivals.balanceFreightDue')}</label>
                   <div className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-black text-rose-700">
                     ₹{currentFreightDue.toLocaleString('en-IN')}
                   </div>
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">{t('Freight Settlement Head', 'भाड़ा भुगतान मद')}</label>
+                  <label className="block font-bold text-slate-700 mb-1">{t('arrivals.freightSettlementHead')}</label>
                   <select
                     value={formData.freight_payment_mode}
                     onChange={(e) => setFormData({ ...formData, freight_payment_mode: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 bg-white focus:ring-2 focus:ring-emerald-600 outline-none"
                   >
-                    <option value="cash">💵 {t('Cash / Rokad (Paid in Cash)', 'रोकड़ से दिया')}</option>
-                    <option value="driver_ledger">🚚 {t('Driver Ledger (Payable)', 'चालक खाता बाकी')}</option>
-                    <option value="deduct_farmer">🌾 {t('Deduct from Farmer', 'किसान से काटा')}</option>
+                    <option value="cash">💵 {t('arrivals.cashRokadPaidCash')}</option>
+                    <option value="driver_ledger">🚚 {t('arrivals.driverLedgerPayable')}</option>
+                    <option value="deduct_farmer">🌾 {t('arrivals.deductFarmer')}</option>
                   </select>
                 </div>
               </div>
@@ -552,16 +549,16 @@ export default function Arrivals() {
                 <div className="bg-amber-50/60 p-3.5 rounded-2xl border border-amber-200/80 space-y-2 mt-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
-                      <span>📦 {t('Crate & Driver Accounting', 'चालक क्रेट हिसाब')}</span>
+                      <span>📦 {t('arrivals.crateDriverAccounting')}</span>
                     </span>
                     <span className="text-[10px] text-amber-700 font-mono">
-                      {t('Crate In / Out / Balance', 'आवक क्रेट / वापसी / शेष')}
+                      {t('arrivals.crateOutBalance')}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        {t('Driver Crates In', 'चालक से प्राप्त क्रेट')}
+                        {t('arrivals.driverCrates')}
                       </label>
                       <input
                         type="number"
@@ -573,7 +570,7 @@ export default function Arrivals() {
                     </div>
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        {t('Empty Crates Returned', 'चालक को लौटाई खाली क्रेट')}
+                        {t('arrivals.emptyCratesReturned')}
                       </label>
                       <input
                         type="number"
@@ -585,11 +582,11 @@ export default function Arrivals() {
                     </div>
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        {t('Net Balance Crates', 'चालक पर बाकी क्रेट')}
+                        {t('arrivals.netBalanceCrates')}
                       </label>
                       <div className="w-full px-3 py-1.5 bg-white border border-amber-300 rounded-xl text-xs font-mono font-black text-amber-900 flex items-center justify-between">
-                        <span>{(parseInt(formData.driver_crates_in, 10) || 0) - (parseInt(formData.driver_crates_out, 10) || 0)} Crates</span>
-                        <span className="text-[10px] text-slate-400">Balance</span>
+                        <span>{(parseInt(formData.driver_crates_in, 10) || 0) - (parseInt(formData.driver_crates_out, 10) || 0)} {t('arrivals.crates')}</span>
+                        <span className="text-[10px] text-slate-400">{t('arrivals.balance')}</span>
                       </div>
                     </div>
                   </div>
@@ -602,7 +599,7 @@ export default function Arrivals() {
               <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
                 <UserCheck className="w-4 h-4 text-emerald-700" />
                 <h2 className="text-xs font-bold text-slate-800 uppercase tracking-wide">
-                  {t('3. Farmer & Commission Agent Logistics', '3. किसान एवं कमीशन एजेंट विवरण')}
+                  {t('arrivals.n3FarmerCommissionAgentLogistics')}
                 </h2>
               </div>
 
@@ -611,10 +608,10 @@ export default function Arrivals() {
                 <div className="sm:col-span-1">
                   <PartySearchSelect
                     partyType="Farmer"
-                    label={t('Farmer / Producer *', 'किसान / उत्पादक *')}
+                    label={t('arrivals.farmerProducer')}
                     required
                     value={formData.farmer_name}
-                    placeholder={t('Search or add farmer...', 'किसान खोजें या नया जोड़ें...')}
+                    placeholder={t('arrivals.searchAddFarmer')}
                     onChange={(name, party) => {
                       setFormData(prev => ({
                         ...prev,
@@ -626,7 +623,7 @@ export default function Arrivals() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">{t('Farmer Phone', 'किसान मोबाइल')}</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{t('arrivals.farmerPhone')}</label>
                   <input
                     type="text"
                     placeholder="e.g. 98160..."
@@ -636,10 +633,10 @@ export default function Arrivals() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">{t('Source Mandi / Location', 'उत्पत्ति मंडी / क्षेत्र')}</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{t('arrivals.sourceMandiLocation')}</label>
                   <input
                     type="text"
-                    placeholder={t('e.g. Shimla / Nashik', 'उदा. शिमला / नासिक')}
+                    placeholder={t('arrivals.eGShimlaNashik')}
                     value={formData.source_location}
                     onChange={(e) => setFormData({ ...formData, source_location: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-600 outline-none"
@@ -653,9 +650,9 @@ export default function Arrivals() {
                   <div>
                     <PartySearchSelect
                       partyType="Agent"
-                      label={t('Agent / Broker (Optional)', 'दलाल / एजेंट (वैकल्पिक)')}
+                      label={t('arrivals.agentBrokerOptional')}
                       value={formData.agent_name}
-                      placeholder={t('Search or add agent...', 'एजेंट खोजें या नया जोड़ें...')}
+                      placeholder={t('arrivals.searchAddAgent')}
                       onChange={(name, party) => {
                         setFormData(prev => ({
                           ...prev,
@@ -666,7 +663,7 @@ export default function Arrivals() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">{t('Agent Mobile', 'दलाल / एजेंट मोबाइल')}</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{t('arrivals.agentMobile')}</label>
                     <input
                       type="text"
                       placeholder="e.g. 98765..."
@@ -683,16 +680,16 @@ export default function Arrivals() {
                 <div className="bg-emerald-50/60 p-3.5 rounded-2xl border border-emerald-200/80 space-y-2 mt-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
-                      <span>🌾 {t('Grower Crate Accounting', 'किसान क्रेट हिसाब')}</span>
+                      <span>🌾 {t('arrivals.growerCrateAccounting')}</span>
                     </span>
                     <span className="text-[10px] text-emerald-700 font-mono">
-                      {t('Farmer Crates In / Return / Bal', 'किसान क्रेट आवक / वापसी / बाकी')}
+                      {t('arrivals.farmerCratesReturnBal')}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        {t('Crates Received from Farmer', 'किसान से प्राप्त भरी क्रेट')}
+                        {t('arrivals.cratesReceivedFarmer')}
                       </label>
                       <input
                         type="number"
@@ -704,7 +701,7 @@ export default function Arrivals() {
                     </div>
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        {t('Empty Crates Returned to Farmer', 'किसान को लौटाई खाली क्रेट')}
+                        {t('arrivals.emptyCratesReturnedFarmer')}
                       </label>
                       <input
                         type="number"
@@ -716,11 +713,11 @@ export default function Arrivals() {
                     </div>
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        {t('Net Crates Due to Farmer', 'किसान के नाम शेष क्रेट')}
+                        {t('arrivals.netCratesDueFarmer')}
                       </label>
                       <div className="w-full px-3 py-1.5 bg-white border border-emerald-300 rounded-xl text-xs font-mono font-black text-emerald-900 flex items-center justify-between">
-                        <span>{(parseInt(formData.farmer_crates_in, 10) || 0) - (parseInt(formData.farmer_crates_returned, 10) || 0)} Crates</span>
-                        <span className="text-[10px] text-slate-400">Balance</span>
+                        <span>{(parseInt(formData.farmer_crates_in, 10) || 0) - (parseInt(formData.farmer_crates_returned, 10) || 0)} {t('arrivals.crates')}</span>
+                        <span className="text-[10px] text-slate-400">{t('arrivals.balance')}</span>
                       </div>
                     </div>
                   </div>
@@ -733,32 +730,32 @@ export default function Arrivals() {
               <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
                 <Package className="w-4 h-4 text-emerald-700" />
                 <h2 className="text-xs font-bold text-slate-800 uppercase tracking-wide">
-                  {t('4. Commodity, Quality Grade & Quantity', '4. फसल, किस्म ग्रेड व मात्रा')}
+                  {t('arrivals.n4CommodityQualityGradeQuantity')}
                 </h2>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
                 <div className="sm:col-span-2">
-                  <label className="block font-bold text-slate-700 mb-1">{t('Commodity *', 'फसल / जिंस *')}</label>
+                  <label className="block font-bold text-slate-700 mb-1">{t('arrivals.commodity')}</label>
                   <select
                     value={formData.commodity_id}
                     onChange={(e) => setFormData({ ...formData, commodity_id: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-emerald-600 outline-none bg-white"
                   >
                     {commodities.map((c) => (
-                      <option key={c.id} value={c.id}>{isHindi ? (c.hindi_name || c.name) : c.name}</option>
+                      <option key={c.id} value={c.id}>{localize(c.name, c.hindi_name)}</option>
                     ))}
                   </select>
                 </div>
 
                 <div className="sm:col-span-2">
                   <label className="block font-bold text-slate-700 mb-1">
-                    {t('Variety / Grade', 'किस्म व ग्रेड')}
+                    {t('arrivals.varietyGrade')}
                   </label>
                   <input
                     type="text"
                     list="arrival-varieties-list"
-                    placeholder={t('Select or type variety (e.g. Royal Medium)', 'किस्म चुनें या लिखें (e.g. Royal Medium)')}
+                    placeholder={t('arrivals.selectTypeVarietyEG')}
                     value={formData.variety}
                     onChange={(e) => setFormData({ ...formData, variety: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-600 outline-none bg-white font-medium"
@@ -768,7 +765,7 @@ export default function Arrivals() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">{t('Total Quantity *', 'कुल नग / क्रेट *')}</label>
+                  <label className="block font-bold text-slate-700 mb-1">{t('arrivals.totalQuantity')}</label>
                   <input
                     type="number"
                     min="1"
@@ -780,22 +777,22 @@ export default function Arrivals() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">{t('Packaging Unit *', 'पैकिंग इकाई *')}</label>
+                  <label className="block font-bold text-slate-700 mb-1">{t('arrivals.packagingUnit')}</label>
                   <select
                     value={formData.unit}
                     onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-emerald-600 outline-none bg-white"
                   >
-                    <option value="Crate (20kg)">📦 {t('Crate (20kg)', 'क्रेट (20kg)')}</option>
-                    <option value="Banana Crate (15kg)">🍌 {t('Banana Crate (15kg)', 'केला क्रेट (15kg)')}</option>
-                    <option value="Box (20kg)">📦 {t('Box (20kg)', 'पेटी (20kg)')}</option>
-                    <option value="Bunch">🌴 {t('Bunch', 'घहर / लंगर')}</option>
-                    <option value="Sack (50kg)">🌾 {t('Sack / Bag (50kg)', 'बोरी (50kg)')}</option>
-                    <option value="Quintal">⚖️ {t('Quintal', 'क्विंटल')}</option>
+                    <option value="Crate (20kg)">📦 {t('arrivals.crate20kg')}</option>
+                    <option value="Banana Crate (15kg)">🍌 {t('arrivals.bananaCrate15kg')}</option>
+                    <option value="Box (20kg)">📦 {t('arrivals.box20kg')}</option>
+                    <option value="Bunch">🌴 {t('arrivals.bunch')}</option>
+                    <option value="Sack (50kg)">🌾 {t('arrivals.sackBag50kg')}</option>
+                    <option value="Quintal">⚖️ {t('arrivals.quintal')}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">{t('Gross Weight (Qntl)', 'कुल वजन (क्विंटल)')}</label>
+                  <label className="block font-bold text-slate-700 mb-1">{t('arrivals.grossWeightQntl')}</label>
                   <input
                     type="number"
                     step="0.01"
@@ -811,10 +808,10 @@ export default function Arrivals() {
               <div className="bg-emerald-50/80 p-4 rounded-2xl border border-emerald-200 space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-bold text-emerald-950 uppercase tracking-wider">
-                    {t('Kisan Arrival Rate (₹ / Unit)', 'किसान आवक भाव / खरीद दर (₹/नग)')}
+                    {t('arrivals.kisanArrivalRateUnit')}
                   </label>
                   <span className="text-xs text-emerald-700 font-medium">
-                    {Number(formData.arrival_rate) > 0 ? t('Pakki Arhat / Merchant Purchase', 'पक्की आढ़त / व्यापारी खरीद') : t('Leave blank = Kachchi Arhat (Commission)', 'खाली छोड़ें = कच्ची आढ़त (कमीशन)')}
+                    {Number(formData.arrival_rate) > 0 ? t('arrivals.pakkiArhatMerchantPurchase') : t('arrivals.leaveBlankKachchiArhatCommission')}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
@@ -824,14 +821,14 @@ export default function Arrivals() {
                       type="number"
                       step="any"
                       min="0"
-                      placeholder="0 (Awak Rate per Bag/Nag)"
+                      placeholder={t('arrivals.n0AwakRatePerBag')}
                       value={formData.arrival_rate}
                       onChange={(e) => setFormData({ ...formData, arrival_rate: e.target.value })}
                       className="w-full pl-8 pr-3 py-2 border border-emerald-300 rounded-xl text-sm font-mono font-bold text-emerald-950 focus:ring-2 focus:ring-emerald-500 outline-none bg-white"
                     />
                   </div>
                   <div className="text-xs bg-white px-3.5 py-2.5 rounded-xl border border-emerald-100 flex items-center justify-between font-mono">
-                    <span className="text-slate-500">{t('Total Inward Cost:', 'कुल आवक लागत:')}</span>
+                    <span className="text-slate-500">{t('arrivals.totalInwardCost')}</span>
                     <span className="font-black text-emerald-800 text-base">
                       ₹{currentInwardValue.toLocaleString('en-IN')}
                     </span>
@@ -847,11 +844,11 @@ export default function Arrivals() {
                   <div className="flex items-center gap-2">
                     <Receipt className="w-4 h-4 text-emerald-700" />
                     <h2 className="text-xs font-bold text-slate-800 uppercase tracking-wide">
-                      {t('5. Farmer Expenses & Mandi Deductions', '5. किसान खर्चे व मंडी कटौतियां')}
+                      {t('arrivals.n5FarmerExpensesMandiDeductions')}
                     </h2>
                   </div>
                   <span className="text-[11px] text-slate-400">
-                    {t('Loaded from Settings (editable)', 'Settings से लोड (जरूरत अनुसार बदल सकते हैं)')}
+                    {t('arrivals.loadedSettingsEditable')}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -864,11 +861,11 @@ export default function Arrivals() {
                           onChange={(e) => handleExpenseToggle(idx, e.target.checked)}
                           className="rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
                         />
-                        <span>{isHindi ? (exp.hindi_name || exp.name) : exp.name}</span>
+                        <span>{localize(exp.name, exp.hindi_name)}</span>
                       </label>
                       <div className="flex items-center gap-1">
                         <span className="text-slate-400 font-mono text-[10px]">
-                          {exp.type === 'per_unit' ? t('₹/Unit', '₹/नग') : exp.type === 'percentage' ? '%' : '₹'}
+                          {exp.type === 'per_unit' ? t('arrivals.unit') : exp.type === 'percentage' ? '%' : '₹'}
                         </span>
                         <input
                           type="number"
@@ -887,10 +884,7 @@ export default function Arrivals() {
             {/* Bottom Form Actions Bar */}
             <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
               <div className="text-xs text-slate-500">
-                {t(
-                  'Submitting will record vehicle arrival, create a tradeable Yard Lot, and log an audit trail.',
-                  'आवक दर्ज होते ही स्वतः यार्ड लॉट आईडी बन जाएगी, स्टॉक में जुड़ जाएगा और ऑडिट लॉग हो जाएगा।'
-                )}
+                {t('arrivals.submittingWillRecordVehicleArrival')}
               </div>
               <div className="flex items-center gap-3 w-full sm:w-auto">
                 <button
@@ -898,7 +892,7 @@ export default function Arrivals() {
                   onClick={resetToFresh}
                   className="px-4 py-2.5 border border-slate-300 text-slate-700 font-bold rounded-xl text-xs hover:bg-slate-50 cursor-pointer transition-colors"
                 >
-                  {t('Reset Form', 'फॉर्म खाली करें')}
+                  {t('arrivals.resetForm')}
                 </button>
                 <button
                   type="submit"
@@ -906,7 +900,7 @@ export default function Arrivals() {
                   className="flex-1 sm:flex-none px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl text-xs shadow-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Truck className="w-4 h-4" />
-                  {submitting ? 'Registering Consignment...' : t('Confirm & Register Inward Arrival (F3)', 'गाड़ी आवक दर्ज करें व लॉट बनाएं')}
+                  {submitting ? t('arrivals.registeringConsignment') : t('arrivals.confirmRegisterInwardArrivalF3')}
                 </button>
               </div>
             </div>
@@ -922,10 +916,10 @@ export default function Arrivals() {
             <div>
               <h1 className="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
                 <Truck className="w-7 h-7 text-indigo-600" />
-                {t('Inward Consignments Register', 'गाड़ी आवक रजिस्टर')}
+                {t('arrivals.inwardConsignmentsRegister')}
               </h1>
               <p className="text-sm text-gray-500 mt-1">
-                {t('Track inward fruit & vegetable trucks, farmer consignments, driver freight & generated lots.', 'गाड़ी आवक, किसान चालान, चालक भाड़ा पेशगी और जनरेटेड यार्ड लॉट्स का प्रबंधन।')}
+                {t('arrivals.trackInwardFruitVegetableTrucks')}
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -934,7 +928,7 @@ export default function Arrivals() {
                 className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl shadow-xs transition-colors cursor-pointer text-xs"
               >
                 <Plus className="w-4 h-4" />
-                {t('New Truck Arrival Form', 'नई गाड़ी आवक फॉर्म')}
+                {t('arrivals.newTruckArrivalForm')}
               </button>
             </div>
           </div>
@@ -942,31 +936,31 @@ export default function Arrivals() {
           {/* Metrics Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
-              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Consignments</span>
+              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('arrivals.totalConsignments')}</span>
               <div className="mt-2 flex items-baseline justify-between">
-                <span className="text-2xl font-black text-gray-900">{arrivals.length} Trucks</span>
-                <span className="text-xs text-indigo-600 font-semibold bg-indigo-50 px-2 py-0.5 rounded">All-Time</span>
+                <span className="text-2xl font-black text-gray-900">{arrivals.length} {t('arrivals.trucks')}</span>
+                <span className="text-xs text-indigo-600 font-semibold bg-indigo-50 px-2 py-0.5 rounded">{t('arrivals.allTime')}</span>
               </div>
             </div>
             <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
-              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Live / Unsold Bags</span>
+              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('arrivals.liveUnsoldBags')}</span>
               <div className="mt-2 flex items-baseline justify-between">
                 <span className="text-2xl font-black text-amber-600">{remainingBags.toLocaleString()} <span className="text-sm font-normal text-gray-500">/ {totalBags.toLocaleString()}</span></span>
-                <span className="text-xs text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded">On Yard</span>
+                <span className="text-xs text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded">{t('arrivals.yard')}</span>
               </div>
             </div>
             <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
-              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Inward Value</span>
+              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('arrivals.totalInwardValue')}</span>
               <div className="mt-2 flex items-baseline justify-between">
                 <span className="text-2xl font-black text-emerald-700 font-mono">₹{totalArrivalValue.toLocaleString()}</span>
-                <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded">Arrival Cost</span>
+                <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded">{t('arrivals.arrivalCost')}</span>
               </div>
             </div>
             <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
-              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Freight Recorded</span>
+              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('arrivals.freightRecorded')}</span>
               <div className="mt-2 flex items-baseline justify-between">
                 <span className="text-2xl font-black text-slate-800">₹{totalFreight.toLocaleString()}</span>
-                <span className="text-xs text-slate-700 font-semibold bg-slate-50 px-2 py-0.5 rounded">Paid/Due</span>
+                <span className="text-xs text-slate-700 font-semibold bg-slate-50 px-2 py-0.5 rounded">{t('arrivals.paidDue')}</span>
               </div>
             </div>
           </div>
@@ -977,7 +971,7 @@ export default function Arrivals() {
               <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Search truck number, farmer name, lot number..."
+                placeholder={t('arrivals.searchTruckNumberFarmerName')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-600 outline-none"
@@ -985,7 +979,7 @@ export default function Arrivals() {
             </div>
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">
-                <Filter className="w-4 h-4" /> Filter:
+                <Filter className="w-4 h-4" /> {t('arrivals.filter')}
               </div>
               {['ALL', 'OPEN', 'COMPLETED'].map((filter) => (
                 <button
@@ -997,7 +991,7 @@ export default function Arrivals() {
                       : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                   }`}
                 >
-                  {filter === 'ALL' ? 'All' : filter === 'OPEN' ? 'Active Lots' : 'Completed'}
+                  {filter === 'ALL' ? t('common.all') : filter === 'OPEN' ? t('arrivals.activeLots') : t('arrivals.completed')}
                 </button>
               ))}
             </div>
@@ -1009,26 +1003,26 @@ export default function Arrivals() {
               <table className="w-full text-left text-sm text-gray-600">
                 <thead className="bg-gray-50 text-xs font-semibold text-gray-700 uppercase tracking-wider border-b border-gray-200">
                   <tr>
-                    <th className="py-3.5 px-4">Lot &amp; Date</th>
-                    <th className="py-3.5 px-4">Truck &amp; Driver</th>
-                    <th className="py-3.5 px-4">Farmer &amp; Origin</th>
-                    <th className="py-3.5 px-4">Commodity</th>
-                    <th className="py-3.5 px-4 text-center">Bags / Crates</th>
-                    <th className="py-3.5 px-4 text-right">Arrival Rate (₹)</th>
-                    <th className="py-3.5 px-4">Freight (₹)</th>
-                    <th className="py-3.5 px-4 text-center">Status</th>
-                    <th className="py-3.5 px-4 text-right">Actions</th>
+                    <th className="py-3.5 px-4">{t('arrivals.lotDate')}</th>
+                    <th className="py-3.5 px-4">{t('arrivals.truckDriver')}</th>
+                    <th className="py-3.5 px-4">{t('arrivals.farmerOrigin')}</th>
+                    <th className="py-3.5 px-4">{t('common.commodity')}</th>
+                    <th className="py-3.5 px-4 text-center">{t('arrivals.bagsCrates')}</th>
+                    <th className="py-3.5 px-4 text-right">{t('arrivals.arrivalRate')}</th>
+                    <th className="py-3.5 px-4">{t('arrivals.freight')}</th>
+                    <th className="py-3.5 px-4 text-center">{t('common.status')}</th>
+                    <th className="py-3.5 px-4 text-right">{t('common.actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {loading ? (
                     <tr>
-                      <td colSpan="9" className="text-center py-10 text-gray-400">Loading consignments...</td>
+                      <td colSpan="9" className="text-center py-10 text-gray-400">{t('arrivals.loadingConsignments')}</td>
                     </tr>
                   ) : filteredArrivals.length === 0 ? (
                     <tr>
                       <td colSpan="9" className="text-center py-10 text-gray-400">
-                        No inward consignments found matching your criteria.
+                        {t('arrivals.noInwardConsignmentsFoundMatching')}
                       </td>
                     </tr>
                   ) : (
@@ -1048,11 +1042,11 @@ export default function Arrivals() {
                             </span>
                             {arr.inward_type === 'storage' ? (
                               <span className="inline-block mt-1 bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] px-1.5 py-0.5 rounded font-black font-sans">
-                                ❄️ {arr.storage_location || 'Storage Chamber'}
+                                ❄️ {arr.storage_location || t('arrivals.storageChamber')}
                               </span>
                             ) : (
                               <span className="inline-block mt-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] px-1.5 py-0.5 rounded font-bold font-sans">
-                                ⚡ Direct Yard Sale
+                                {t('arrivals.directYardSale')}
                               </span>
                             )}
                           </td>
@@ -1065,7 +1059,7 @@ export default function Arrivals() {
                             )}
                             {Number(arr.driver_crates_in) > 0 && (
                               <span className="text-[10px] text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded font-mono font-bold block w-fit mt-0.5">
-                                📦 Crates: +{arr.driver_crates_in} / -{arr.driver_crates_out || 0} (Bal: {arr.driver_crates_balance || 0})
+                                {t('arrivals.crates2')}{arr.driver_crates_in} / -{arr.driver_crates_out || 0} {t('arrivals.bal')} {arr.driver_crates_balance || 0})
                               </span>
                             )}
                           </td>
@@ -1076,7 +1070,7 @@ export default function Arrivals() {
                             )}
                             {arr.agent_name && (
                               <span className="text-[10px] text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded font-bold block w-fit mt-0.5">
-                                Agent: {arr.agent_name}
+                                {t('arrivals.agent')} {arr.agent_name}
                               </span>
                             )}
                           </td>
@@ -1088,26 +1082,26 @@ export default function Arrivals() {
                           </td>
                           <td className="py-3 px-4 text-center">
                             <span className="font-bold text-gray-900">{arr.remaining_bags}</span>
-                            <span className="text-xs text-gray-400 block">/ {arr.bags} total</span>
+                            <span className="text-xs text-gray-400 block">/ {arr.bags} {t('arrivals.total')}</span>
                           </td>
                           <td className="py-3 px-4 text-right font-mono font-semibold">
                             {Number(arr.arrival_rate) > 0 ? (
                               <div>
-                                <span className="text-emerald-700 font-bold">₹{arr.arrival_rate}/nag</span>
+                                <span className="text-emerald-700 font-bold">₹{arr.arrival_rate}{t('arrivals.nag')}</span>
                                 <span className="text-[10px] text-gray-400 block font-normal">
-                                  Tot: ₹{(Number(arr.total_arrival_amount) || (Number(arr.arrival_rate) * Number(arr.bags))).toLocaleString()}
+                                  {t('arrivals.tot')}{(Number(arr.total_arrival_amount) || (Number(arr.arrival_rate) * Number(arr.bags))).toLocaleString()}
                                 </span>
                               </div>
                             ) : (
-                              <span className="text-xs text-gray-400 italic font-sans">{t('Kachchi Arhat', 'कच्ची आढ़त')}</span>
+                              <span className="text-xs text-gray-400 italic font-sans">{t('arrivals.kachchiArhat')}</span>
                             )}
                           </td>
                           <td className="py-3 px-4 font-mono text-xs">
-                            <div className="font-semibold text-gray-800">Tot: ₹{arr.freight_amount || 0}</div>
+                            <div className="font-semibold text-gray-800">{t('arrivals.tot')}{arr.freight_amount || 0}</div>
                             {balanceFreight > 0 ? (
-                              <span className="text-rose-600 font-bold block">Due: ₹{balanceFreight}</span>
+                              <span className="text-rose-600 font-bold block">{t('arrivals.due')}{balanceFreight}</span>
                             ) : (
-                              <span className="text-emerald-600 font-bold block">Paid Full</span>
+                              <span className="text-emerald-600 font-bold block">{t('arrivals.paidFull')}</span>
                             )}
                           </td>
                           <td className="py-3 px-4 text-center">
@@ -1117,14 +1111,14 @@ export default function Arrivals() {
                                 : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                             }`}>
                               {isSoldOut ? <CheckCircle className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                              {isSoldOut ? 'Sold Out' : 'Active Yard'}
+                              {isSoldOut ? t('arrivals.soldOut') : t('arrivals.activeYard')}
                             </span>
                           </td>
                           <td className="py-3 px-4 text-right">
                             <button
                               onClick={() => setSelectedArrival(arr)}
                               className="p-1.5 hover:bg-gray-100 text-gray-500 hover:text-indigo-600 rounded-lg transition-colors cursor-pointer"
-                              title="Print Gate Inward Pass"
+                              title={t('arrivals.printGateInwardPass')}
                             >
                               <Printer className="w-4 h-4" />
                             </button>
@@ -1146,26 +1140,26 @@ export default function Arrivals() {
           <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-gray-200 overflow-hidden flex flex-col">
             <div className="p-6 space-y-4 print:p-0" id="gate-pass-print">
               <div className="text-center border-b pb-4">
-                <div className="text-xl font-black text-gray-900 tracking-wide uppercase">APMC GATE INWARD SLIP</div>
-                <div className="text-xs text-gray-500">Mandi Yard Consignment Clearance &amp; Bilti Voucher</div>
+                <div className="text-xl font-black text-gray-900 tracking-wide uppercase">{t('arrivals.apmcGateInwardSlip')}</div>
+                <div className="text-xs text-gray-500">{t('arrivals.mandiYardConsignmentClearanceBilti')}</div>
               </div>
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <div><span className="font-bold text-gray-500">Lot No:</span> <span className="font-mono font-black">{selectedArrival.lot_number}</span></div>
-                <div><span className="font-bold text-gray-500">Date:</span> {new Date(selectedArrival.arrival_date).toLocaleString('en-IN')}</div>
-                <div><span className="font-bold text-gray-500">Truck No:</span> <span className="font-bold">{selectedArrival.truck_no}</span></div>
-                <div><span className="font-bold text-gray-500">Driver:</span> {selectedArrival.driver_name || 'N/A'}</div>
-                <div><span className="font-bold text-gray-500">Farmer:</span> <span className="font-bold">{selectedArrival.farmer_name}</span></div>
-                <div><span className="font-bold text-gray-500">Origin:</span> {selectedArrival.source_location || 'N/A'}</div>
-                <div><span className="font-bold text-gray-500">Produce:</span> {selectedArrival.commodity_name}</div>
-                <div><span className="font-bold text-gray-500">Inward Bags:</span> <span className="font-bold">{selectedArrival.bags}</span></div>
-                <div><span className="font-bold text-gray-500">Arrival Rate:</span> <span className="font-bold text-emerald-700">{Number(selectedArrival.arrival_rate) > 0 ? `₹${selectedArrival.arrival_rate}/Nag` : t('Kachchi Arhat (Consignment)', 'कच्ची आढ़त')}</span></div>
-                <div><span className="font-bold text-gray-500">Inward Value:</span> <span className="font-bold text-emerald-700">{Number(selectedArrival.arrival_rate) > 0 ? `₹${(Number(selectedArrival.total_arrival_amount) || (Number(selectedArrival.arrival_rate) * Number(selectedArrival.bags))).toLocaleString()}` : 'N/A'}</span></div>
-                <div><span className="font-bold text-gray-500">Freight Total:</span> ₹{selectedArrival.freight_amount}</div>
-                <div><span className="font-bold text-gray-500">Advance Paid:</span> ₹{selectedArrival.advance_paid}</div>
+                <div><span className="font-bold text-gray-500">{t('arrivals.lotNo')}</span> <span className="font-mono font-black">{selectedArrival.lot_number}</span></div>
+                <div><span className="font-bold text-gray-500">{t('arrivals.date')}</span> {new Date(selectedArrival.arrival_date).toLocaleString('en-IN')}</div>
+                <div><span className="font-bold text-gray-500">{t('arrivals.truckNo')}</span> <span className="font-bold">{selectedArrival.truck_no}</span></div>
+                <div><span className="font-bold text-gray-500">{t('arrivals.driver')}</span> {selectedArrival.driver_name || 'N/A'}</div>
+                <div><span className="font-bold text-gray-500">{t('arrivals.farmer')}</span> <span className="font-bold">{selectedArrival.farmer_name}</span></div>
+                <div><span className="font-bold text-gray-500">{t('arrivals.origin')}</span> {selectedArrival.source_location || 'N/A'}</div>
+                <div><span className="font-bold text-gray-500">{t('arrivals.produce')}</span> {selectedArrival.commodity_name}</div>
+                <div><span className="font-bold text-gray-500">{t('arrivals.inwardBags')}</span> <span className="font-bold">{selectedArrival.bags}</span></div>
+                <div><span className="font-bold text-gray-500">{t('arrivals.arrivalRate2')}</span> <span className="font-bold text-emerald-700">{Number(selectedArrival.arrival_rate) > 0 ? t('arrivals.nag2', { arrival_rate: selectedArrival.arrival_rate }) : t('arrivals.kachchiArhatConsignment')}</span></div>
+                <div><span className="font-bold text-gray-500">{t('arrivals.inwardValue')}</span> <span className="font-bold text-emerald-700">{Number(selectedArrival.arrival_rate) > 0 ? `₹${(Number(selectedArrival.total_arrival_amount) || (Number(selectedArrival.arrival_rate) * Number(selectedArrival.bags))).toLocaleString()}` : 'N/A'}</span></div>
+                <div><span className="font-bold text-gray-500">{t('arrivals.freightTotal')}</span> ₹{selectedArrival.freight_amount}</div>
+                <div><span className="font-bold text-gray-500">{t('arrivals.advancePaid')}</span> ₹{selectedArrival.advance_paid}</div>
               </div>
               <div className="border-t pt-3 flex justify-between text-xs font-semibold text-gray-500">
-                <div>Driver Signature: ____________</div>
-                <div>Munshi / Arhatiya: ____________</div>
+                <div>{t('arrivals.driverSignature')}</div>
+                <div>{t('arrivals.munshiArhatiya')}</div>
               </div>
             </div>
             <div className="p-4 bg-gray-50 border-t flex justify-end gap-2 print:hidden">
@@ -1173,13 +1167,13 @@ export default function Arrivals() {
                 onClick={() => window.print()}
                 className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-bold"
               >
-                <Printer className="w-4 h-4" /> Print Gate Slip
+                <Printer className="w-4 h-4" /> {t('arrivals.printGateSlip')}
               </button>
               <button
                 onClick={() => setSelectedArrival(null)}
                 className="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg text-xs font-bold"
               >
-                Close
+                {t('common.close')}
               </button>
             </div>
           </div>

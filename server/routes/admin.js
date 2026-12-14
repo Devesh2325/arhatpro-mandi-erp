@@ -126,6 +126,27 @@ router.get('/requests', async (req, res) => {
   }
 });
 
+// 6b. Demo requests submitted from the landing page
+router.get('/leads', async (req, res) => {
+  try {
+    const list = await query(`SELECT id, name, phone, mandi_name, business_type, message, language, status, created_at FROM demo_leads ORDER BY created_at DESC LIMIT 200`);
+    res.json(list);
+  } catch (err) {
+    return sendSafeError(res, err, 'Could not fetch demo requests.');
+  }
+});
+
+router.put('/leads/:id', async (req, res) => {
+  try {
+    const status = ['New', 'Contacted', 'Closed'].includes(req.body?.status) ? req.body.status : null;
+    if (!status) return res.status(400).json({ error: 'Invalid status.' });
+    await run(`UPDATE demo_leads SET status = ? WHERE id = ?`, [status, req.params.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    return sendSafeError(res, err, 'Could not update demo request.');
+  }
+});
+
 // 7. Approve Access Request
 router.post('/requests/:id/approve', async (req, res) => {
   try {

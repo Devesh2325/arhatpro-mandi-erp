@@ -5,13 +5,11 @@ import { Check, Sparkles, Sliders, ArrowRight, ShieldCheck, HelpCircle } from 'l
 
 export default function OnboardingModal({ isOpen, onClose }) {
   const { workspaceConfig, updateWorkspaceConfig, businessPresets, activeTenant } = useTenant();
-  const { t, isHindi } = useLanguage();
+  const { t } = useLanguage();
   
   const [selectedCategory, setSelectedCategory] = useState('fruit_vegetable');
   const [customConfig, setCustomConfig] = useState({
     businessCategory: 'fruit_vegetable',
-    businessTitle: 'Fruit & Vegetable APMC Mandi Agent',
-    businessTitleHi: 'फल व सब्जी मंडी आढ़ती (APMC)',
     icon: '🍎',
     showCrates: true,
     showChambers: false,
@@ -52,7 +50,7 @@ export default function OnboardingModal({ isOpen, onClose }) {
       await updateWorkspaceConfig(customConfig, selectedCategory);
       if (onClose) onClose();
     } catch (err) {
-      alert('Error saving configuration: ' + err.message);
+      alert(t('onboarding.errorSavingConfig', { error: err.message }));
     } finally {
       setSaving(false);
     }
@@ -70,10 +68,10 @@ export default function OnboardingModal({ isOpen, onClose }) {
             </span>
             <div>
               <h2 className="text-xl md:text-2xl font-bold tracking-tight">
-                {t('Select Your Mandi Business Type', 'व्यापार श्रेणी चुनें')}
+                {t('onboarding.selectMandiBusinessType')}
               </h2>
               <p className="text-emerald-100 text-xs md:text-sm mt-0.5">
-                {t('Screens & fields will be personalized to your business flow. Irrelevant options will be hidden to prevent confusion.', 'आपके व्यापार के अनुसार स्क्रीन व फील्ड सेट होंगे। अनावश्यक विकल्प छुपा दिए जाएंगे।')}
+                {t('onboarding.screensFieldsWillPersonalizedBusiness')}
               </p>
             </div>
           </div>
@@ -81,7 +79,7 @@ export default function OnboardingModal({ isOpen, onClose }) {
             <button
               onClick={onClose}
               className="absolute top-5 right-5 text-white/70 hover:text-white p-1 rounded-lg hover:bg-white/10 text-xl font-bold cursor-pointer"
-              title="Close"
+              title={t('common.close')}
             >
               ✕
             </button>
@@ -96,9 +94,9 @@ export default function OnboardingModal({ isOpen, onClose }) {
             <div className="flex items-center justify-between mb-3">
               <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
                 <span className="w-5 h-5 bg-emerald-600 text-white rounded-full flex items-center justify-center text-[10px]">1</span>
-                {t('Choose your Primary Business Model', 'अपना व्यापार मॉडल चुनें')}
+                {t('onboarding.choosePrimaryBusinessModel')}
               </label>
-              <span className="text-xs text-slate-500 font-medium">Click to select preset</span>
+              <span className="text-xs text-slate-500 font-medium">{t('onboarding.clickSelectPreset')}</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -124,35 +122,34 @@ export default function OnboardingModal({ isOpen, onClose }) {
                       <div className="flex items-center gap-2.5 mb-1.5">
                         <span className="text-2xl">{preset.icon}</span>
                         <div>
-                          <h4 className="font-bold text-slate-800 text-sm leading-tight">{preset.name}</h4>
-                          <span className="text-[11px] text-emerald-800 font-semibold">{preset.nameHi}</span>
+                          <h4 className="font-bold text-slate-800 text-sm leading-tight">{t(`business.${preset.id}.name`)}</h4>
                         </div>
                       </div>
 
                       <p className="text-xs text-slate-600 mt-2 line-clamp-2">
-                        {preset.desc}
+                        {t(`business.${preset.id}.desc`)}
                       </p>
                     </div>
 
                     <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap gap-1">
                       {preset.config.showCrates && (
                         <span className="text-[10px] px-2 py-0.5 bg-amber-100 text-amber-800 rounded font-medium">
-                          📦 Crates
+                          {t('onboarding.crates')}
                         </span>
                       )}
                       {preset.config.showChambers && (
                         <span className="text-[10px] px-2 py-0.5 bg-blue-100 text-blue-800 rounded font-medium">
-                          ❄️ Chambers
+                          {t('onboarding.chambers')}
                         </span>
                       )}
                       {preset.config.showDriverFreight && (
                         <span className="text-[10px] px-2 py-0.5 bg-indigo-100 text-indigo-800 rounded font-medium">
-                          🚚 Freight
+                          {t('onboarding.freight')}
                         </span>
                       )}
                       {!preset.config.showCrates && !preset.config.showChambers && (
                         <span className="text-[10px] px-2 py-0.5 bg-slate-100 text-slate-700 rounded font-medium">
-                          ⚡ Clean / Fast
+                          {t('onboarding.cleanFast')}
                         </span>
                       )}
                     </div>
@@ -168,7 +165,7 @@ export default function OnboardingModal({ isOpen, onClose }) {
               <div className="flex items-center gap-2">
                 <span className="w-5 h-5 bg-emerald-600 text-white rounded-full flex items-center justify-center text-[10px] font-bold">2</span>
                 <h3 className="font-bold text-slate-800 text-sm">
-                  Active Features & Screen Simplification Preview
+                  {t('onboarding.activeFeaturesScreenSimplificationPreview')}
                 </h3>
               </div>
               <button
@@ -177,7 +174,7 @@ export default function OnboardingModal({ isOpen, onClose }) {
                 className="text-xs text-emerald-700 font-bold hover:text-emerald-800 flex items-center gap-1.5"
               >
                 <Sliders className="w-3.5 h-3.5" />
-                {showAdvanced ? t('Hide Customizer', 'कस्टमाइज़र छुपाएं') : t('Customize Options', 'कस्टमाइज़ करें')}
+                {showAdvanced ? t('onboarding.hideCustomizer') : t('onboarding.customizeOptions')}
               </button>
             </div>
 
@@ -185,37 +182,37 @@ export default function OnboardingModal({ isOpen, onClose }) {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
               <div className={`p-3 rounded-lg border ${customConfig.showCrates ? 'border-emerald-300 bg-emerald-50/50 text-emerald-900' : 'border-slate-200 bg-slate-50 text-slate-400 opacity-60'}`}>
                 <div className="font-bold flex items-center gap-1.5">
-                  <span>📦</span> Crate Ledger
+                  <span>📦</span> {t('onboarding.crateLedger')}
                 </div>
                 <div className="text-[11px] mt-0.5 font-medium">
-                  {customConfig.showCrates ? '✓ Visible in Inward & BahiKhata' : '✕ Hidden to avoid confusion'}
+                  {customConfig.showCrates ? t('onboarding.visibleInwardBahikhata') : t('onboarding.hiddenAvoidConfusion')}
                 </div>
               </div>
 
               <div className={`p-3 rounded-lg border ${customConfig.showChambers ? 'border-emerald-300 bg-emerald-50/50 text-emerald-900' : 'border-slate-200 bg-slate-50 text-slate-400 opacity-60'}`}>
                 <div className="font-bold flex items-center gap-1.5">
-                  <span>❄️</span> Ripening Chambers
+                  <span>❄️</span> {t('onboarding.ripeningChambers')}
                 </div>
                 <div className="text-[11px] mt-0.5 font-medium">
-                  {customConfig.showChambers ? '✓ Chamber storage active' : '✕ Hidden (Direct trade only)'}
+                  {customConfig.showChambers ? t('onboarding.chamberStorageActive') : t('onboarding.hiddenDirectTradeOnly')}
                 </div>
               </div>
 
               <div className={`p-3 rounded-lg border ${customConfig.showDriverFreight ? 'border-emerald-300 bg-emerald-50/50 text-emerald-900' : 'border-slate-200 bg-slate-50 text-slate-400 opacity-60'}`}>
                 <div className="font-bold flex items-center gap-1.5">
-                  <span>🚚</span> Driver Freight Head
+                  <span>🚚</span> {t('onboarding.driverFreightHead')}
                 </div>
                 <div className="text-[11px] mt-0.5 font-medium">
-                  {customConfig.showDriverFreight ? '✓ Driver advance & ledger' : '✕ Hidden in entry forms'}
+                  {customConfig.showDriverFreight ? t('onboarding.driverAdvanceLedger') : t('onboarding.hiddenEntryForms')}
                 </div>
               </div>
 
               <div className={`p-3 rounded-lg border ${customConfig.showAgent ? 'border-emerald-300 bg-emerald-50/50 text-emerald-900' : 'border-slate-200 bg-slate-50 text-slate-400 opacity-60'}`}>
                 <div className="font-bold flex items-center gap-1.5">
-                  <span>🤝</span> Broker / Agent
+                  <span>🤝</span> {t('onboarding.brokerAgent')}
                 </div>
                 <div className="text-[11px] mt-0.5 font-medium">
-                  {customConfig.showAgent ? '✓ Agent commission active' : '✕ Hidden (Direct farmer)'}
+                  {customConfig.showAgent ? t('onboarding.agentCommissionActive') : t('onboarding.hiddenDirectFarmer')}
                 </div>
               </div>
             </div>
@@ -224,7 +221,7 @@ export default function OnboardingModal({ isOpen, onClose }) {
             {showAdvanced && (
               <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-in">
                 <div className="space-y-2.5">
-                  <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Field Toggles:</h4>
+                  <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">{t('onboarding.fieldToggles')}</h4>
                   
                   <label className="flex items-center gap-3 p-2 bg-slate-50 rounded-lg cursor-pointer hover:bg-slate-100">
                     <input
@@ -234,8 +231,8 @@ export default function OnboardingModal({ isOpen, onClose }) {
                       className="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500"
                     />
                     <div className="text-xs">
-                      <span className="font-bold text-slate-800">{t('Track Plastic Crates', 'क्रेट हिसाब')}</span>
-                      <p className="text-slate-500 text-[11px]">{t('Enables Crate in/out and buyer/farmer crate balances', 'क्रेट आवक/जावक और पार्टी क्रेट बैलेंस सक्षम करता है')}</p>
+                      <span className="font-bold text-slate-800">{t('onboarding.trackPlasticCrates')}</span>
+                      <p className="text-slate-500 text-[11px]">{t('onboarding.enablesCrateOutBuyerFarmer')}</p>
                     </div>
                   </label>
 
@@ -247,8 +244,8 @@ export default function OnboardingModal({ isOpen, onClose }) {
                       className="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500"
                     />
                     <div className="text-xs">
-                      <span className="font-bold text-slate-800">{t('Ripening Chamber / Cold Storage', 'चैंबर स्टोरेज')}</span>
-                      <p className="text-slate-500 text-[11px]">{t('Enables stock storage in chambers before final sale', 'बिक्री से पहले चैंबर में स्टॉक स्टोरेज सक्षम करता है')}</p>
+                      <span className="font-bold text-slate-800">{t('onboarding.ripeningChamberColdStorage')}</span>
+                      <p className="text-slate-500 text-[11px]">{t('onboarding.enablesStockStorageChambersBefore')}</p>
                     </div>
                   </label>
 
@@ -260,8 +257,8 @@ export default function OnboardingModal({ isOpen, onClose }) {
                       className="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500"
                     />
                     <div className="text-xs">
-                      <span className="font-bold text-slate-800">{t('Driver & Transporter Freight', 'चालक व भाड़ा')}</span>
-                      <p className="text-slate-500 text-[11px]">{t('Enables vehicle freight advance, driver balance, and driver ledger', 'गाड़ी भाड़ा पेशगी, चालक शेष और चालक खाता सक्षम करता है')}</p>
+                      <span className="font-bold text-slate-800">{t('onboarding.driverTransporterFreight')}</span>
+                      <p className="text-slate-500 text-[11px]">{t('onboarding.enablesVehicleFreightAdvanceDriver')}</p>
                     </div>
                   </label>
 
@@ -273,44 +270,44 @@ export default function OnboardingModal({ isOpen, onClose }) {
                       className="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500"
                     />
                     <div className="text-xs">
-                      <span className="font-bold text-slate-800">{t('Agent / Broker Selection', 'दलाल / एजेंट')}</span>
-                      <p className="text-slate-500 text-[11px]">{t('Allows assigning third-party commission agents', 'दलाल या एजेंट जोड़ने की सुविधा देता है')}</p>
+                      <span className="font-bold text-slate-800">{t('onboarding.agentBrokerSelection')}</span>
+                      <p className="text-slate-500 text-[11px]">{t('onboarding.allowsAssigningThirdPartyCommission')}</p>
                     </div>
                   </label>
                 </div>
 
                 <div className="space-y-3">
-                  <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">{t('Defaults & Units:', 'डिफ़ॉल्ट व इकाई:')}</h4>
+                  <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">{t('onboarding.defaultsUnits')}</h4>
                   
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      {t('Default Unit:', 'मुख्य इकाई:')}
+                      {t('onboarding.defaultUnit')}
                     </label>
                     <select
                       value={customConfig.defaultUnit || 'Box (20kg)'}
                       onChange={(e) => setCustomConfig(prev => ({ ...prev, defaultUnit: e.target.value }))}
                       className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     >
-                      <option value="Banana Crate (15kg)">{t('Banana Crate (15kg)', 'केला क्रेट (15kg)')}</option>
-                      <option value="Sack (50kg)">{t('Sack / Bora (50kg)', 'बोरी (50kg)')}</option>
-                      <option value="Quintal (100kg)">{t('Quintal (100kg)', 'क्विंटल (100kg)')}</option>
-                      <option value="Box (20kg)">{t('Box (20kg)', 'पेटी / बॉक्स (20kg)')}</option>
-                      <option value="Kg">{t('Kilogram (Kg)', 'किलो (Kg)')}</option>
+                      <option value="Banana Crate (15kg)">{t('onboarding.bananaCrate15kg')}</option>
+                      <option value="Sack (50kg)">{t('onboarding.sackBora50kg')}</option>
+                      <option value="Quintal (100kg)">{t('onboarding.quintal100kg')}</option>
+                      <option value="Box (20kg)">{t('onboarding.box20kg')}</option>
+                      <option value="Kg">{t('onboarding.kilogramKg')}</option>
                     </select>
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      {t('Primary Entry Flow:', 'मुख्य एंट्री पेज:')}
+                      {t('onboarding.primaryEntryFlow')}
                     </label>
                     <select
                       value={customConfig.primaryFlow || 'quick-trade'}
                       onChange={(e) => setCustomConfig(prev => ({ ...prev, primaryFlow: e.target.value }))}
                       className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     >
-                      <option value="quick-trade">Quick Trade (One-Page Fast Inward + Direct Sale)</option>
-                      <option value="arrivals">Inward Consignments (Storage / Chamber Inward First)</option>
-                      <option value="dashboard">Dashboard (Business Overview First)</option>
+                      <option value="quick-trade">{t('onboarding.quickTradeOnePageFast')}</option>
+                      <option value="arrivals">{t('onboarding.inwardConsignmentsStorageChamberInward')}</option>
+                      <option value="dashboard">{t('onboarding.dashboardBusinessOverviewFirst')}</option>
                     </select>
                   </div>
                 </div>
@@ -323,7 +320,7 @@ export default function OnboardingModal({ isOpen, onClose }) {
         <div className="p-4 px-6 bg-white border-t border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs text-slate-500">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span>You can change or fine-tune this anytime from <b>Admin Configuration</b>.</span>
+            <span>{t('onboarding.youCanChangeFineTune')} <b>{t('common.settings')}</b>.</span>
           </div>
 
           <div className="flex items-center gap-3">
@@ -333,7 +330,7 @@ export default function OnboardingModal({ isOpen, onClose }) {
                 onClick={onClose}
                 className="px-4 py-2 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold hover:bg-slate-50 transition cursor-pointer"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
             )}
 
@@ -343,9 +340,9 @@ export default function OnboardingModal({ isOpen, onClose }) {
               disabled={saving}
               className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-700/20 transition-all disabled:opacity-50"
             >
-              {saving ? 'Saving...' : (
+              {saving ? t('common.saving') : (
                 <>
-                  <span>Apply & Personalize My Screens</span>
+                  <span>{t('onboarding.applyPersonalizeMyScreens')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}

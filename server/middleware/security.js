@@ -150,6 +150,14 @@ const signupLimiter = rateLimit({
   message: { error: 'Too many account creation attempts from this IP. Please try again later.' }
 });
 
+const leadLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many requests from this IP. Please try again later.' }
+});
+
 module.exports = {
   sanitizeString,
   sanitizeValue,
@@ -159,5 +167,6 @@ module.exports = {
   buildCorsOptions,
   apiLimiter,
   authLimiter,
-  signupLimiter
+  signupLimiter,
+  leadLimiter
 };

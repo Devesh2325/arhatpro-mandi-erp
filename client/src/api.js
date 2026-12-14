@@ -1,3 +1,5 @@
+import { CASH_ACCOUNT } from './constants/accounts';
+
 const BASE_URL = '/api';
 
 export async function apiRequest(endpoint, method = 'GET', body = null) {
@@ -238,7 +240,8 @@ export const API = {
     entryDate: data.entry_date || data.entryDate || data.date,
     buyerCratesIssued: data.buyer_crates_issued || data.buyerCratesIssued || 0,
     buyerCratesReturned: data.buyer_crates_returned || data.buyerCratesReturned || 0,
-    storageLocation: data.storage_location || data.storageLocation || ''
+    storageLocation: data.storage_location || data.storageLocation || '',
+    damiPct: data.brokerage_rate ?? data.damiPct
   }),
   quickTrade: (data) => apiRequest('/trade/quick-trade', 'POST', data),
 
@@ -279,7 +282,7 @@ export const API = {
   setOpeningCash: (amount) => apiRequest('/ledger/opening-cash', 'POST', { amount }),
   createCashEntry: (data) => apiRequest('/ledger/cashbook', 'POST', {
     type: data.entry_type === 'cash_in' ? 'JAMA' : 'KHARCH',
-    title: data.description || 'Counter Cash Entry',
+    title: data.description || 'Counter Cash Entry', // i18n-ignore — default ledger narration saved to the DB
     amount: data.amount
   }),
   getJournal: () => apiRequest('/ledger/journal'),
@@ -288,7 +291,7 @@ export const API = {
     const dr = (data.entries || []).find(e => e.debit_amount > 0);
     const cr = (data.entries || []).find(e => e.credit_amount > 0);
     return apiRequest('/ledger/journal', 'POST', {
-      debitAccount: data.debitAccount || (dr ? (dr.account_name || dr.account_id || `Account #${dr.account_id}`) : 'Cash in Hand (रोकड़ बही)'),
+      debitAccount: data.debitAccount || (dr ? (dr.account_name || dr.account_id || `Account #${dr.account_id}`) : CASH_ACCOUNT),
       creditAccount: data.creditAccount || (cr ? (cr.account_name || cr.account_id || `Account #${cr.account_id}`) : 'Bank / Online Account'),
       debitAmount: data.debitAmount !== undefined ? data.debitAmount : (dr ? dr.debit_amount : 0),
       creditAmount: data.creditAmount !== undefined ? data.creditAmount : (cr ? cr.credit_amount : 0),
@@ -348,12 +351,18 @@ export const API = {
     return { requests: Array.isArray(data) ? data : [] };
   },
   getRequests: () => apiRequest('/admin/requests'),
+  getAdminLeads: async () => {
+    const data = await apiRequest('/admin/leads');
+    return Array.isArray(data) ? data : [];
+  },
+  updateLeadStatus: (id, status) => apiRequest(`/admin/leads/${id}`, 'PUT', { status }),
+  submitDemoRequest: (lead) => apiRequest('/leads', 'POST', lead),
   approveRequest: (id) => apiRequest(`/admin/requests/${id}/approve`, 'POST'),
   resolveAdminRequest: (id, status) => {
     if (status === 'approved') {
       return apiRequest(`/admin/requests/${id}/approve`, 'POST');
     }
-    return Promise.resolve({ message: 'Request updated' });
+    return Promise.resolve({ status });
   }
 };
 

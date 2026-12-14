@@ -58,7 +58,7 @@ export function AuthProvider({ children }) {
     const res = await API.startImpersonation(targetTenantId);
     localStorage.setItem('mandi_jwt_token', res.token);
     setIsImpersonating(true);
-    setAuditedFirmName(res.targetTenant?.firm_name || 'Audited Agency');
+    setAuditedFirmName(res.targetTenant?.firm_name || '');
     return res;
   };
 

@@ -1,29 +1,27 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { API } from '../api';
 import { useAuth } from './AuthContext';
+import { useLanguage } from './LanguageContext';
 
 const TenantContext = createContext(null);
 
+// Display names live in i18n under themes.<id>.
 export const THEME_PRESETS = [
-  { id: 'emerald', name: 'Emerald Green (Azadpur Standard)', value: '#15803d', dark: '#14532d', light: '#dcfce7' },
-  { id: 'navy', name: 'Royal Navy Blue (Grain Market)', value: '#1e3a8a', dark: '#172554', light: '#dbeafe' },
-  { id: 'maroon', name: 'Kashmiri Maroon (Apple Market)', value: '#881337', dark: '#4c0519', light: '#ffe4e6' },
-  { id: 'purple', name: 'Imperial Purple (Vegetable Yard)', value: '#6b21a8', dark: '#3b0764', light: '#f3e8ff' },
-  { id: 'amber', name: 'Golden Amber (Onion/Potato Yard)', value: '#b45309', dark: '#78350f', light: '#fef3c7' },
-  { id: 'slate', name: 'Corporate Slate (Corporate Mandi)', value: '#334155', dark: '#0f172a', light: '#f1f5f9' }
+  { id: 'emerald', value: '#15803d', dark: '#14532d', light: '#dcfce7' },
+  { id: 'navy', value: '#1e3a8a', dark: '#172554', light: '#dbeafe' },
+  { id: 'maroon', value: '#881337', dark: '#4c0519', light: '#ffe4e6' },
+  { id: 'purple', value: '#6b21a8', dark: '#3b0764', light: '#f3e8ff' },
+  { id: 'amber', value: '#b45309', dark: '#78350f', light: '#fef3c7' },
+  { id: 'slate', value: '#334155', dark: '#0f172a', light: '#f1f5f9' }
 ];
 
+// Display text (name, title, description) lives in i18n under business.<id>.
 export const BUSINESS_PRESETS = [
   {
     id: 'banana_store',
-    name: 'Banana Store & Ripening Chamber',
-    nameHi: 'केला स्टोर व राइपनिंग चैंबर',
     icon: '🍌',
-    desc: 'Ripening chambers, daily crate in/out, driver freight advances, multi-buyer direct & cold store sale.',
     config: {
       businessCategory: 'banana_store',
-      businessTitle: 'Banana Store & Ripening Chamber',
-      businessTitleHi: 'केला स्टोर व राइपनिंग चैंबर',
       icon: '🍌',
       showCrates: true,
       showChambers: true,
@@ -35,14 +33,9 @@ export const BUSINESS_PRESETS = [
   },
   {
     id: 'cold_storage',
-    name: 'Potato / Apple Cold Storage',
-    nameHi: 'आलू / सेब कोल्ड स्टोरेज',
     icon: '❄️',
-    desc: 'Bora/sack inward consignments, chamber lot tracking, cold store storage, driver transport.',
     config: {
       businessCategory: 'cold_storage',
-      businessTitle: 'Cold Storage & Warehousing',
-      businessTitleHi: 'कोल्ड स्टोरेज व वेयरहाउसिंग',
       icon: '❄️',
       showCrates: true,
       showChambers: true,
@@ -54,33 +47,23 @@ export const BUSINESS_PRESETS = [
   },
   {
     id: 'grain_mandi',
-    name: 'Grain / Anaj Mandi Commission Agent',
-    nameHi: 'अनाज / गल्ला मंडी आढ़त',
     icon: '🌾',
-    desc: 'Wheat, paddy, pulses, quintal weighbridge, kisan auction, agent brokerage. No crates/chambers.',
     config: {
       businessCategory: 'grain_mandi',
-      businessTitle: 'Grain / Anaj Mandi Commission Agent',
-      businessTitleHi: 'अनाज / गल्ला मंडी आढ़त',
       icon: '🌾',
       showCrates: false,
       showChambers: false,
       showDriverFreight: true,
       showAgent: true,
       primaryFlow: 'quick-trade',
-      defaultUnit: 'Quintal (क्विंटल)'
+      defaultUnit: 'Quintal (100kg)'
     }
   },
   {
     id: 'fruit_vegetable',
-    name: 'Fruit & Vegetable APMC Mandi Agent',
-    nameHi: 'फल व सब्जी मंडी आढ़ती (APMC)',
     icon: '🍎',
-    desc: 'Fast spot auctions, tomato/apple crates, buyer lot distributions, APMC fees & deductions.',
     config: {
       businessCategory: 'fruit_vegetable',
-      businessTitle: 'Fruit & Vegetable APMC Mandi Agent',
-      businessTitleHi: 'फल व सब्जी मंडी आढ़ती (APMC)',
       icon: '🍎',
       showCrates: true,
       showChambers: false,
@@ -92,14 +75,9 @@ export const BUSINESS_PRESETS = [
   },
   {
     id: 'general_wholesale',
-    name: 'General Wholesale & Trading',
-    nameHi: 'सामान्य थोक व व्यापार',
     icon: '📦',
-    desc: 'Simple direct buying and selling with party khata. Minimal fields to avoid confusion.',
     config: {
       businessCategory: 'general_wholesale',
-      businessTitle: 'General Wholesale & Trading',
-      businessTitleHi: 'सामान्य थोक व व्यापार',
       icon: '📦',
       showCrates: false,
       showChambers: false,
@@ -113,6 +91,7 @@ export const BUSINESS_PRESETS = [
 
 export function TenantProvider({ children }) {
   const { user, isImpersonating, startImpersonation: authStartImpersonation } = useAuth();
+  const { t, localize } = useLanguage();
   const [tenants, setTenants] = useState([]);
   const [activeTenant, setActiveTenant] = useState(null);
   const [loadingTenants, setLoadingTenants] = useState(false);
@@ -202,6 +181,15 @@ export function TenantProvider({ children }) {
     return defaultConfig;
   }, [activeTenant]);
 
+  // Translated title of a business category. Older tenants may have a custom title saved
+  // in workspace_config (businessTitle / businessTitleHi); those are user data.
+  const businessTitle = (config) => {
+    const category = config?.businessCategory;
+    if (category && BUSINESS_PRESETS.some(p => p.id === category)) return t(`business.${category}.title`);
+    return localize(config?.businessTitle, config?.businessTitleHi) || t('common.mandiMode');
+  };
+  const workspaceTitle = businessTitle(workspaceConfig);
+
   const switchTenant = (tenantId) => {
     const target = tenants.find(t => t.id === tenantId);
     if (target) {
@@ -274,6 +262,8 @@ export function TenantProvider({ children }) {
       activeTenant,
       currentTenant: activeTenant,
       workspaceConfig,
+      workspaceTitle,
+      businessTitle,
       updateWorkspaceConfig,
       isOnboardingModalOpen,
       setIsOnboardingModalOpen,
@@ -300,6 +290,8 @@ export function useTenant() {
       activeTenant: null,
       currentTenant: null,
       workspaceConfig: BUSINESS_PRESETS[3].config,
+      workspaceTitle: '',
+      businessTitle: () => '',
       updateWorkspaceConfig: async () => {},
       isOnboardingModalOpen: false,
       setIsOnboardingModalOpen: () => {},

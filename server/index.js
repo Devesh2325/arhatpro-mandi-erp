@@ -110,12 +110,14 @@ const tenantRoutes = require('./routes/tenants');
 const tradeRoutes = require('./routes/trade');
 const ledgerRoutes = require('./routes/ledger');
 const adminRoutes = require('./routes/admin');
+const leadRoutes = require('./routes/leads');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/tenants', tenantRoutes);
 app.use('/api/trade', tradeRoutes);
 app.use('/api/ledger', ledgerRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/leads', leadRoutes);
 
 // Health Check (no internal infra details exposed)
 const healthHandler = (req, res) => {

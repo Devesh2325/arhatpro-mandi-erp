@@ -74,9 +74,80 @@ async function ensureSchema() {
   return initSchema();
 }
 
+// ───────────── Transactions ─────────────
+// withTransaction(fn) runs fn so that every query/queryOne/run inside it (including in
+// helpers it calls) uses one transaction: all writes commit together or none do.
+const { AsyncLocalStorage } = require('async_hooks');
+const txStorage = new AsyncLocalStorage();
+
+// SQLite has a single connection, so transactions are queued, and work outside a
+// transaction waits until the running one finishes instead of joining it by accident.
+let sqliteTxTail = Promise.resolve();
+
+function sqliteExec(sql) {
+  return new Promise((resolve, reject) => {
+    sqliteDb.run(sql, [], (err) => (err ? reject(err) : resolve()));
+  });
+}
+
+async function withTransaction(fn) {
+  await ensureSchema();
+  const current = txStorage.getStore();
+  if (current) return fn(); // already inside a transaction: join it
+
+  if (isPostgres && pgPool) {
+    const client = await pgPool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await txStorage.run({ pgClient: client }, fn);
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      try { await client.query('ROLLBACK'); } catch { /* connection already broken */ }
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  if (!sqliteDb && !initSqlite()) throw new Error('Database unavailable.');
+  const previous = sqliteTxTail;
+  let release;
+  sqliteTxTail = new Promise((resolve) => { release = resolve; });
+  await previous;
+  try {
+    await sqliteExec('BEGIN IMMEDIATE');
+    try {
+      const result = await txStorage.run({ sqlite: true }, fn);
+      await sqliteExec('COMMIT');
+      return result;
+    } catch (err) {
+      try { await sqliteExec('ROLLBACK'); } catch { /* nothing to roll back */ }
+      throw err;
+    }
+  } finally {
+    release();
+  }
+}
+
+// Wait for a running SQLite transaction before using the shared connection outside it.
+async function waitForSqliteTx() {
+  if (!txStorage.getStore()) await sqliteTxTail;
+}
+
+function txPgClient() {
+  const store = txStorage.getStore();
+  return store && store.pgClient ? store.pgClient : null;
+}
+
 // Promisified query helper (SELECT)
 async function query(sql, params = []) {
   await ensureSchema();
+  const txClient = txPgClient();
+  if (txClient) {
+    const res = await txClient.query(toPgSql(sql), params);
+    return res.rows;
+  }
   if (isPostgres && pgPool) {
     try {
       const res = await pgPool.query(toPgSql(sql), params);
@@ -99,6 +170,7 @@ async function query(sql, params = []) {
       throw new Error('Database unavailable.');
     }
   }
+  await waitForSqliteTx();
   return new Promise((resolve, reject) => {
     sqliteDb.all(sql, params, (err, rows) => {
       if (err) reject(err);
@@ -110,6 +182,11 @@ async function query(sql, params = []) {
 // Promisified single row query helper (SELECT LIMIT 1)
 async function queryOne(sql, params = []) {
   await ensureSchema();
+  const txClient = txPgClient();
+  if (txClient) {
+    const res = await txClient.query(toPgSql(sql), params);
+    return res.rows[0] || null;
+  }
   if (isPostgres && pgPool) {
     try {
       const res = await pgPool.query(toPgSql(sql), params);
@@ -132,6 +209,7 @@ async function queryOne(sql, params = []) {
       throw new Error('Database unavailable.');
     }
   }
+  await waitForSqliteTx();
   return new Promise((resolve, reject) => {
     sqliteDb.get(sql, params, (err, row) => {
       if (err) reject(err);
@@ -142,6 +220,11 @@ async function queryOne(sql, params = []) {
 
 // Promisified run helper (INSERT, UPDATE, DELETE)
 async function run(sql, params = []) {
+  const txClient = txPgClient();
+  if (txClient) {
+    const res = await txClient.query(toPgSql(normalizeDdl(sql).trim()), params);
+    return { lastID: null, changes: res.rowCount };
+  }
   if (isPostgres && pgPool) {
     const cleanSql = normalizeDdl(sql).trim();
     if (!cleanSql || cleanSql.toUpperCase().startsWith('PRAGMA')) {
@@ -168,6 +251,7 @@ async function run(sql, params = []) {
       throw new Error('Database unavailable.');
     }
   }
+  await waitForSqliteTx();
   return new Promise((resolve, reject) => {
     sqliteDb.run(sql, params, function(err) {
       if (err) reject(err);
@@ -501,6 +585,22 @@ async function initSchema() {
     );
   `);
 
+  // 17. Demo / onboarding requests from the public landing page
+  await run(`
+    CREATE TABLE IF NOT EXISTS demo_leads (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      mandi_name TEXT,
+      business_type TEXT,
+      message TEXT,
+      language TEXT,
+      status TEXT DEFAULT 'New',
+      ip_address TEXT,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
   // Safe migrations for table extensions
   const safeAlter = async (table, columnDef) => {
     try {
@@ -520,6 +620,15 @@ async function initSchema() {
   await safeAlter('tenants', "business_type TEXT DEFAULT 'fruit_vegetable'");
   await safeAlter('tenants', 'workspace_config TEXT');
   await safeAlter('tenants', 'onboarding_completed INTEGER DEFAULT 1');
+  // Statutory rates & charges (see utils/rates.js for how they are used)
+  await safeAlter('tenants', 'buyer_dami_pct REAL DEFAULT 2');
+  await safeAlter('tenants', 'market_fee_pct REAL DEFAULT 1');
+  await safeAlter('tenants', 'rdf_pct REAL DEFAULT 1');
+  await safeAlter('tenants', 'loading_palledari_per_unit REAL DEFAULT 2');
+  await safeAlter('tenants', 'interest_rate_annual REAL DEFAULT 18');
+  await safeAlter('tenants', 'credit_days INTEGER DEFAULT 15');
+  // Dami % actually charged on each sale (so later rate changes do not rewrite old bills)
+  await safeAlter('split_sales', 'dami_pct REAL');
   await safeAlter('parties', 'bank_name TEXT');
   await safeAlter('parties', 'account_no TEXT');
   await safeAlter('parties', 'ifsc TEXT');
@@ -769,6 +878,7 @@ module.exports = {
   query,
   queryOne,
   run,
+  withTransaction,
   initSchema,
   auditLog
 };

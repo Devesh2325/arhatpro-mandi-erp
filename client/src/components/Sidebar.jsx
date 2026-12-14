@@ -16,8 +16,8 @@ import {
 
 export default function Sidebar({ activeTab, setActiveTab }) {
   const { user, isImpersonating, logout } = useAuth();
-  const { tenants, activeTenant, currentTenant, switchTenant, workspaceConfig, setIsOnboardingModalOpen } = useTenant();
-  const { t, isHindi } = useLanguage();
+  const { tenants, activeTenant, currentTenant, switchTenant, workspaceConfig, workspaceTitle, setIsOnboardingModalOpen } = useTenant();
+  const { t } = useLanguage();
   const tenant = currentTenant || activeTenant;
 
   const subPlan = tenant?.plan || 'Monthly';
@@ -30,13 +30,13 @@ export default function Sidebar({ activeTab, setActiveTab }) {
   };
 
   const navItems = [
-    { id: 'dashboard', label: t('dashboard'), icon: LayoutDashboard, shortcut: 'F1' },
-    { id: 'quick-trade', label: t('quick_trade'), icon: Zap, shortcut: 'F2' },
-    { id: 'arrivals', label: t('arrivals'), icon: Truck, shortcut: 'F3' },
-    { id: 'sales', label: t('sales'), icon: Tag, shortcut: 'F4' },
-    { id: 'bahi-khata', label: t('bahi_khata'), icon: BookOpen, shortcut: 'F5' },
-    { id: 'reports', label: t('reports'), icon: FileText, shortcut: 'F6' },
-    { id: 'settings', label: t('settings'), icon: Settings, shortcut: 'F9' }
+    { id: 'dashboard', label: t('common.dashboard'), icon: LayoutDashboard, shortcut: 'F1' },
+    { id: 'quick-trade', label: t('common.quick_trade'), icon: Zap, shortcut: 'F2' },
+    { id: 'arrivals', label: t('common.arrivals'), icon: Truck, shortcut: 'F3' },
+    { id: 'sales', label: t('common.sales'), icon: Tag, shortcut: 'F4' },
+    { id: 'bahi-khata', label: t('common.bahi_khata'), icon: BookOpen, shortcut: 'F5' },
+    { id: 'reports', label: t('common.reports'), icon: FileText, shortcut: 'F6' },
+    { id: 'settings', label: t('common.settings'), icon: Settings, shortcut: 'F9' }
   ];
 
   const userAvatars = {
@@ -60,14 +60,14 @@ export default function Sidebar({ activeTab, setActiveTab }) {
               style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#ffffff' }}
             >
               {tenant?.logo_url ? (
-                <img src={tenant.logo_url} alt="Firm Logo" className="w-full h-full object-contain p-0.5" />
+                <img src={tenant.logo_url} alt={t('sidebar.firmLogo')} className="w-full h-full object-contain p-0.5" />
               ) : (
                 <span>{tenant?.logo_icon || '🍎'}</span>
               )}
             </div>
             <div className="min-w-0">
               <h1 className="font-black text-slate-900 text-sm leading-tight truncate">
-                {tenant?.firm_name || 'Loading Firm...'}
+                {tenant?.firm_name || t('sidebar.loadingFirm')}
               </h1>
               <span className="text-[10px] text-slate-500 font-medium block truncate">
                 {tenant?.shop_no} • {tenant?.mandi_name}
@@ -78,7 +78,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
           {/* Subscription Badge & Switcher */}
           <div className="pt-2 border-t border-slate-200 flex flex-col gap-1.5">
             <div className="flex justify-between items-center text-[10px]">
-              <span className="font-bold text-slate-400 uppercase tracking-wide">{t('agency_switcher')}</span>
+              <span className="font-bold text-slate-400 uppercase tracking-wide">{t('common.agency_switcher')}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -86,10 +86,10 @@ export default function Sidebar({ activeTab, setActiveTab }) {
                   setActiveTab('settings');
                 }}
                 className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wide border cursor-pointer hover:shadow-xs hover:scale-105 transition-all flex items-center gap-1 ${planStyles[subPlan] || 'bg-slate-100 text-slate-700'}`}
-                title={t('Click to upgrade subscription', 'प्लान अपग्रेड करें')}
+                title={t('sidebar.clickUpgradeSubscription')}
               >
-                <span>⭐ {subPlan.toUpperCase()}</span>
-                <span className="text-[8px] bg-black/10 px-1 rounded uppercase font-mono">{t('Buy Plan', 'प्लान लें')} ↗</span>
+                <span>⭐ {t(`plans.${subPlan.toLowerCase()}`).toUpperCase()}</span>
+                <span className="text-[8px] bg-black/10 px-1 rounded uppercase font-mono">{t('sidebar.buyPlan')} ↗</span>
               </button>
             </div>
             
@@ -98,11 +98,11 @@ export default function Sidebar({ activeTab, setActiveTab }) {
               onChange={(e) => switchTenant(e.target.value)}
               disabled={tenants.length <= 1}
               className="w-full text-xs font-bold bg-white border border-slate-300 text-slate-700 py-1.5 px-2 rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--primary)] cursor-pointer disabled:bg-slate-100 disabled:cursor-not-allowed"
-              title={tenants.length <= 1 ? t('single_agency') : t('agency_switcher')}
+              title={tenants.length <= 1 ? t('common.single_agency') : t('common.agency_switcher')}
             >
-              {tenants.map(t => (
-                <option key={t.id} value={t.id}>
-                  {t.logo_icon || '🏢'} {t.firm_name} ({t.shop_no})
+              {tenants.map(item => (
+                <option key={item.id} value={item.id}>
+                  {item.logo_icon || '🏢'} {item.firm_name} ({item.shop_no})
                 </option>
               ))}
             </select>
@@ -114,41 +114,41 @@ export default function Sidebar({ activeTab, setActiveTab }) {
                   type="button"
                   onClick={() => setIsOnboardingModalOpen(true)}
                   className="w-full flex items-center justify-between p-2 rounded-xl bg-emerald-50/80 hover:bg-emerald-100/80 border border-emerald-200 transition text-left cursor-pointer group"
-                  title={t('Super Admin: Change Mandi Business Type & Simplify Screens', 'सुपर एडमिन: व्यापार श्रेणी बदलें')}
+                  title={t('sidebar.superAdminChangeMandiBusiness')}
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="text-base">{workspaceConfig?.icon || '🏢'}</span>
                     <div className="min-w-0">
                       <div className="text-[11px] font-bold text-slate-800 truncate leading-tight">
-                        {isHindi ? (workspaceConfig?.businessTitleHi || workspaceConfig?.businessTitle || 'मंडी मोड') : (workspaceConfig?.businessTitle || 'Mandi Mode')}
+                        {workspaceTitle}
                       </div>
                       <div className="text-[9px] text-emerald-700 font-semibold truncate">
-                        {t('Workspace Settings', 'कार्यक्षेत्र सेटिंग्स')}
+                        {t('sidebar.workspaceSettings')}
                       </div>
                     </div>
                   </div>
                   <span className="text-[10px] text-emerald-700 font-bold bg-white px-1.5 py-0.5 rounded border border-emerald-300 shadow-2xs group-hover:scale-105 transition-transform">
-                    {t('Change', 'बदलें')} ⚙️
+                    {t('sidebar.change')} ⚙️
                   </span>
                 </button>
               ) : (
                 <div
                   className="w-full flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 text-left"
-                  title={isHindi ? (workspaceConfig?.businessTitleHi || workspaceConfig?.businessTitle) : (workspaceConfig?.businessTitle || 'Mandi Mode')}
+                  title={workspaceTitle}
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="text-base">{workspaceConfig?.icon || '🏢'}</span>
                     <div className="min-w-0">
                       <div className="text-[11px] font-bold text-slate-800 truncate leading-tight">
-                        {isHindi ? (workspaceConfig?.businessTitleHi || workspaceConfig?.businessTitle || 'मंडी मोड') : (workspaceConfig?.businessTitle || 'Mandi Mode')}
+                        {workspaceTitle}
                       </div>
                       <div className="text-[9px] text-slate-500 font-medium truncate">
-                        {t('Workspace Settings', 'कार्यक्षेत्र सेटिंग्स')}
+                        {t('sidebar.workspaceSettings')}
                       </div>
                     </div>
                   </div>
                   <span className="text-[9px] text-slate-500 bg-white px-1.5 py-0.5 rounded border border-slate-200 font-medium">
-                    ✓ {t('Active', 'सक्रिय')}
+                    ✓ {t('sidebar.active')}
                   </span>
                 </div>
               )}
@@ -159,7 +159,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
         {/* Navigation Items */}
         <nav className="space-y-1 text-xs">
           <div className="text-[10px] font-black text-slate-400 uppercase tracking-wider px-3 py-1">
-            {t('operations')}
+            {t('common.operations')}
           </div>
 
           {navItems.map(item => {
@@ -196,7 +196,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
           {user?.role === 'super_admin' && (
             <div className="pt-3">
               <div className="text-[10px] font-black text-purple-400 uppercase tracking-wider px-3 py-1">
-                {t('super_admin')}
+                {t('common.super_admin')}
               </div>
               <button
                 onClick={() => setActiveTab('super-admin')}
@@ -207,7 +207,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
                 }`}
               >
                 <ShieldAlert className="w-4 h-4 text-purple-600" />
-                <span>{t('super_admin')}</span>
+                <span>{t('common.super_admin')}</span>
               </button>
             </div>
           )}
@@ -223,17 +223,17 @@ export default function Sidebar({ activeTab, setActiveTab }) {
             </span>
             <div className="min-w-0">
               <span className="font-bold text-slate-800 text-xs block truncate leading-tight">
-                {isImpersonating ? `${user?.name} (Auditing)` : user?.name}
+                {isImpersonating ? t('sidebar.auditing', { name: user?.name }) : user?.name}
               </span>
               <span className="text-[10px] text-slate-400 block truncate">
-                {isImpersonating ? '🔒 View-Only Audit' : (user?.roleLabel || user?.role)}
+                {isImpersonating ? t('sidebar.viewOnlyAudit') : (user?.roleLabel || user?.role)}
               </span>
             </div>
           </div>
           <button
             onClick={logout}
             className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-            title={t('logout')}
+            title={t('common.logout')}
           >
             <LogOut className="w-4 h-4" />
           </button>

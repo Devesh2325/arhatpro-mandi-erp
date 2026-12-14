@@ -12,7 +12,7 @@ export default function AuthModal({
   isModal = false
 }) {
   const { login, signup } = useAuth();
-  const { language, t } = useLanguage();
+  const { t } = useLanguage();
   const [tab, setTab] = useState(initialTab);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -50,7 +50,7 @@ export default function AuthModal({
     setError('');
 
     if (!loginIdentifier.trim() || !loginPassword.trim()) {
-      setError(t('Please enter your Mobile Number / Email and PIN / Password.', 'कृपया अपना मोबाइल नंबर / ईमेल और पिन / पासवर्ड दर्ज करें।'));
+      setError(t('auth.pleaseEnterMobileNumberEmail'));
       return;
     }
 
@@ -58,7 +58,7 @@ export default function AuthModal({
     try {
       await login(loginIdentifier.trim(), loginPassword.trim());
     } catch (err) {
-      setError(err.message || t('Login failed. Please verify your credentials.', 'लॉगिन विफल रहा। कृपया अपनी क्रेडेंशियल जांचें।'));
+      setError(err.message || t('auth.loginFailedPleaseVerifyCredentials'));
     } finally {
       setLoading(false);
     }
@@ -113,15 +113,15 @@ export default function AuthModal({
     const cleanPin = String(signupForm.pin || '').trim();
 
     if (!cleanFirm || !cleanProp || !cleanPhone || !cleanPin) {
-      setError(t('Firm Name, Proprietor Name, Mobile Number, and 4-Digit PIN are required.', 'फर्म का नाम, प्रोपराइटर का नाम, मोबाइल नंबर और 4-अंकीय पिन आवश्यक हैं।'));
+      setError(t('auth.firmNameProprietorNameMobile'));
       return;
     }
     if (!isValidPhone(cleanPhone)) {
-      setError(t('Please enter a valid mobile number (8-15 digits).', 'कृपया एक मान्य मोबाइल नंबर (8-15 अंक) दर्ज करें।'));
+      setError(t('auth.pleaseEnterValidMobileNumber'));
       return;
     }
     if (cleanPin.length < 4) {
-      setError(t('PIN / Password must be at least 4 characters long.', 'पिन / पासवर्ड कम से कम 4 अक्षरों का होना चाहिए।'));
+      setError(t('auth.pinPasswordMustLeast4'));
       return;
     }
 
@@ -138,7 +138,7 @@ export default function AuthModal({
         apmcLicenseNo: sanitizeText(signupForm.apmcLicenseNo, 100)
       });
     } catch (err) {
-      setError(err.message || t('Registration failed. Please try again.', 'पंजीकरण विफल रहा। कृपया पुन: प्रयास करें।'));
+      setError(err.message || t('auth.registrationFailedPleaseTryAgain'));
     } finally {
       setLoading(false);
     }
@@ -154,7 +154,7 @@ export default function AuthModal({
           type="button"
           onClick={onClose}
           className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
-          title={t('Close', 'बंद करें')}
+          title={t('auth.close')}
         >
           <X className="w-5 h-5" />
         </button>
@@ -165,9 +165,9 @@ export default function AuthModal({
         <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 flex items-center justify-center text-3xl mx-auto shadow-md text-white">
           🌾
         </div>
-        <h2 className="text-2xl font-black text-slate-900 tracking-tight">ArhatPro Mandi ERP</h2>
+        <h2 className="text-2xl font-black text-slate-900 tracking-tight">{t('auth.arhatproMandiErp')}</h2>
         <p className="text-xs text-slate-500 font-medium">
-          {t('Multi-Mandi Platform for Banana Stores, Cold Storages, Fruit & Grain APMC Yards', 'केला स्टोर, कोल्ड स्टोरेज, फल-सब्जी व अनाज मंडियों हेतु सम्पूर्ण व्यापार व बहीखाता')}
+          {t('auth.multiMandiPlatformBananaStores')}
         </p>
       </div>
 
@@ -189,7 +189,7 @@ export default function AuthModal({
           }`}
         >
           <KeyRound className="w-3.5 h-3.5" />
-          {t('Login to Account', 'प्रवेश (Login)')}
+          {t('auth.loginAccount')}
         </button>
         <button
           type="button"
@@ -199,7 +199,7 @@ export default function AuthModal({
           }`}
         >
           <Rocket className="w-3.5 h-3.5" />
-          {t('New Store / Mandi Registration', 'नया स्टोर / मंडी खाता बनाएं')}
+          {t('auth.newStoreMandiRegistration')}
         </button>
       </div>
 
@@ -208,21 +208,21 @@ export default function AuthModal({
         <form onSubmit={handleLoginSubmit} className="space-y-4 text-xs">
           <div>
             <label className="font-bold text-slate-700 block mb-1">
-              {t('Registered Mobile Number or Email', 'पंजीकृत मोबाइल नंबर या ईमेल')}
+              {t('auth.registeredMobileNumberEmail')}
             </label>
             <input
               type="text"
               required
               value={loginIdentifier}
               onChange={(e) => setLoginIdentifier(e.target.value)}
-              placeholder="e.g. 9820011223 or user@mandi.in"
+              placeholder={t('auth.eG9820011223UserMandi')}
               className="w-full p-3 border border-slate-300 rounded-xl font-bold focus:ring-2 focus:ring-emerald-600 focus:outline-none"
             />
           </div>
           <div>
             <div className="flex justify-between items-center mb-1">
-              <label className="font-bold text-slate-700">{t('Security PIN or Password', 'सुरक्षा पिन या पासवर्ड')}</label>
-              <span className="text-[10px] text-slate-400">{t('4-Digit PIN or Password', '4-अंकीय पिन या पासवर्ड')}</span>
+              <label className="font-bold text-slate-700">{t('auth.securityPinPassword')}</label>
+              <span className="text-[10px] text-slate-400">{t('auth.n4DigitPinPassword')}</span>
             </div>
             <input
               type="password"
@@ -238,29 +238,23 @@ export default function AuthModal({
             disabled={loading}
             className="w-full py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-sm shadow-md transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
           >
-            {loading ? t('Authenticating...', 'सत्यापित हो रहा है...') : t('Secure Login to Mandi Workspace →', 'सुरक्षित लॉगिन करें →')}
+            {loading ? t('auth.authenticating') : t('auth.secureLoginMandiWorkspace')}
           </button>
         </form>
       ) : (
         /* Tab 2: SIGN-UP FORM (MULTI-MANDI / MULTI-STORE PROVISIONING) */
         <form onSubmit={handleSignupSubmit} className="space-y-3.5 text-xs">
           <div className="bg-emerald-50 p-3 rounded-xl border border-emerald-200 text-emerald-900 text-[11px] leading-relaxed">
-            <strong>{t('Multi-Mandi Provisioning:', 'मल्टी-मंडी एवं स्टोर सेटअप:')}</strong> {t('Select your business type (Banana Store, Cold Storage, Grain Mandi, Fruit/Veg Yard). Provisions isolated partition, crates tracking, and commodities.', 'अपना व्यापार चुनें (केला स्टोर, कोल्ड स्टोरेज, अनाज मंडी आदि)। सिस्टम स्वतः क्रेट ट्रैकिंग व फसल सूची तैयार करता है।')}
+            <strong>{t('auth.multiMandiProvisioning')}</strong> {t('auth.selectBusinessTypeBananaStore')}
           </div>
 
           {/* Business / Mandi Type Selector */}
           <div>
             <label className="font-bold text-slate-700 block mb-1">
-              {t('Select Business / Store Category *', 'व्यापार / स्टोर श्रेणी चुनें *')}
+              {t('auth.selectBusinessStoreCategory')}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {[
-                { id: 'banana_store', label: '🍌 Banana Store / Chamber', hindi: '🍌 केला स्टोर / राइपनिंग' },
-                { id: 'cold_storage', label: '❄️ Cold Storage / Godown', hindi: '❄️ कोल्ड स्टोरेज / आलू' },
-                { id: 'fruit_vegetable', label: '🍎 Fruit & Veg APMC', hindi: '🍎 फल व सब्जी मंडी' },
-                { id: 'grain_mandi', label: '🌾 Grain / Pulses Mandi', hindi: '🌾 अनाज मंडी (गेहूं-धान)' },
-                { id: 'general_wholesale', label: '🏢 General Mandi Agency', hindi: '🏢 सामान्य मंडी आढ़त' }
-              ].map(b => (
+              {['banana_store', 'cold_storage', 'fruit_vegetable', 'grain_mandi', 'general_wholesale'].map(id => ({ id })).map(b => (
                 <button
                   key={b.id}
                   type="button"
@@ -271,14 +265,14 @@ export default function AuthModal({
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                   }`}
                 >
-                  <p className="font-black">{language === 'hi' ? b.hindi : b.label}</p>
+                  <p className="font-black">{t(`business.${b.id}.short`)}</p>
                 </button>
               ))}
             </div>
           </div>
 
           <div>
-            <label className="font-bold text-slate-700 block mb-1">{t('Firm / Store Name *', 'व्यापारिक फर्म / स्टोर का नाम *')}</label>
+            <label className="font-bold text-slate-700 block mb-1">{t('auth.firmStoreName')}</label>
             <input
               type="text"
               required
@@ -291,24 +285,24 @@ export default function AuthModal({
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="font-bold text-slate-700 block mb-1">{t('Proprietor Name *', 'मालिक / प्रोपराइटर का नाम *')}</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('auth.proprietorName')}</label>
               <input
                 type="text"
                 required
                 value={signupForm.proprietor}
                 onChange={(e) => setSignupForm({ ...signupForm, proprietor: e.target.value })}
-                placeholder="Owner Name"
+                placeholder={t('auth.ownerName')}
                 className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-600 outline-none"
               />
             </div>
             <div>
-              <label className="font-bold text-slate-700 block mb-1">{t('Mobile Number *', 'मोबाइल नंबर *')}</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('auth.mobileNumber')}</label>
               <input
                 type="tel"
                 required
                 value={signupForm.phone}
                 onChange={(e) => setSignupForm({ ...signupForm, phone: e.target.value })}
-                placeholder="10-digit mobile"
+                placeholder={t('auth.n10DigitMobile')}
                 className="w-full p-2.5 border border-slate-300 rounded-xl font-mono focus:ring-2 focus:ring-emerald-600 outline-none"
               />
             </div>
@@ -316,7 +310,7 @@ export default function AuthModal({
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="font-bold text-slate-700 block mb-1">{t('Set 4-Digit Login PIN *', '4-अंकीय लॉगिन पिन बनाएं *')}</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('auth.set4DigitLoginPin')}</label>
               <input
                 type="password"
                 required
@@ -328,7 +322,7 @@ export default function AuthModal({
               />
             </div>
             <div>
-              <label className="font-bold text-slate-700 block mb-1">{t('Shop / Chamber / Shed No.', 'दुकान / चैंबर / शेड नं.')}</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('auth.shopChamberShedNo')}</label>
               <input
                 type="text"
                 value={signupForm.shopNo}
@@ -341,7 +335,7 @@ export default function AuthModal({
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="font-bold text-slate-700 block mb-1">{t('Mandi / Market Location', 'मंडी / शहर / क्षेत्र')}</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('auth.mandiMarketLocation')}</label>
               <input
                 type="text"
                 value={signupForm.mandiName}
@@ -350,18 +344,18 @@ export default function AuthModal({
               />
             </div>
             <div>
-              <label className="font-bold text-slate-700 block mb-1">{t('Brand Theme', 'थीम का रंग')}</label>
+              <label className="font-bold text-slate-700 block mb-1">{t('auth.brandTheme')}</label>
               <select
                 value={signupForm.theme}
                 onChange={(e) => setSignupForm({ ...signupForm, theme: e.target.value })}
                 className="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-emerald-600 outline-none"
               >
-                <option value="amber">{t('Golden Amber (Banana / Onion)', 'गोल्डन एम्बर (केला व प्याज)')}</option>
-                <option value="emerald">{t('Emerald Green (Azadpur)', 'एमराल्ड हरा (आज़ादपुर)')}</option>
-                <option value="slate">{t('Corporate Slate (Cold Storage)', 'कॉर्पोरेट स्लेट (कोल्ड स्टोरेज)')}</option>
-                <option value="navy">{t('Royal Navy Blue (Vashi)', 'रॉयल नेवी ब्लू (वाशी)')}</option>
-                <option value="purple">{t('Imperial Purple (Kolar)', 'इंपीरियल पर्पल (कोलार)')}</option>
-                <option value="maroon">{t('Kashmiri Maroon (Apple)', 'कश्मीरी महरून (सेब)')}</option>
+                <option value="amber">{t('auth.goldenAmberBananaOnion')}</option>
+                <option value="emerald">{t('auth.emeraldGreenAzadpur')}</option>
+                <option value="slate">{t('auth.corporateSlateColdStorage')}</option>
+                <option value="navy">{t('auth.royalNavyBlueVashi')}</option>
+                <option value="purple">{t('auth.imperialPurpleKolar')}</option>
+                <option value="maroon">{t('auth.kashmiriMaroonApple')}</option>
               </select>
             </div>
           </div>
@@ -371,7 +365,7 @@ export default function AuthModal({
             disabled={loading}
             className="w-full py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-sm shadow-md transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
           >
-            {loading ? t('Provisioning Agency...', 'खाता तैयार हो रहा है...') : t('🚀 Register & Launch Store / Mandi →', '🚀 स्टोर / मंडी पंजीकृत करें एवं शुरू करें →')}
+            {loading ? t('auth.provisioningAgency') : t('auth.registerLaunchStoreMandi')}
           </button>
         </form>
       )}

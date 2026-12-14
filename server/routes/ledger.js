@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
-const { query, queryOne, run, auditLog } = require('../database/db');
+const { query, queryOne, run, withTransaction, auditLog } = require('../database/db');
+const { tenantRates, overdueInterest, pctOf } = require('../utils/rates');
+const { CASH_ACCOUNT, BANK_ACCOUNT, DEBTOR_PREFIX, CREDITOR_PREFIX, FREIGHT_PREFIX, partyNameFromAccount, isCashAccount } = require('../utils/accounts');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { sendSafeError } = require('../middleware/security');
 
@@ -13,19 +15,14 @@ router.get('/accounts', authenticate, async (req, res) => {
       `SELECT * FROM accounts WHERE tenant_id = ? ORDER BY outstanding_udhaar DESC, overdue_days DESC`,
       [req.user.tenantId]
     );
+    const tenant = await queryOne(`SELECT * FROM tenants WHERE id = ?`, [req.user.tenantId]);
+    const rates = tenantRates(tenant);
 
-    // Calculate interest for overdue balances past 15 days
-    const enriched = list.map(acc => {
-      let interest = 0;
-      if (acc.overdue_days > 15) {
-        const months = acc.overdue_days / 30;
-        interest = acc.outstanding_udhaar * (0.015 * months);
-      }
-      return {
-        ...acc,
-        accumulatedInterest: Math.round(interest)
-      };
-    });
+    // Interest on balances overdue beyond the firm's credit period, at its annual rate
+    const enriched = list.map(acc => ({
+      ...acc,
+      accumulatedInterest: overdueInterest(acc.outstanding_udhaar, acc.overdue_days, rates)
+    }));
 
     res.json(enriched);
   } catch (err) {
@@ -45,29 +42,35 @@ router.post('/payment', authenticate, async (req, res) => {
     const acc = await queryOne(`SELECT * FROM accounts WHERE id = ? AND tenant_id = ?`, [accountId, tenantId]);
     if (!acc) return res.status(404).json({ error: 'Account not found.' });
 
-    const newOutstanding = Math.max(0, acc.outstanding_udhaar - amt);
-    const newTotalPaid = acc.total_paid + amt;
-    const newOverdue = newOutstanding === 0 ? 0 : Math.max(0, acc.overdue_days - 7);
-
     const currentDate = new Date().toISOString().split('T')[0];
     const currentTime = new Date().toTimeString().split(' ')[0];
 
-    await run(`
-      UPDATE accounts SET 
-        total_paid = ?, 
-        outstanding_udhaar = ?, 
-        overdue_days = ?, 
-        last_payment_date = ?
-      WHERE id = ?
-    `, [newTotalPaid, newOutstanding, newOverdue, currentDate, accountId]);
-
-    // If payment mode is Cash, automatically log into Rokad Cashbook
-    if ((mode || '').toLowerCase().includes('cash')) {
+    let newOutstanding = 0;
+    await withTransaction(async () => {
+      // Relative update, so two payments recorded at the same time both count
       await run(`
-        INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
-        VALUES (?, ?, 'JAMA', ?, ?, ?)
-      `, [uid('TX'), tenantId, `Cash receipt from ${acc.party_name}`, amt, currentTime]);
-    }
+        UPDATE accounts SET
+          total_paid = total_paid + ?,
+          overdue_days = CASE
+            WHEN outstanding_udhaar - ? <= 0 THEN 0
+            WHEN overdue_days - 7 > 0 THEN overdue_days - 7
+            ELSE 0 END,
+          outstanding_udhaar = CASE WHEN outstanding_udhaar - ? > 0 THEN outstanding_udhaar - ? ELSE 0 END,
+          last_payment_date = ?
+        WHERE id = ? AND tenant_id = ?
+      `, [amt, amt, amt, amt, currentDate, accountId, tenantId]);
+
+      // If payment mode is Cash, automatically log into Rokad Cashbook
+      if ((mode || '').toLowerCase().includes('cash')) {
+        await run(`
+          INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
+          VALUES (?, ?, 'JAMA', ?, ?, ?)
+        `, [uid('TX'), tenantId, `Cash receipt from ${acc.party_name}`, amt, currentTime]);
+      }
+
+      const updated = await queryOne(`SELECT outstanding_udhaar FROM accounts WHERE id = ?`, [accountId]);
+      newOutstanding = updated ? parseFloat(updated.outstanding_udhaar) || 0 : 0;
+    });
 
     await auditLog({
       tenantId,
@@ -219,47 +222,55 @@ router.post('/journal', authenticate, async (req, res) => {
     const vNo = `JV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
     const jvId = uid('JV');
 
-    await run(`
-      INSERT INTO journal_entries (id, tenant_id, voucher_no, date, debit_account, credit_account, amount, narration, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `, [
-      jvId, tenantId, vNo, date || new Date().toISOString().split('T')[0],
-      debitAccount, creditAccount, drAmt, narration || 'Journal adjustment',
-      req.user.name
-    ]);
-
-    // Multi-Ledger Automatic Synchronisation
     const currentTime = new Date().toTimeString().split(' ')[0];
-    // 1. If Cash is Debited -> Cash increases (JAMA in Rokad)
-    if (debitAccount.toLowerCase().includes('cash in hand')) {
-      await run(`
-        INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
-        VALUES (?, ?, 'JAMA', ?, ?, ?)
-      `, [uid('TX'), tenantId, `JV Receipt (${vNo}) - ${creditAccount} [${narration || ''}]`, drAmt, currentTime]);
-    }
-    // If Cash is Credited -> Cash decreases (KHARCH in Rokad)
-    if (creditAccount.toLowerCase().includes('cash in hand')) {
-      await run(`
-        INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
-        VALUES (?, ?, 'KHARCH', ?, ?, ?)
-      `, [uid('TX'), tenantId, `JV Payment (${vNo}) - ${debitAccount} [${narration || ''}]`, drAmt, currentTime]);
-    }
+    // Party accounts are matched on the exact name ("Ram" never matches "Ramesh")
+    const creditParty = partyNameFromAccount(creditAccount);
+    const debitParty = partyNameFromAccount(debitAccount);
 
-    // 2. If Buyer is Credited -> Outstanding balance decreases
-    await run(`
-      UPDATE accounts SET 
-        total_paid = total_paid + ?, 
-        outstanding_udhaar = CASE WHEN outstanding_udhaar - ? > 0 THEN outstanding_udhaar - ? ELSE 0 END 
-      WHERE tenant_id = ? AND ? LIKE '%' || party_name || '%'
-    `, [drAmt, drAmt, drAmt, tenantId, creditAccount]);
+    await withTransaction(async () => {
+      await run(`
+        INSERT INTO journal_entries (id, tenant_id, voucher_no, date, debit_account, credit_account, amount, narration, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `, [
+        jvId, tenantId, vNo, date || new Date().toISOString().split('T')[0],
+        debitAccount, creditAccount, drAmt, narration || 'Journal adjustment',
+        req.user.name
+      ]);
 
-    // If Buyer is Debited -> Outstanding balance increases
-    await run(`
-      UPDATE accounts SET 
-        total_purchases = total_purchases + ?, 
-        outstanding_udhaar = outstanding_udhaar + ? 
-      WHERE tenant_id = ? AND ? LIKE '%' || party_name || '%'
-    `, [drAmt, drAmt, tenantId, debitAccount]);
+      // 1. Cash debited -> cash increases (JAMA in Rokad); cash credited -> cash decreases (KHARCH)
+      if (isCashAccount(debitAccount)) {
+        await run(`
+          INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
+          VALUES (?, ?, 'JAMA', ?, ?, ?)
+        `, [uid('TX'), tenantId, `JV Receipt (${vNo}) - ${creditAccount} [${narration || ''}]`, drAmt, currentTime]);
+      }
+      if (isCashAccount(creditAccount)) {
+        await run(`
+          INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time)
+          VALUES (?, ?, 'KHARCH', ?, ?, ?)
+        `, [uid('TX'), tenantId, `JV Payment (${vNo}) - ${debitAccount} [${narration || ''}]`, drAmt, currentTime]);
+      }
+
+      // 2. Buyer credited -> outstanding decreases
+      if (creditParty) {
+        await run(`
+          UPDATE accounts SET
+            total_paid = total_paid + ?,
+            outstanding_udhaar = CASE WHEN outstanding_udhaar - ? > 0 THEN outstanding_udhaar - ? ELSE 0 END
+          WHERE tenant_id = ? AND LOWER(TRIM(party_name)) = LOWER(?)
+        `, [drAmt, drAmt, drAmt, tenantId, creditParty]);
+      }
+
+      // Buyer debited -> outstanding increases
+      if (debitParty) {
+        await run(`
+          UPDATE accounts SET
+            total_purchases = total_purchases + ?,
+            outstanding_udhaar = outstanding_udhaar + ?
+          WHERE tenant_id = ? AND LOWER(TRIM(party_name)) = LOWER(?)
+        `, [drAmt, drAmt, tenantId, debitParty]);
+      }
+    });
 
     await auditLog({
       tenantId,
@@ -283,195 +294,127 @@ router.post('/journal', authenticate, async (req, res) => {
   }
 });
 
-// ================= 4. TRIAL BALANCE (तलपट - Dr = Cr) =================
+// ================= 4. BOOKS: TRIAL BALANCE & BALANCE SHEET =================
+// Both reports are built from the same figures. Nothing is forced to balance: if the books
+// do not tie, the gap is reported as `difference` and isBalanced is false.
+async function computeBooks(tenantId) {
+  const tenant = await queryOne(`SELECT * FROM tenants WHERE id = ?`, [tenantId]);
+  const rates = tenantRates(tenant);
+  const toNum = (v) => parseFloat(v) || 0;
+
+  // Cash in hand = opening cash + receipts - payments
+  const cashTxs = await query(`SELECT type, amount FROM cash_transactions WHERE tenant_id = ?`, [tenantId]);
+  const openingCash = toNum(tenant && tenant.opening_cash);
+  let totalJama = 0;
+  let totalKharch = 0;
+  cashTxs.forEach(tx => {
+    if (tx.type === 'JAMA') totalJama += toNum(tx.amount);
+    if (tx.type === 'KHARCH') totalKharch += toNum(tx.amount);
+  });
+  const cash = openingCash + totalJama - totalKharch;
+
+  // Buyers' outstanding (Sundry Debtors)
+  const buyers = await query(`
+    SELECT party_name, short_code, outstanding_udhaar
+    FROM accounts WHERE tenant_id = ? ORDER BY outstanding_udhaar DESC
+  `, [tenantId]);
+  const debtors = buyers.reduce((sum, b) => sum + toNum(b.outstanding_udhaar), 0);
+  const partyNames = new Set(buyers.map(b => String(b.party_name || '').trim().toLowerCase()));
+
+  // Unsold stock at arrival value
+  const lots = await query(`SELECT remaining_quantity, arrival_rate FROM sales_lots WHERE tenant_id = ?`, [tenantId]);
+  const closingStock = lots.reduce((sum, l) => {
+    const rem = parseInt(l.remaining_quantity, 10) || 0;
+    const rate = toNum(l.arrival_rate);
+    return rem > 0 && rate > 0 ? sum + rem * rate : sum;
+  }, 0);
+
+  // Freight: advances paid out of cash and balances still owed to transporters, both recovered from growers
+  const arrivals = await query(`SELECT freight_balance, freight_advance_paid FROM arrivals WHERE tenant_id = ?`, [tenantId]);
+  const freightAdvances = arrivals.reduce((sum, a) => sum + toNum(a.freight_advance_paid), 0);
+  const freightPayable = arrivals.reduce((sum, a) => sum + toNum(a.freight_balance), 0);
+
+  // Sales: the grower's share is the agreed arrival rate, or the full sale value when no arrival rate was set
+  const sales = await query(`SELECT quantity, rate, arrival_rate, gross_amount FROM split_sales WHERE tenant_id = ?`, [tenantId]);
+  let salesGross = 0;
+  let growerValueOfSales = 0;
+  sales.forEach(s => {
+    const gross = toNum(s.gross_amount) || (toNum(s.quantity) * toNum(s.rate));
+    const arrRate = toNum(s.arrival_rate);
+    salesGross += gross;
+    growerValueOfSales += arrRate > 0 ? toNum(s.quantity) * arrRate : gross;
+  });
+  const commissionIncome = pctOf(salesGross, rates.commissionPct);
+  const tradingMargin = salesGross - growerValueOfSales;
+  const growerPayables = growerValueOfSales + closingStock - freightAdvances - freightPayable - commissionIncome;
+
+  // Manual journal vouchers. Cash and party sides are skipped: they already flow through the
+  // cashbook and buyer accounts. Auto sale vouchers (Debtors -> Creditors) are covered by sales above.
+  const journalList = await query(`SELECT debit_account, credit_account, amount FROM journal_entries WHERE tenant_id = ?`, [tenantId]);
+  const journalAccounts = {};
+  const skip = (name) => isCashAccount(name) || partyNames.has(partyNameFromAccount(name).toLowerCase()) ||
+    String(name).startsWith(DEBTOR_PREFIX) || String(name).startsWith(CREDITOR_PREFIX) || String(name).startsWith(FREIGHT_PREFIX);
+  journalList.forEach(jv => {
+    const amt = toNum(jv.amount);
+    if (!skip(jv.debit_account)) {
+      journalAccounts[jv.debit_account] = journalAccounts[jv.debit_account] || { dr: 0, cr: 0 };
+      journalAccounts[jv.debit_account].dr += amt;
+    }
+    if (!skip(jv.credit_account)) {
+      journalAccounts[jv.credit_account] = journalAccounts[jv.credit_account] || { dr: 0, cr: 0 };
+      journalAccounts[jv.credit_account].cr += amt;
+    }
+  });
+  const otherBalances = Object.entries(journalAccounts)
+    .map(([name, a]) => ({ name, net: a.dr - a.cr }))
+    .filter(a => Math.abs(a.net) >= 0.01);
+
+  return {
+    rates, openingCash, cash, buyers, debtors, closingStock, freightPayable, salesGross,
+    commissionIncome, tradingMargin, growerPayables, otherBalances
+  };
+}
+
+const round2 = (n) => Math.round(n * 100) / 100;
+
+// Trial balance (तलपट)
 router.get('/trial-balance', authenticate, async (req, res) => {
   try {
-    const tenantId = req.user.tenantId;
+    const b = await computeBooks(req.user.tenantId);
+    const side = (amount) => ({ debit: amount > 0 ? round2(amount) : 0, credit: amount < 0 ? round2(-amount) : 0 });
 
-    // 1. Cash in Hand Balance
-    const cashTxs = await query(`SELECT type, amount FROM cash_transactions WHERE tenant_id = ?`, [tenantId]);
-    let totalJama = 0;
-    let totalKharch = 0;
-    cashTxs.forEach(tx => {
-      const amt = parseFloat(tx.amount) || 0;
-      if (tx.type === 'JAMA') totalJama += amt;
-      if (tx.type === 'KHARCH') totalKharch += amt;
-    });
-    const tenantRec = await queryOne(`SELECT opening_cash FROM tenants WHERE id = ?`, [tenantId]);
-    const openingCash = (tenantRec && tenantRec.opening_cash !== null && tenantRec.opening_cash !== undefined) ? (parseFloat(tenantRec.opening_cash) || 0) : 0;
-    const netCash = openingCash + totalJama - totalKharch;
-
-    // 2. Sundry Debtors (Buyers with Udhaar / Outstanding)
-    const buyers = await query(`
-      SELECT party_name, short_code, outstanding_udhaar, total_purchases, total_paid 
-      FROM accounts 
-      WHERE tenant_id = ? 
-      ORDER BY outstanding_udhaar DESC
-    `, [tenantId]);
-    const totalDebtors = buyers.reduce((sum, b) => sum + (parseFloat(b.outstanding_udhaar) || 0), 0);
-
-    // 3. Trade Lots & Sales Calculations for Creditors, Commission & Stock
-    const lots = await query(`SELECT * FROM sales_lots WHERE tenant_id = ?`, [tenantId]);
-    const sales = await query(`SELECT * FROM split_sales WHERE tenant_id = ?`, [tenantId]);
-    const arrivals = await query(`SELECT * FROM arrivals WHERE tenant_id = ?`, [tenantId]);
-
-    // Total Gross Trade Value
-    const totalSalesGross = sales.reduce((sum, s) => sum + (parseFloat(s.gross_amount) || 0), 0);
-    // Estimated Mandi Commission / Dami (Default 2.5% on sales)
-    const commissionIncome = Math.round(totalSalesGross * 0.025);
-
-    // Total Freight Advances & Palledari paid
-    const totalFreightAdvances = arrivals.reduce((sum, a) => sum + (parseFloat(a.freight_advance_paid) || 0), 0);
-    const totalFreightBalance = arrivals.reduce((sum, a) => sum + (parseFloat(a.freight_balance) || 0), 0);
-
-    // Sundry Creditors (Farmers net payable for produce sold)
-    let totalFarmerSalesVal = 0;
-    sales.forEach(s => {
-      const arrRate = parseFloat(s.arrival_rate) || 0;
-      totalFarmerSalesVal += (s.quantity * arrRate);
-    });
-    const totalCreditors = Math.max(0, totalFarmerSalesVal - totalFreightAdvances - commissionIncome);
-
-    // Closing Stock Value in Mandi (Unsold lots)
-    let closingStockVal = 0;
-    lots.forEach(l => {
-      const rem = parseInt(l.remaining_quantity) || 0;
-      const rate = parseFloat(l.arrival_rate) || 0;
-      if (rem > 0 && rate > 0) {
-        closingStockVal += (rem * rate);
-      }
-    });
-
-    // 4. Custom Journal Entries aggregated by accounts
-    const journalList = await query(`SELECT debit_account, credit_account, amount FROM journal_entries WHERE tenant_id = ?`, [tenantId]);
-    const journalAccounts = {};
-    journalList.forEach(jv => {
-      // Ignore system auto entries for buyers/creditors since they are already captured in live ledgers
-      if (jv.debit_account.startsWith('Sundry Debtors') && jv.credit_account.startsWith('Sundry Creditors')) {
-        return;
-      }
-      if (!journalAccounts[jv.debit_account]) journalAccounts[jv.debit_account] = { dr: 0, cr: 0 };
-      if (!journalAccounts[jv.credit_account]) journalAccounts[jv.credit_account] = { dr: 0, cr: 0 };
-      const jvAmt = parseFloat(jv.amount) || 0;
-      journalAccounts[jv.debit_account].dr += jvAmt;
-      journalAccounts[jv.credit_account].cr += jvAmt;
-    });
-
-    // Build structured Trial Balance Rows
+    // Positive amount = debit balance, negative = credit balance
     const rows = [
+      { code: '1001', key: 'cash', group: 'currentAssets', ...side(b.cash) },
       {
-        code: '1001',
-        name: 'Cash in Hand (रोकड़ बही शेष)',
-        hindi_name: 'रोकड़ खाता',
-        group: 'Current Assets',
-        debit: netCash >= 0 ? netCash : 0,
-        credit: netCash < 0 ? Math.abs(netCash) : 0
-      },
-      {
-        code: '1002',
-        name: 'Sundry Debtors / Buyers (व्यापारी उधारी खाते)',
-        hindi_name: 'विविध देनदार (खरीदार)',
-        group: 'Current Assets',
-        debit: totalDebtors,
-        credit: 0,
-        subItems: buyers.filter(b => b.outstanding_udhaar > 0).map(b => ({
-          name: b.party_name,
-          code: b.short_code,
-          amount: b.outstanding_udhaar
+        code: '1002', key: 'debtors', group: 'currentAssets', ...side(b.debtors),
+        subItems: b.buyers.filter(x => (parseFloat(x.outstanding_udhaar) || 0) > 0).map(x => ({
+          name: x.party_name, code: x.short_code, amount: parseFloat(x.outstanding_udhaar) || 0
         }))
       },
-      {
-        code: '1003',
-        name: 'Produce Closing Stock (अनबिका माल मूल्य)',
-        hindi_name: 'अंतिम रहतिया (स्टॉक)',
-        group: 'Current Assets',
-        debit: closingStockVal,
-        credit: 0
-      },
-      {
-        code: '2001',
-        name: 'Sundry Creditors / Farmers (किसान देयता)',
-        hindi_name: 'विविध लेनदार (किसान)',
-        group: 'Current Liabilities',
-        debit: 0,
-        credit: totalCreditors
-      },
-      {
-        code: '2002',
-        name: 'Freight Balance Payable (देय गाड़ी भाड़ा)',
-        hindi_name: 'परिवहन भाड़ा देयता',
-        group: 'Current Liabilities',
-        debit: 0,
-        credit: totalFreightBalance
-      },
-      {
-        code: '3001',
-        name: 'Commission & Dami Income (आढ़त / दलाली आय)',
-        hindi_name: 'कमीशन व आढ़त खाता',
-        group: 'Revenue',
-        debit: 0,
-        credit: commissionIncome
-      },
-      {
-        code: '4001',
-        name: 'Freight Advance Paid (भाड़ा अग्रिम व्यय)',
-        hindi_name: 'अग्रिम भाड़ा खर्च',
-        group: 'Expenses',
-        debit: totalFreightAdvances,
-        credit: 0
-      }
-    ];
+      { code: '1003', key: 'closingStock', group: 'currentAssets', ...side(b.closingStock) },
+      { code: '2001', key: 'growerPayables', group: 'currentLiabilities', ...side(-b.growerPayables) },
+      { code: '2002', key: 'freightPayable', group: 'currentLiabilities', ...side(-b.freightPayable) },
+      { code: '3001', key: 'commissionIncome', group: 'revenue', ...side(-b.commissionIncome), ratePct: b.rates.commissionPct },
+      { code: '3002', key: 'tradingMargin', group: 'revenue', ...side(-b.tradingMargin) },
+      { code: '9001', key: 'openingCapital', group: 'capital', ...side(-b.openingCash) }
+    ].filter(r => r.debit !== 0 || r.credit !== 0 || r.code === '1001');
 
-    // Add custom journal accounts
-    let customCode = 5001;
-    Object.keys(journalAccounts).forEach(accName => {
-      const acc = journalAccounts[accName];
-      const net = acc.dr - acc.cr;
-      if (net !== 0) {
-        rows.push({
-          code: String(customCode++),
-          name: accName,
-          hindi_name: accName,
-          group: net > 0 ? 'Assets / Expenses' : 'Liabilities / Income',
-          debit: net > 0 ? net : 0,
-          credit: net < 0 ? Math.abs(net) : 0
-        });
-      }
+    let code = 5001;
+    b.otherBalances.forEach(a => {
+      rows.push({ code: String(code++), name: a.name, group: a.net > 0 ? 'otherDebit' : 'otherCredit', ...side(a.net) });
     });
 
-    // Calculate totals
-    let totalDebit = rows.reduce((s, r) => s + r.debit, 0);
-    let totalCredit = rows.reduce((s, r) => s + r.credit, 0);
-
-    // Balanced Proprietor's Capital / Reserve (मालिक की पूंजी व संतुलन खाता)
-    const diff = totalDebit - totalCredit;
-    if (diff > 0) {
-      rows.push({
-        code: '9001',
-        name: "Proprietor's Capital & Retained Earnings (पूंजी व व्यापार शेष)",
-        hindi_name: 'पूंजी व व्यापारिक संतुलन',
-        group: 'Capital & Equity',
-        debit: 0,
-        credit: diff
-      });
-      totalCredit += diff;
-    } else if (diff < 0) {
-      rows.push({
-        code: '9001',
-        name: "Proprietor's Drawings / Loss Reserve (आहरण / पूंजी संतुलन)",
-        hindi_name: 'पूंजी संतुलन',
-        group: 'Capital & Equity',
-        debit: Math.abs(diff),
-        credit: 0
-      });
-      totalDebit += Math.abs(diff);
-    }
+    const totalDebit = round2(rows.reduce((s, r) => s + r.debit, 0));
+    const totalCredit = round2(rows.reduce((s, r) => s + r.credit, 0));
+    const difference = round2(totalDebit - totalCredit);
 
     res.json({
       asOnDate: new Date().toISOString().split('T')[0],
-      totalDebit: Math.round(totalDebit),
-      totalCredit: Math.round(totalCredit),
-      isBalanced: Math.round(totalDebit) === Math.round(totalCredit),
+      totalDebit,
+      totalCredit,
+      difference,
+      isBalanced: Math.abs(difference) < 1,
       rows
     });
   } catch (err) {
@@ -479,91 +422,46 @@ router.get('/trial-balance', authenticate, async (req, res) => {
   }
 });
 
-// ================= 5. BALANCE SHEET (आर्थिक चिट्ठा / तुलन पत्र) =================
+// Balance sheet (तुलन पत्र)
 router.get('/balance-sheet', authenticate, async (req, res) => {
   try {
-    const tenantId = req.user.tenantId;
+    const b = await computeBooks(req.user.tenantId);
+    const otherDebits = b.otherBalances.filter(a => a.net > 0);
+    const otherCredits = b.otherBalances.filter(a => a.net < 0);
 
-    // 1. Cash Balance
-    const cashTxs = await query(`SELECT type, amount FROM cash_transactions WHERE tenant_id = ?`, [tenantId]);
-    let totalJama = 0;
-    let totalKharch = 0;
-    cashTxs.forEach(tx => {
-      const amt = parseFloat(tx.amount) || 0;
-      if (tx.type === 'JAMA') totalJama += amt;
-      if (tx.type === 'KHARCH') totalKharch += amt;
-    });
-    const tenantRec = await queryOne(`SELECT opening_cash FROM tenants WHERE id = ?`, [tenantId]);
-    const openingCash = (tenantRec && tenantRec.opening_cash !== null && tenantRec.opening_cash !== undefined) ? (parseFloat(tenantRec.opening_cash) || 0) : 0;
-    const netCash = Math.max(0, openingCash + totalJama - totalKharch);
-
-    // 2. Sundry Debtors (Trade Receivables)
-    const buyers = await query(`SELECT outstanding_udhaar FROM accounts WHERE tenant_id = ?`, [tenantId]);
-    const totalDebtors = buyers.reduce((sum, b) => sum + (parseFloat(b.outstanding_udhaar) || 0), 0);
-
-    // 3. Inventory / Closing Stock
-    const lots = await query(`SELECT remaining_quantity, arrival_rate FROM sales_lots WHERE tenant_id = ?`, [tenantId]);
-    let closingStockVal = 0;
-    lots.forEach(l => {
-      const rem = parseInt(l.remaining_quantity) || 0;
-      const rate = parseFloat(l.arrival_rate) || 0;
-      if (rem > 0 && rate > 0) {
-        closingStockVal += (rem * rate);
-      }
-    });
-
-    // 4. Current Liabilities (Farmer payables & freight balance)
-    const arrivals = await query(`SELECT freight_balance, freight_advance_paid FROM arrivals WHERE tenant_id = ?`, [tenantId]);
-    const totalFreightBalance = arrivals.reduce((sum, a) => sum + (parseFloat(a.freight_balance) || 0), 0);
-    const totalFreightAdvances = arrivals.reduce((sum, a) => sum + (parseFloat(a.freight_advance_paid) || 0), 0);
-
-    const sales = await query(`SELECT quantity, arrival_rate, gross_amount FROM split_sales WHERE tenant_id = ?`, [tenantId]);
-    let totalFarmerSalesVal = 0;
-    let totalSalesGross = 0;
-    sales.forEach(s => {
-      totalFarmerSalesVal += (s.quantity * (parseFloat(s.arrival_rate) || 0));
-      totalSalesGross += (parseFloat(s.gross_amount) || 0);
-    });
-    const commissionIncome = Math.round(totalSalesGross * 0.025);
-    const totalCreditors = Math.max(0, totalFarmerSalesVal - totalFreightAdvances - commissionIncome);
-
-    // Assets Breakdown
     const assets = {
       currentAssets: [
-        { name: 'Cash in Hand (रोकड़ बही शेष)', amount: netCash, notes: 'Physical cash balance' },
-        { name: 'Trade Receivables / Debtors (व्यापारी उधारी)', amount: totalDebtors, notes: 'Outstanding recovery from buyers' },
-        { name: 'Closing Produce Stock (अंतिम रहतिया / स्टॉक)', amount: closingStockVal, notes: 'Unsold stock in godown/yard at arrival cost' }
+        { key: 'cash', amount: round2(b.cash) },
+        { key: 'debtors', amount: round2(b.debtors) },
+        { key: 'closingStock', amount: round2(b.closingStock) },
+        ...otherDebits.map(a => ({ name: a.name, amount: round2(a.net) }))
       ],
-      fixedAssets: [
-        { name: 'Weighbridge & Electronic Scales (धर्मकांटा / इलेक्ट्रॉनिक तराजू)', amount: 75000, notes: 'Mandi shop equipment' },
-        { name: 'Office Furniture & Computers (दुकान फर्नीचर व उपकरण)', amount: 45000, notes: 'Billing setup' }
-      ]
+      // No fixed-asset register exists yet, so none are reported
+      fixedAssets: []
     };
-
-    const totalCurrentAssets = assets.currentAssets.reduce((s, a) => s + a.amount, 0);
-    const totalFixedAssets = assets.fixedAssets.reduce((s, a) => s + a.amount, 0);
-    const totalAssets = totalCurrentAssets + totalFixedAssets;
-
-    // Liabilities Breakdown
     const liabilities = {
       currentLiabilities: [
-        { name: 'Trade Payables / Farmers (किसान देयता)', amount: totalCreditors, notes: 'Net produce value payable to growers' },
-        { name: 'Transporter Freight Payable (गाड़ी भाड़ा देय)', amount: totalFreightBalance, notes: 'Pending driver balances' }
+        { key: 'growerPayables', amount: round2(b.growerPayables) },
+        { key: 'freightPayable', amount: round2(b.freightPayable) },
+        ...otherCredits.map(a => ({ name: a.name, amount: round2(-a.net) }))
       ]
     };
-    const totalCurrentLiabilities = liabilities.currentLiabilities.reduce((s, l) => s + l.amount, 0);
-
-    // Owner's Equity & Net Retained Earnings
-    // Equity = Assets - Current Liabilities (so Balance Sheet is automatically strictly balanced)
-    const netWorth = totalAssets - totalCurrentLiabilities;
     const equity = {
       capital: [
-        { name: "Proprietor's Capital (प्रारंभिक पूंजी)", amount: Math.max(120000, Math.round(netWorth * 0.6)), notes: 'Initial shop investment' },
-        { name: 'Retained Operating Profit (संचित आढ़त व व्यापारिक लाभ)', amount: Math.max(0, netWorth - Math.max(120000, Math.round(netWorth * 0.6))), notes: 'Cumulative net earnings' }
+        { key: 'openingCapital', amount: round2(b.openingCash) },
+        { key: 'commissionIncome', amount: round2(b.commissionIncome), ratePct: b.rates.commissionPct },
+        { key: 'tradingMargin', amount: round2(b.tradingMargin) }
       ]
     };
-    const totalEquity = equity.capital.reduce((s, c) => s + c.amount, 0);
-    const totalLiabilitiesAndEquity = totalCurrentLiabilities + totalEquity;
+
+    const sum = (list) => round2(list.reduce((s, x) => s + x.amount, 0));
+    const totalCurrentAssets = sum(assets.currentAssets);
+    const totalFixedAssets = sum(assets.fixedAssets);
+    const totalAssets = round2(totalCurrentAssets + totalFixedAssets);
+    const totalCurrentLiabilities = sum(liabilities.currentLiabilities);
+    const totalEquity = sum(equity.capital);
+    const totalLiabilitiesAndEquity = round2(totalCurrentLiabilities + totalEquity);
+    const difference = round2(totalAssets - totalLiabilitiesAndEquity);
 
     res.json({
       asOnDate: new Date().toISOString().split('T')[0],
@@ -576,7 +474,8 @@ router.get('/balance-sheet', authenticate, async (req, res) => {
       totalCurrentLiabilities,
       totalEquity,
       totalLiabilitiesAndEquity,
-      isBalanced: totalAssets === totalLiabilitiesAndEquity
+      difference,
+      isBalanced: Math.abs(difference) < 1
     });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to generate balance sheet.');
@@ -717,6 +616,8 @@ router.post('/drivers/payment', authenticate, async (req, res) => {
     const currentTime = new Date().toTimeString().split(' ')[0];
     const today = new Date().toISOString().split('T')[0];
 
+    const autoVoucherNo = uid('JV-FRT');
+    await withTransaction(async () => {
     // 1. If Cash, record in Rokad Cashbook as KHARCH
     if (mode.toLowerCase().includes('cash')) {
       await run(`
@@ -726,7 +627,6 @@ router.post('/drivers/payment', authenticate, async (req, res) => {
     }
 
     // 2. Balanced Double-Entry Journal Voucher (Dr = Cr)
-    const autoVoucherNo = `JV-FRT-${Date.now().toString().slice(-6)}`;
     await run(`
       INSERT INTO journal_entries (id, tenant_id, voucher_no, date, debit_account, credit_account, amount, narration, created_by)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -735,8 +635,8 @@ router.post('/drivers/payment', authenticate, async (req, res) => {
       tenantId,
       autoVoucherNo,
       today,
-      `Transporter Freight Payable - ${dName} (${truck})`,
-      mode.toLowerCase().includes('cash') ? 'Cash in Hand (रोकड़ बही)' : 'Bank / Online Account',
+      `${FREIGHT_PREFIX}${dName} (${truck})`,
+      mode.toLowerCase().includes('cash') ? CASH_ACCOUNT : BANK_ACCOUNT,
       amt,
       narration || `Driver Freight Payment: ₹${amt} paid to ${dName} (${truck}) via ${mode}`,
       req.user.name || 'System'
@@ -770,6 +670,7 @@ router.post('/drivers/payment', authenticate, async (req, res) => {
         remAmt -= toDeduct;
       }
     }
+    });
 
     await auditLog({
       tenantId,
@@ -943,6 +844,7 @@ router.post('/crates/movement', authenticate, async (req, res) => {
     const txId = 'CTX-' + Date.now() + '-' + Math.floor(100 + Math.random() * 900);
     const entryDate = date || new Date().toISOString().split('T')[0];
 
+    await withTransaction(async () => {
     await run(`
       INSERT INTO crate_transactions (
         id, tenant_id, date, entity_type, entity_name, entity_phone, 
@@ -964,6 +866,7 @@ router.post('/crates/movement', authenticate, async (req, res) => {
         WHERE tenant_id = ? AND name = ?
       `, [delta, tenantId, cleanEntity]);
     }
+    });
 
     await auditLog({
       tenantId,

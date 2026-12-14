@@ -28,7 +28,7 @@ const PLAN_STYLES = {
 
 function MandiApp() {
   const { user, isAuthenticated, loading, logout, isImpersonating } = useAuth();
-  const { currentTenant, activeTenant, workspaceConfig, isOnboardingModalOpen, setIsOnboardingModalOpen } = useTenant();
+  const { currentTenant, activeTenant, workspaceConfig, workspaceTitle, isOnboardingModalOpen, setIsOnboardingModalOpen } = useTenant();
   const { language, setLanguage, t } = useLanguage();
   const tenant = currentTenant || activeTenant;
 
@@ -74,8 +74,8 @@ function MandiApp() {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-white">
         <div className="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-4" />
-        <div className="text-base font-bold tracking-wider uppercase">Loading ArhatPro Mandi ERP...</div>
-        <div className="text-xs text-emerald-400 mt-1">Connecting to Relational SQL Database &amp; Express API</div>
+        <div className="text-base font-bold tracking-wider uppercase">{t('app.loadingArhatproMandiErp')}</div>
+        <div className="text-xs text-emerald-400 mt-1">{t('app.connectingRelationalSqlDatabaseExpress')}</div>
       </div>
     );
   }
@@ -148,7 +148,7 @@ function MandiApp() {
               <button
                 onClick={() => setMobileMenuOpen(true)}
                 className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 shrink-0"
-                aria-label="Open menu"
+                aria-label={t('app.openMenu')}
               >
                 <Menu className="w-5 h-5" />
               </button>
@@ -163,12 +163,12 @@ function MandiApp() {
                 </div>
                 <div className="min-w-0">
                   <div className="font-black text-slate-900 text-sm leading-tight truncate max-w-[140px] sm:max-w-xs">
-                    {tenant?.firm_name || 'ArhatPro Mandi'}
+                    {tenant?.firm_name || t('app.arhatproMandi')}
                   </div>
                   <div className="text-[10px] text-slate-400 truncate hidden sm:block">
                     {tenant?.shop_no && <span>{tenant.shop_no} • </span>}
-                    {tenant?.mandi_name || 'Azadpur APMC'}
-                    {isImpersonating && <span className="ml-1 text-amber-500 font-bold">👀 Audit Mode</span>}
+                    {tenant?.mandi_name}
+                    {isImpersonating && <span className="ml-1 text-amber-500 font-bold">{t('app.auditMode')}</span>}
                   </div>
                 </div>
               </div>
@@ -184,8 +184,8 @@ function MandiApp() {
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
                   className="bg-transparent text-xs font-bold text-slate-700 focus:outline-none cursor-pointer pr-0.5"
-                  aria-label="Select Language"
-                  title={t('Switch Language', 'भाषा बदलें')}
+                  aria-label={t('app.selectLanguage')}
+                  title={t('app.switchLanguage')}
                 >
                   {SUPPORTED_LANGUAGES.map(lang => (
                     <option key={lang.code} value={lang.code} className="text-slate-900 bg-white">
@@ -201,23 +201,23 @@ function MandiApp() {
                   type="button"
                   onClick={() => setIsOnboardingModalOpen(true)}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-100 hover:bg-emerald-50 hover:border-emerald-300 text-slate-800 rounded-xl text-xs font-bold border border-slate-200 transition-all cursor-pointer"
-                  title={t('Super Admin: Change Mandi Business Type & Personalize Screens', 'सुपर एडमिन: व्यापार श्रेणी बदलें')}
+                  title={t('app.superAdminChangeMandiBusiness')}
                 >
                   <span>{workspaceConfig?.icon || '🏢'}</span>
                   <span className="hidden lg:inline text-slate-700">
-                    {language === 'hi' ? (workspaceConfig?.businessTitleHi || workspaceConfig?.businessTitle || 'मंडी मोड') : (workspaceConfig?.businessTitle || 'Mandi Mode')}
+                    {workspaceTitle}
                   </span>
                   <span className="text-[10px] text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded font-bold">
-                    ⚡ {t('Mode', 'मोड')}
+                    ⚡ {t('app.mode')}
                   </span>
                 </button>
               ) : (
                 <div
                   className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-100 text-slate-700 rounded-xl text-xs font-bold border border-slate-200"
-                  title={language === 'hi' ? (workspaceConfig?.businessTitleHi || workspaceConfig?.businessTitle || 'मंडी मोड') : (workspaceConfig?.businessTitle || 'Mandi Mode')}
+                  title={workspaceTitle}
                 >
                   <span>{workspaceConfig?.icon || '🏢'}</span>
-                  <span className="hidden lg:inline text-slate-700">{workspaceConfig?.businessTitle || 'Mandi Mode'}</span>
+                  <span className="hidden lg:inline text-slate-700">{workspaceTitle}</span>
                 </div>
               )}
 
@@ -232,11 +232,11 @@ function MandiApp() {
                   className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-black transition-all hover:shadow-sm cursor-pointer ${
                     (PLAN_STYLES[tenant?.plan] || PLAN_STYLES.Free).badge
                   }`}
-                  title="Upgrade / Buy Plan — प्लान अपग्रेड करें"
+                  title={t('app.upgradeBuyPlan')}
                 >
                   <Crown className="w-3 h-3 shrink-0" />
-                  <span className="hidden xs:inline">{tenant?.plan || 'Free'}</span>
-                  <span className="hidden sm:inline text-[9px] opacity-70">↑ Upgrade</span>
+                  <span className="hidden xs:inline">{t(`plans.${(tenant?.plan || 'Free').toLowerCase()}`)}</span>
+                  <span className="hidden sm:inline text-[9px] opacity-70">{t('app.upgrade')}</span>
                 </button>
               )}
 
@@ -244,10 +244,10 @@ function MandiApp() {
               <button
                 onClick={() => setActiveTab('quick-trade')}
                 className="flex items-center gap-1 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
-                title="Quick Trade (F2)"
+                title={t('app.quickTradeF2')}
               >
                 <Zap className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">Quick Trade</span>
+                <span className="hidden sm:inline">{t('common.quick_trade')}</span>
               </button>
 
               {/* Super Admin button */}
@@ -257,7 +257,7 @@ function MandiApp() {
                   className="flex items-center gap-1 px-3 py-1.5 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-xl text-xs font-bold transition-all cursor-pointer"
                 >
                   <Crown className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Super Admin</span>
+                  <span className="hidden sm:inline">{t('common.role_super_admin')}</span>
                 </button>
               )}
 
@@ -268,7 +268,7 @@ function MandiApp() {
                 </span>
                 <div>
                   <div className="text-xs font-bold text-slate-800 leading-tight truncate max-w-[90px]">{user?.name}</div>
-                  <div className="text-[9px] text-slate-400 truncate">{user?.roleLabel || user?.role}</div>
+                  <div className="text-[9px] text-slate-400 truncate">{t(`common.role_${user?.role || 'munshi'}`)}</div>
                 </div>
               </div>
 
@@ -276,7 +276,7 @@ function MandiApp() {
               <button
                 onClick={logout}
                 className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
-                title="Logout / लॉग आउट"
+                title={t('app.logout')}
               >
                 <LogOut className="w-4 h-4" />
               </button>

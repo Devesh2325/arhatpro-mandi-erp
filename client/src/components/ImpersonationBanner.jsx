@@ -1,9 +1,11 @@
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { Lock, LogOut } from 'lucide-react';
 
 export default function ImpersonationBanner() {
   const { isImpersonating, auditedFirmName, stopImpersonation } = useAuth();
+  const { t } = useLanguage();
 
   if (!isImpersonating) return null;
 
@@ -12,7 +14,7 @@ export default function ImpersonationBanner() {
       <div className="flex items-center gap-2">
         <Lock className="w-4 h-4 animate-pulse text-slate-950" />
         <span>
-          SUPER ADMIN IMPERSONATION MODE: Viewing <span className="underline font-black">"{auditedFirmName}"</span> (Audit Mode • View-Only • Changes Locked)
+          {t('impersonation.superAdminImpersonationModeViewing')} <span className="underline font-black">"{auditedFirmName || t('impersonation.unnamedAgency')}"</span> {t('impersonation.auditModeViewOnlyChanges')}
         </span>
       </div>
       <button
@@ -21,7 +23,7 @@ export default function ImpersonationBanner() {
         className="px-3.5 py-1.5 bg-slate-950 hover:bg-slate-800 text-white rounded-xl text-xs font-black shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
       >
         <LogOut className="w-3.5 h-3.5" />
-        Exit Impersonation ✕
+        {t('impersonation.exitImpersonation')}
       </button>
     </div>
   );

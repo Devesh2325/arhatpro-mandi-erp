@@ -94,10 +94,26 @@ router.put('/:id', authenticate, async (req, res) => {
 
     const {
       firm_name, hindi_name, tagline, proprietor, shop_no, mandi_name, apmc_license_no,
-      gstin, phone, bank_name, account_no, ifsc, upi_id, standard_commission,
-      palledari_rate_per_box, bill_format, bill_disclaimer, logo_icon, logo_url, theme_color,
+      gstin, phone, bank_name, account_no, ifsc, upi_id,
+      bill_format, bill_disclaimer, logo_icon, logo_url, theme_color,
       workspace_config, business_type, onboarding_completed
     } = req.body;
+
+    // Rates: keep the stored value when a field is missing; reject out-of-range values
+    const rateFields = {
+      standard_commission: 100, palledari_rate_per_box: 100000, buyer_dami_pct: 100, market_fee_pct: 100,
+      rdf_pct: 100, loading_palledari_per_unit: 100000, interest_rate_annual: 100, credit_days: 365
+    };
+    const rates = {};
+    for (const [field, max] of Object.entries(rateFields)) {
+      const raw = req.body[field];
+      if (raw === undefined || raw === null || raw === '') { rates[field] = undefined; continue; }
+      const value = parseFloat(raw);
+      if (!Number.isFinite(value) || value < 0 || value > max) {
+        return res.status(400).json({ error: `Invalid value for ${field}.`, code: 'INVALID_RATE', field });
+      }
+      rates[field] = field === 'credit_days' ? Math.round(value) : value;
+    }
 
     // Validate safe logo URL if supplied
     const safeLogoUrl = logo_url !== undefined ? sanitizeSafeUrl(logo_url) : undefined;
@@ -127,6 +143,12 @@ router.put('/:id', authenticate, async (req, res) => {
         upi_id = COALESCE(?, upi_id),
         standard_commission = COALESCE(?, standard_commission),
         palledari_rate_per_box = COALESCE(?, palledari_rate_per_box),
+        buyer_dami_pct = COALESCE(?, buyer_dami_pct),
+        market_fee_pct = COALESCE(?, market_fee_pct),
+        rdf_pct = COALESCE(?, rdf_pct),
+        loading_palledari_per_unit = COALESCE(?, loading_palledari_per_unit),
+        interest_rate_annual = COALESCE(?, interest_rate_annual),
+        credit_days = COALESCE(?, credit_days),
         bill_format = COALESCE(?, bill_format),
         bill_disclaimer = COALESCE(?, bill_disclaimer),
         logo_icon = COALESCE(?, logo_icon),
@@ -138,8 +160,10 @@ router.put('/:id', authenticate, async (req, res) => {
       WHERE id = ?
     `, [
       firm_name, hindi_name, tagline, proprietor, shop_no, mandi_name, apmc_license_no,
-      gstin, phone, bank_name, account_no, ifsc, upi_id, standard_commission,
-      palledari_rate_per_box, bill_format, bill_disclaimer, logo_icon, safeLogoUrl, theme_color,
+      gstin, phone, bank_name, account_no, ifsc, upi_id, rates.standard_commission,
+      rates.palledari_rate_per_box, rates.buyer_dami_pct, rates.market_fee_pct, rates.rdf_pct,
+      rates.loading_palledari_per_unit, rates.interest_rate_annual, rates.credit_days,
+      bill_format, bill_disclaimer, logo_icon, safeLogoUrl, theme_color,
       targetWorkspaceConfig, targetBusinessType, onboarding_completed,
       tId
     ]);

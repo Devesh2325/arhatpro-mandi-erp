@@ -2,15 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useTenant, BUSINESS_PRESETS } from '../context/TenantContext';
+import { useLanguage } from '../context/LanguageContext';
 import { ShieldAlert, Users, CreditCard, Calendar, Eye, CheckCircle, AlertTriangle, RefreshCw, Clock, ArrowUpRight, Search, Zap, Lock } from 'lucide-react';
 
 export default function SuperAdmin() {
   const { user } = useAuth();
   const { startImpersonation } = useTenant();
+  const { t } = useLanguage();
 
   const [metrics, setMetrics] = useState(null);
   const [tenants, setTenants] = useState([]);
   const [requests, setRequests] = useState([]);
+  const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [message, setMessage] = useState(null);
@@ -23,14 +26,16 @@ export default function SuperAdmin() {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [mRes, tRes, rRes] = await Promise.all([
+      const [mRes, tRes, rRes, lRes] = await Promise.all([
         api.getAdminMetrics(),
         api.getAdminTenants(),
-        api.getAdminRequests()
+        api.getAdminRequests(),
+        api.getAdminLeads().catch(() => [])
       ]);
       setMetrics(mRes.metrics || {});
       setTenants(tRes.tenants || []);
       setRequests(rRes.requests || []);
+      setLeads(lRes);
     } catch (err) {
       console.error('Failed to load super admin data:', err);
     } finally {
@@ -48,10 +53,10 @@ export default function SuperAdmin() {
         workspace_config: preset ? JSON.stringify(preset.config) : undefined,
         onboarding_completed: 1
       });
-      setMessage({ type: 'success', text: `Updated Mandi Business Type to "${preset?.name || newType}"!` });
+      setMessage({ type: 'success', text: t('superAdmin.updatedMandiBusinessType', { value: preset ? t(`business.${preset.id}.name`) : newType }) });
       loadAll();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to update business type.' });
+      setMessage({ type: 'error', text: err.message || t('errors.updateBusinessType') });
     } finally {
       setActionLoading(false);
     }
@@ -62,10 +67,10 @@ export default function SuperAdmin() {
     setMessage(null);
     try {
       await api.updateTenantSubscription(tenantId, { plan: newPlan });
-      setMessage({ type: 'success', text: `Updated subscription plan to ${newPlan.toUpperCase()}!` });
+      setMessage({ type: 'success', text: t('superAdmin.updatedSubscriptionPlan', { newPlan: newPlan.toUpperCase() }) });
       loadAll();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to update plan.' });
+      setMessage({ type: 'error', text: err.message || t('errors.updatePlan') });
     } finally {
       setActionLoading(false);
     }
@@ -76,10 +81,10 @@ export default function SuperAdmin() {
     setMessage(null);
     try {
       await api.extendSubscription(tenantId, days);
-      setMessage({ type: 'success', text: `Extended subscription validity by ${days} days!` });
+      setMessage({ type: 'success', text: t('superAdmin.extendedSubscriptionValidityDays', { days: days }) });
       loadAll();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to extend subscription.' });
+      setMessage({ type: 'error', text: err.message || t('errors.extendSubscription') });
     } finally {
       setActionLoading(false);
     }
@@ -91,10 +96,10 @@ export default function SuperAdmin() {
     setMessage(null);
     try {
       await api.toggleTenantStatus(tenantId, newStatus);
-      setMessage({ type: 'success', text: `Tenant status set to ${newStatus.toUpperCase()}!` });
+      setMessage({ type: 'success', text: t('superAdmin.tenantStatusSet', { newStatus: newStatus.toUpperCase() }) });
       loadAll();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to update status.' });
+      setMessage({ type: 'error', text: err.message || t('errors.updateStatus') });
     } finally {
       setActionLoading(false);
     }
@@ -105,28 +110,38 @@ export default function SuperAdmin() {
     setMessage(null);
     try {
       await api.resolveAdminRequest(requestId, status);
-      setMessage({ type: 'success', text: `Access request ${status}!` });
+      setMessage({ type: 'success', text: t('superAdmin.accessRequest', { status: status }) });
       loadAll();
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to resolve request.' });
+      setMessage({ type: 'error', text: err.message || t('errors.resolveRequest') });
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  const handleLeadStatus = async (leadId, status) => {
+    setMessage(null);
+    try {
+      await api.updateLeadStatus(leadId, status);
+      setLeads(prev => prev.map(l => (l.id === leadId ? { ...l, status } : l)));
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message || t('errors.updateLead') });
     }
   };
 
   const handleAuditImpersonate = async (tenant) => {
     try {
       await startImpersonation(tenant.id);
-      setMessage({ type: 'success', text: `Entered View-Only Audit Impersonation mode for "${tenant.name}". Mutation lock active.` });
+      setMessage({ type: 'success', text: t('superAdmin.enteredViewOnlyAuditImpersonation', { name: tenant.name }) });
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to impersonate tenant.' });
+      setMessage({ type: 'error', text: err.message || t('errors.impersonate') });
     }
   };
 
-  const filteredTenants = tenants.filter(t => 
-    t.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    t.apmc_license?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    t.subdomain?.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredTenants = tenants.filter(tn => 
+    tn.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    tn.apmc_license?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    tn.subdomain?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -135,20 +150,20 @@ export default function SuperAdmin() {
       <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-6 text-white shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-4 border border-indigo-900/50">
         <div>
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-semibold uppercase tracking-wider mb-2">
-            <ShieldAlert className="w-3.5 h-3.5 text-indigo-400" /> Platform Owner HQ
+            <ShieldAlert className="w-3.5 h-3.5 text-indigo-400" /> {t('superAdmin.platformOwnerHq')}
           </div>
           <h1 className="text-2xl font-black tracking-tight text-white flex items-center gap-2">
-            Super Admin Control Center
+            {t('superAdmin.superAdminControlCenter')}
           </h1>
           <p className="text-xs text-indigo-200 mt-1 max-w-xl">
-            Logged in as <span className="font-bold text-white underline">{user?.email}</span>. Manage SaaS subscription tiers (Monthly, Yearly, Enterprise), extend validity, approve tenant requests, and launch view-only audit sessions.
+            {t('superAdmin.logged')} <span className="font-bold text-white underline">{user?.email}</span>{t('superAdmin.manageSaasSubscriptionTiersMonthly')}
           </p>
         </div>
         <button
           onClick={loadAll}
           className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition-all shadow-md"
         >
-          <RefreshCw className="w-4 h-4" /> Refresh Telemetry
+          <RefreshCw className="w-4 h-4" /> {t('superAdmin.refreshTelemetry')}
         </button>
       </div>
 
@@ -165,42 +180,42 @@ export default function SuperAdmin() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Agencies</span>
+            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('superAdmin.totalAgencies')}</span>
             <Users className="w-5 h-5 text-indigo-600" />
           </div>
           <div className="text-2xl font-black text-gray-900 mt-2">{metrics?.total_tenants || tenants.length}</div>
-          <div className="text-xs text-indigo-600 font-semibold mt-1">Multi-Tenant Isolated</div>
+          <div className="text-xs text-indigo-600 font-semibold mt-1">{t('superAdmin.multiTenantIsolated')}</div>
         </div>
 
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Active Subscriptions</span>
+            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('superAdmin.activeSubscriptions')}</span>
             <CreditCard className="w-5 h-5 text-emerald-600" />
           </div>
           <div className="text-2xl font-black text-emerald-600 mt-2">
-            {tenants.filter(t => t.status === 'active').length}
+            {tenants.filter(tn => tn.status === 'active').length}
           </div>
-          <div className="text-xs text-gray-400 mt-1">Monthly, Yearly &amp; Enterprise</div>
+          <div className="text-xs text-gray-400 mt-1">{t('superAdmin.monthlyYearlyEnterprise')}</div>
         </div>
 
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Estimated ARR</span>
+            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('superAdmin.estimatedArr')}</span>
             <ArrowUpRight className="w-5 h-5 text-indigo-600" />
           </div>
           <div className="text-2xl font-black text-gray-900 mt-2">
-            ₹{((tenants.length * 2499 * 12) / 1000).toFixed(0)}k
+            ₹{Math.round((Number(metrics?.estimatedMrr) || 0) * 12).toLocaleString('en-IN')}
           </div>
-          <div className="text-xs text-emerald-600 font-semibold mt-1">+18.5% QoQ Run Rate</div>
+          <div className="text-xs text-emerald-600 font-semibold mt-1">{t('superAdmin.basedOnCurrentPlans')}</div>
         </div>
 
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Pending Requests</span>
+            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('superAdmin.pendingRequests')}</span>
             <Clock className="w-5 h-5 text-amber-600" />
           </div>
           <div className="text-2xl font-black text-amber-600 mt-2">{requests.length}</div>
-          <div className="text-xs text-amber-700 font-semibold mt-1">Awaiting APMC Verification</div>
+          <div className="text-xs text-amber-700 font-semibold mt-1">{t('superAdmin.awaitingApmcVerification')}</div>
         </div>
       </div>
 
@@ -208,14 +223,14 @@ export default function SuperAdmin() {
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden space-y-4">
         <div className="p-5 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-50">
           <div>
-            <h2 className="text-base font-bold text-gray-900">Tenant Agencies &amp; Subscription Tiers</h2>
-            <p className="text-xs text-gray-500">Configure tier access, extend licensing validity, and initiate audit impersonation.</p>
+            <h2 className="text-base font-bold text-gray-900">{t('superAdmin.tenantAgenciesSubscriptionTiers')}</h2>
+            <p className="text-xs text-gray-500">{t('superAdmin.configureTierAccessExtendLicensing')}</p>
           </div>
           <div className="relative w-full sm:w-64">
             <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search agency name, license..."
+              placeholder={t('superAdmin.searchAgencyNameLicense')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-9 pr-3 py-1.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 outline-none"
@@ -227,104 +242,104 @@ export default function SuperAdmin() {
           <table className="w-full text-left text-sm text-gray-600">
             <thead className="bg-gray-50 text-xs font-semibold text-gray-700 uppercase tracking-wider border-b border-gray-200">
               <tr>
-                <th className="py-3 px-4">Agency / Firm Name</th>
-                <th className="py-3 px-4">APMC License</th>
-                <th className="py-3 px-4">Mandi Business Model</th>
-                <th className="py-3 px-4">Subscription Plan</th>
-                <th className="py-3 px-4">Validity Expiry</th>
-                <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4 text-right">Admin Actions</th>
+                <th className="py-3 px-4">{t('superAdmin.agencyFirmName')}</th>
+                <th className="py-3 px-4">{t('superAdmin.apmcLicense')}</th>
+                <th className="py-3 px-4">{t('superAdmin.mandiBusinessModel')}</th>
+                <th className="py-3 px-4">{t('superAdmin.subscriptionPlan')}</th>
+                <th className="py-3 px-4">{t('superAdmin.validityExpiry')}</th>
+                <th className="py-3 px-4 text-center">{t('common.status')}</th>
+                <th className="py-3 px-4 text-right">{t('superAdmin.adminActions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {loading ? (
-                <tr><td colSpan="7" className="text-center py-8 text-gray-400">Loading tenants...</td></tr>
+                <tr><td colSpan="7" className="text-center py-8 text-gray-400">{t('superAdmin.loadingTenants')}</td></tr>
               ) : filteredTenants.length === 0 ? (
-                <tr><td colSpan="7" className="text-center py-8 text-gray-400">No tenants found.</td></tr>
+                <tr><td colSpan="7" className="text-center py-8 text-gray-400">{t('superAdmin.noTenantsFound')}</td></tr>
               ) : (
-                filteredTenants.map((t) => {
-                  const isActive = t.status === 'active';
-                  const expiryDate = t.valid_until ? new Date(t.valid_until).toLocaleDateString('en-IN') : 'Lifetime';
+                filteredTenants.map((tenant) => {
+                  const isActive = tenant.status === 'active';
+                  const expiryDate = tenant.valid_until ? new Date(tenant.valid_until).toLocaleDateString('en-IN') : t('superAdmin.lifetime');
 
                   return (
-                    <tr key={t.id} className="hover:bg-gray-50 transition-colors">
+                    <tr key={tenant.id} className="hover:bg-gray-50 transition-colors">
                       <td className="py-3 px-4">
-                        <div className="font-bold text-gray-900">{t.name || t.firm_name}</div>
-                        <div className="text-xs text-gray-400">ID: {t.id} • subdomain: {t.subdomain}</div>
+                        <div className="font-bold text-gray-900">{tenant.name || tenant.firm_name}</div>
+                        <div className="text-xs text-gray-400">{t('superAdmin.id')} {tenant.id} {t('superAdmin.subdomain')} {tenant.subdomain}</div>
                       </td>
-                      <td className="py-3 px-4 font-mono text-xs">{t.apmc_license || t.apmc_license_no || '—'}</td>
+                      <td className="py-3 px-4 font-mono text-xs">{tenant.apmc_license || tenant.apmc_license_no || '—'}</td>
                       <td className="py-3 px-4">
                         <select
-                          value={t.business_type || 'fruit_vegetable'}
-                          onChange={(e) => handleUpdateBusinessType(t.id, e.target.value)}
+                          value={tenant.business_type || 'fruit_vegetable'}
+                          onChange={(e) => handleUpdateBusinessType(tenant.id, e.target.value)}
                           disabled={actionLoading}
                           className="px-2 py-1 text-xs font-bold rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-950 outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
-                          title="Super Admin: Change Mandi Business Model"
+                          title={t('superAdmin.superAdminChangeMandiBusiness')}
                         >
                           {BUSINESS_PRESETS.map((p) => (
                             <option key={p.id} value={p.id}>
-                              {p.icon} {p.name}
+                              {p.icon} {t(`business.${p.id}.name`)}
                             </option>
                           ))}
                         </select>
                       </td>
                       <td className="py-3 px-4">
                         <select
-                          value={t.plan || 'monthly'}
-                          onChange={(e) => handleUpdatePlan(t.id, e.target.value)}
+                          value={String(tenant.plan || 'monthly').toLowerCase()}
+                          onChange={(e) => handleUpdatePlan(tenant.id, e.target.value)}
                           disabled={actionLoading}
                           className="px-2 py-1 text-xs font-bold rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-900 outline-none focus:ring-2 focus:ring-indigo-500"
                         >
-                          <option value="trial">Free Trial (7-Day)</option>
-                          <option value="monthly">Monthly (₹2,499/mo)</option>
-                          <option value="yearly">Yearly (₹24,999/yr)</option>
-                          <option value="enterprise">Enterprise Custom</option>
+                          <option value="trial">{t('plans.trial')}</option>
+                          <option value="monthly">{t('plans.monthly')}</option>
+                          <option value="yearly">{t('plans.yearly')}</option>
+                          <option value="enterprise">{t('plans.enterprise')}</option>
                         </select>
                       </td>
                       <td className="py-3 px-4">
                         <div className="text-xs font-medium text-gray-800">{expiryDate}</div>
                         <div className="flex gap-1 mt-1">
                           <button
-                            onClick={() => handleExtendValidity(t.id, 30)}
+                            onClick={() => handleExtendValidity(tenant.id, 30)}
                             disabled={actionLoading}
                             className="px-1.5 py-0.5 bg-gray-100 hover:bg-indigo-50 hover:text-indigo-600 text-gray-600 rounded text-[10px] font-bold transition-colors"
-                            title="Add 30 days"
+                            title={t('superAdmin.add30Days')}
                           >
-                            +30D
+                            {t('superAdmin.plus30Days')}
                           </button>
                           <button
-                            onClick={() => handleExtendValidity(t.id, 365)}
+                            onClick={() => handleExtendValidity(tenant.id, 365)}
                             disabled={actionLoading}
                             className="px-1.5 py-0.5 bg-gray-100 hover:bg-emerald-50 hover:text-emerald-600 text-gray-600 rounded text-[10px] font-bold transition-colors"
-                            title="Add 1 year"
+                            title={t('superAdmin.add1Year')}
                           >
-                            +1Y
+                            {t('superAdmin.plus1Year')}
                           </button>
                         </div>
                       </td>
                       <td className="py-3 px-4 text-center">
                         <button
-                          onClick={() => handleToggleStatus(t.id, t.status)}
+                          onClick={() => handleToggleStatus(tenant.id, tenant.status)}
                           disabled={actionLoading}
                           className={`px-2 py-0.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
                             isActive
                               ? 'bg-emerald-100 text-emerald-800 hover:bg-rose-100 hover:text-rose-800'
                               : 'bg-rose-100 text-rose-800 hover:bg-emerald-100 hover:text-emerald-800'
                           }`}
-                          title="Click to toggle active/suspend"
+                          title={t('superAdmin.clickToggleActiveSuspend')}
                         >
-                          {isActive ? 'Active' : 'Suspended'}
+                          {isActive ? t('common.active') : t('superAdmin.suspended')}
                         </button>
                       </td>
                       <td className="py-3 px-4 text-right">
                         <button
                           data-testid="audit-tenant-btn"
-                          onClick={() => handleAuditImpersonate(t)}
+                          onClick={() => handleAuditImpersonate(tenant)}
                           className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold shadow-sm transition-colors cursor-pointer"
-                          title="Audit Impersonate (View-Only Mode Locked)"
+                          title={t('superAdmin.auditImpersonateViewOnlyMode')}
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          <span>Audit View</span>
+                          <span>{t('superAdmin.auditView')}</span>
                         </button>
                       </td>
                     </tr>
@@ -340,27 +355,27 @@ export default function SuperAdmin() {
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
         <div className="p-5 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-gray-900">Pending Agency Registration Requests</h2>
-            <p className="text-xs text-gray-500">Self-serve commission agent onboarding requests needing APMC clearance.</p>
+            <h2 className="text-base font-bold text-gray-900">{t('superAdmin.pendingAgencyRegistrationRequests')}</h2>
+            <p className="text-xs text-gray-500">{t('superAdmin.selfServeCommissionAgentOnboarding')}</p>
           </div>
           <span className="px-2 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-bold">
-            {requests.length} Requests
+            {requests.length} {t('superAdmin.requests')}
           </span>
         </div>
 
         <table className="w-full text-left text-sm text-gray-600">
           <thead className="bg-gray-50 text-xs font-semibold text-gray-700 uppercase tracking-wider border-b border-gray-200">
             <tr>
-              <th className="py-3 px-4">Applicant Name</th>
-              <th className="py-3 px-4">Firm / Agency</th>
-              <th className="py-3 px-4">APMC License</th>
-              <th className="py-3 px-4">Tier</th>
-              <th className="py-3 px-4 text-right">Actions</th>
+              <th className="py-3 px-4">{t('superAdmin.applicantName')}</th>
+              <th className="py-3 px-4">{t('superAdmin.firmAgency')}</th>
+              <th className="py-3 px-4">{t('superAdmin.apmcLicense')}</th>
+              <th className="py-3 px-4">{t('superAdmin.tier')}</th>
+              <th className="py-3 px-4 text-right">{t('common.actions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {requests.length === 0 ? (
-              <tr><td colSpan="5" className="text-center py-6 text-gray-400">No pending access requests.</td></tr>
+              <tr><td colSpan="5" className="text-center py-6 text-gray-400">{t('superAdmin.noPendingAccessRequests')}</td></tr>
             ) : (
               requests.map(r => (
                 <tr key={r.id} className="hover:bg-gray-50">
@@ -369,10 +384,10 @@ export default function SuperAdmin() {
                     <div className="text-xs text-gray-400">{r.email} • {r.phone}</div>
                   </td>
                   <td className="py-3 px-4 font-semibold">{r.firm_name}</td>
-                  <td className="py-3 px-4 font-mono text-xs">{r.license_number || 'Under Process'}</td>
+                  <td className="py-3 px-4 font-mono text-xs">{r.license_number || t('superAdmin.underProcess')}</td>
                   <td className="py-3 px-4">
                     <span className="capitalize px-2 py-0.5 rounded text-xs font-bold bg-indigo-50 text-indigo-700">
-                      {r.requested_plan || 'monthly'}
+                      {t(`plans.${String(r.requested_plan || 'monthly').toLowerCase()}`)}
                     </span>
                   </td>
                   <td className="py-3 px-4 text-right space-x-2">
@@ -381,14 +396,14 @@ export default function SuperAdmin() {
                       disabled={actionLoading}
                       className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold"
                     >
-                      Approve
+                      {t('superAdmin.approve')}
                     </button>
                     <button
                       onClick={() => handleRequestAction(r.id, 'rejected')}
                       disabled={actionLoading}
                       className="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold"
                     >
-                      Reject
+                      {t('superAdmin.reject')}
                     </button>
                   </td>
                 </tr>
@@ -396,6 +411,63 @@ export default function SuperAdmin() {
             )}
           </tbody>
         </table>
+      </div>
+
+      {/* Demo requests from the landing page */}
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+        <div className="p-5 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-bold text-gray-900">{t('superAdmin.demoRequests')}</h2>
+            <p className="text-xs text-gray-500">{t('superAdmin.demoRequestsDesc')}</p>
+          </div>
+          <span className="px-2 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-bold">
+            {leads.filter(l => l.status === 'New').length} {t('superAdmin.leadStatus_New')}
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm text-gray-600">
+            <thead className="bg-gray-50 text-xs font-semibold text-gray-700 uppercase tracking-wider border-b border-gray-200">
+              <tr>
+                <th className="py-3 px-4">{t('superAdmin.leadName')}</th>
+                <th className="py-3 px-4">{t('superAdmin.leadMandi')}</th>
+                <th className="py-3 px-4">{t('superAdmin.leadBusiness')}</th>
+                <th className="py-3 px-4">{t('superAdmin.leadMessage')}</th>
+                <th className="py-3 px-4">{t('superAdmin.leadReceived')}</th>
+                <th className="py-3 px-4 text-right">{t('common.status')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {leads.length === 0 ? (
+                <tr><td colSpan="6" className="text-center py-6 text-gray-400">{t('superAdmin.noDemoRequests')}</td></tr>
+              ) : (
+                leads.map(lead => (
+                  <tr key={lead.id} className="hover:bg-gray-50 align-top">
+                    <td className="py-3 px-4">
+                      <div className="font-bold text-gray-900">{lead.name}</div>
+                      <a href={`tel:${lead.phone}`} className="text-xs text-indigo-600 hover:underline">{lead.phone}</a>
+                    </td>
+                    <td className="py-3 px-4 text-xs">{lead.mandi_name || '—'}</td>
+                    <td className="py-3 px-4 text-xs">{lead.business_type ? t(`business.${lead.business_type}.name`) : '—'}</td>
+                    <td className="py-3 px-4 text-xs max-w-xs whitespace-pre-wrap break-words">{lead.message || '—'}</td>
+                    <td className="py-3 px-4 text-xs">{lead.created_at ? new Date(lead.created_at).toLocaleString('en-IN') : '—'}</td>
+                    <td className="py-3 px-4 text-right">
+                      <select
+                        value={lead.status || 'New'}
+                        onChange={(e) => handleLeadStatus(lead.id, e.target.value)}
+                        className="px-2 py-1 text-xs font-bold rounded-lg border border-gray-300 bg-white outline-none focus:ring-2 focus:ring-indigo-500"
+                      >
+                        {['New', 'Contacted', 'Closed'].map(s => (
+                          <option key={s} value={s}>{t(`superAdmin.leadStatus_${s}`)}</option>
+                        ))}
+                      </select>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
