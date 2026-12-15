@@ -16,7 +16,14 @@ import Settings from './pages/Settings';
 import SuperAdmin from './pages/SuperAdmin';
 import OnboardingModal from './components/OnboardingModal';
 import LandingPage from './pages/LandingPage';
-import { Menu, Sparkles, Languages, Crown, Zap, LogOut } from 'lucide-react';
+import ChangePinModal from './components/ChangePinModal';
+import { Menu, Sparkles, Languages, Crown, Zap, LogOut, KeyRound } from 'lucide-react';
+
+const isAdminPath = () => {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname.toLowerCase();
+  return path === '/admin' || path.startsWith('/admin/') || path.startsWith('/super-admin');
+};
 
 const PLAN_STYLES = {
   Free:       { badge: 'bg-slate-100 text-slate-700 border-slate-300', dot: 'bg-slate-400' },
@@ -35,6 +42,7 @@ function MandiApp() {
 
   const [activeTab, setActiveTab] = useState('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [changePinOpen, setChangePinOpen] = useState(false);
 
   useEffect(() => {
     if (user?.role === 'super_admin' && !isImpersonating) {
@@ -82,10 +90,20 @@ function MandiApp() {
     );
   }
 
-  // If not logged in, show modern public Mandi ERP Landing Page with CTAs & Onboarding
+  // If not logged in, show modern public Mandi ERP Landing Page with CTAs & Onboarding.
+  // /admin (or /super-admin) opens the platform owner's sign-in page directly.
   if (!isAuthenticated) {
+    if (isAdminPath()) {
+      return (
+        <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+          <AuthModal isModal={false} adminLogin />
+        </div>
+      );
+    }
     return <LandingPage />;
   }
+
+  const mustChangePin = !!user?.mustChangePin && !isImpersonating;
 
   const renderActivePage = () => {
     switch (activeTab) {
@@ -276,6 +294,18 @@ function MandiApp() {
                 </div>
               </div>
 
+              {/* Change own PIN / password */}
+              {!isImpersonating && (
+                <button
+                  onClick={() => setChangePinOpen(true)}
+                  className="p-2 text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 rounded-xl transition-colors cursor-pointer"
+                  title={t('changePin.title')}
+                  aria-label={t('changePin.title')}
+                >
+                  <KeyRound className="w-4 h-4" />
+                </button>
+              )}
+
               {/* Logout */}
               <button
                 onClick={logout}
@@ -300,6 +330,11 @@ function MandiApp() {
         isOpen={isOnboardingModalOpen}
         onClose={() => setIsOnboardingModalOpen(false)}
       />
+
+      {/* An admin gave this user a temporary PIN: they must pick their own before using the app */}
+      {(mustChangePin || changePinOpen) && (
+        <ChangePinModal forced={mustChangePin} onClose={() => setChangePinOpen(false)} />
+      )}
     </div>
   );
 }

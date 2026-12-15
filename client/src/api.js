@@ -47,6 +47,9 @@ export const API = {
   login: (identifier, pinOrPassword) => apiRequest('/auth/login', 'POST', { identifier, pinOrPassword }),
   signup: (formData) => apiRequest('/auth/signup', 'POST', formData),
   getMe: () => apiRequest('/auth/me'),
+  // Forgot PIN: sends a request to the agency owner and the super admin (no email / SMS)
+  forgotPassword: (identifier, note) => apiRequest('/auth/forgot-password', 'POST', { identifier, note }),
+  changePin: (currentPin, newPin) => apiRequest('/auth/change-pin', 'POST', { currentPin, newPin }),
   startImpersonation: (targetTenantId) => apiRequest('/auth/impersonate/start', 'POST', { targetTenantId }),
   stopImpersonation: () => apiRequest('/auth/impersonate/stop', 'POST'),
 
@@ -83,6 +86,12 @@ export const API = {
       phone: memberData.email || memberData.phone || '9999999999',
       pin: memberData.password || '1234'
     });
+  },
+  // Agency owner: set / reset a staff member's PIN. data: { newPin?, mustChange? }
+  resetTeamMemberPin: async (userId, data = {}) => {
+    const me = await apiRequest('/auth/me');
+    const tId = me.tenant?.id || me.user?.tenant_id;
+    return apiRequest(`/tenants/${tId}/team/${encodeURIComponent(userId)}/reset-pin`, 'POST', data);
   },
   deleteTeamMember: (tenantId, userId) => apiRequest(`/tenants/${tenantId}/team/${userId}`, 'DELETE'),
   deleteTenantMember: async (userId) => {
@@ -440,6 +449,11 @@ export const API = {
     const data = await apiRequest('/admin/leads');
     return Array.isArray(data) ? data : [];
   },
+  // Super admin: users & passwords
+  getAdminUsers: (q = '') => apiRequest(`/admin/users${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  adminResetPassword: (userId, data = {}) => apiRequest(`/admin/users/${encodeURIComponent(userId)}/reset-password`, 'POST', data),
+  getResetRequests: () => apiRequest('/admin/reset-requests'),
+  dismissResetRequest: (id) => apiRequest(`/admin/reset-requests/${encodeURIComponent(id)}/dismiss`, 'POST'),
   updateLeadStatus: (id, status) => apiRequest(`/admin/leads/${id}`, 'PUT', { status }),
   submitDemoRequest: (lead) => apiRequest('/leads', 'POST', lead),
   approveRequest: (id) => apiRequest(`/admin/requests/${id}/approve`, 'POST'),

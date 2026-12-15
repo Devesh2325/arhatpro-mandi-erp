@@ -179,7 +179,17 @@ const leadLimiter = rateLimit({
   message: { error: 'Too many requests from this IP. Please try again later.' }
 });
 
+// "Forgot PIN" requests: every request counts, success or not
+const forgotLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many requests from this IP. Please try again later.' }
+});
+
 module.exports = {
+  forgotLimiter,
   sanitizeString,
   sanitizeValue,
   sanitizeInputMiddleware,

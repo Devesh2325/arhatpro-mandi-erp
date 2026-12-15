@@ -3,6 +3,7 @@ import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useTenant, BUSINESS_PRESETS } from '../context/TenantContext';
 import { useLanguage } from '../context/LanguageContext';
+import SuperAdminUsers from '../components/SuperAdminUsers';
 import { ShieldAlert, Users, CreditCard, Calendar, Eye, CheckCircle, AlertTriangle, RefreshCw, Clock, ArrowUpRight, Search, Zap, Lock } from 'lucide-react';
 
 export default function SuperAdmin() {
@@ -218,6 +219,9 @@ export default function SuperAdmin() {
           <div className="text-xs text-amber-700 font-semibold mt-1">{t('superAdmin.awaitingApmcVerification')}</div>
         </div>
       </div>
+
+      {/* Users & passwords: forgot-PIN requests and PIN reset for any login */}
+      <SuperAdminUsers />
 
       {/* Tenant Subscriptions Management Table */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden space-y-4">

@@ -6,6 +6,7 @@ const { authenticate } = require('../middleware/auth');
 const { sanitizeSafeUrl, sendSafeError } = require('../middleware/security');
 const { verifyTenantAccess } = require('../utils/tenantAccess');
 const { quotePlan } = require('../utils/plans');
+const { resetUserSecret } = require('../utils/passwords');
 const { applySubscription } = require('../utils/subscription');
 
 // 1. List Accessible Tenants for Current User (Strict Multi-Tenant Isolation)
@@ -177,12 +178,14 @@ router.get('/:id/team', authenticate, async (req, res) => {
     if (!access.allowed) return res.status(access.status).json({ error: access.error });
 
     const members = await query(
-      `SELECT id, tenant_id, name, email, phone, role, role_label, permissions, created_at 
-       FROM users 
-       WHERE tenant_id = ?`,
+      `SELECT u.id, u.tenant_id, u.name, u.email, u.phone, u.role, u.role_label, u.permissions, u.created_at,
+              COALESCE(u.must_change_pin, 0) AS must_change_pin,
+              (SELECT COUNT(*) FROM password_reset_requests r WHERE r.user_id = u.id AND r.status = 'Pending') AS pending_requests
+       FROM users u
+       WHERE u.tenant_id = ?`,
       [req.params.id]
     );
-    res.json(members);
+    res.json(members.map(m => ({ ...m, must_change_pin: Number(m.must_change_pin) || 0, pending_requests: Number(m.pending_requests) || 0 })));
   } catch (err) {
     return sendSafeError(res, err, 'Could not fetch team members.');
   }
@@ -253,6 +256,43 @@ router.post('/:id/team', authenticate, async (req, res) => {
     });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to add staff member.');
+  }
+});
+
+// 5b. Reset a staff member's PIN (agency owner / super admin). Body: { newPin?, mustChange? }.
+//     Without newPin a 6-digit temporary PIN is made and returned once. Your own PIN is changed
+//     with "Change PIN" (it needs the current one), not here.
+router.post('/:id/team/:userId/reset-pin', authenticate, async (req, res) => {
+  try {
+    const access = await verifyTenantAccess(req, req.params.id, { requireAdmin: true });
+    if (!access.allowed) return res.status(access.status).json({ error: access.error });
+    if (req.user.isImpersonating) {
+      return res.status(403).json({ error: 'Audit view is read-only.' });
+    }
+    if (req.params.userId === req.user.id) {
+      return res.status(400).json({ error: 'Use "Change PIN" to change your own PIN.', code: 'OWN_ACCOUNT' });
+    }
+    const member = await queryOne(`SELECT id, role FROM users WHERE id = ? AND tenant_id = ?`, [req.params.userId, req.params.id]);
+    if (!member || member.role === 'super_admin') {
+      return res.status(404).json({ error: 'Staff member not found in this agency.' });
+    }
+    const result = await resetUserSecret({
+      userId: member.id,
+      newPin: req.body?.newPin,
+      mustChange: req.body?.mustChange !== false,
+      actor: req.user,
+      ipAddress: req.ip
+    });
+    res.json({
+      message: `PIN reset for ${result.user.name}.`,
+      userId: result.user.id,
+      pin: result.secret,
+      generated: result.generated,
+      mustChange: result.mustChange
+    });
+  } catch (err) {
+    if (err.status && err.status < 500) return res.status(err.status).json({ error: err.message, code: err.code });
+    return sendSafeError(res, err, 'Could not reset the PIN.');
   }
 });
 

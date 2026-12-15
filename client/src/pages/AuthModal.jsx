@@ -2,29 +2,66 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { sanitizeText, isValidPhone } from '../utils/sanitize';
-import { KeyRound, Rocket, AlertTriangle, X } from 'lucide-react';
+import { KeyRound, Rocket, AlertTriangle, X, Crown, ArrowLeft, CheckCircle, MessageCircle } from 'lucide-react';
 import Modal from '../components/Modal';
+import { api } from '../api';
+import { whatsappLink } from '../config/site';
 
 export default function AuthModal({
   initialTab = 'login',
   initialBusinessType = 'banana_store',
   isOpen = true,
   onClose = null,
-  isModal = false
+  isModal = false,
+  adminLogin = false
 }) {
   const { login, signup } = useAuth();
   const { t } = useLanguage();
-  const [tab, setTab] = useState(initialTab);
+  const [tab, setTab] = useState(adminLogin ? 'login' : initialTab);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (initialTab) setTab(initialTab);
-  }, [initialTab]);
+    if (initialTab && !adminLogin) setTab(initialTab);
+  }, [initialTab, adminLogin]);
 
   // Login form state
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+
+  // Forgot PIN form state
+  const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [forgotNote, setForgotNote] = useState('');
+  const [forgotSent, setForgotSent] = useState('');
+
+  const openForgot = () => {
+    setForgotIdentifier(loginIdentifier);
+    setForgotNote('');
+    setForgotSent('');
+    setError('');
+    setTab('forgot');
+  };
+
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    const identifier = forgotIdentifier.trim();
+    if (!identifier) {
+      setError(t('auth.forgotNeedIdentifier'));
+      return;
+    }
+    setLoading(true);
+    try {
+      await api.forgotPassword(identifier, sanitizeText(forgotNote, 300));
+      setForgotSent(t('auth.forgotSent'));
+    } catch (err) {
+      setError(err.message || t('auth.forgotFailed'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const supportLink = whatsappLink(t('auth.forgotWhatsappMessage', { login: forgotIdentifier.trim() }));
 
   // Signup form state
   const [signupForm, setSignupForm] = useState({
@@ -165,13 +202,25 @@ export default function AuthModal({
 
       {/* Brand Header */}
       <div className="text-center space-y-1.5">
-        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 flex items-center justify-center text-3xl mx-auto shadow-md text-white">
-          🌾
-        </div>
-        <h2 className="text-2xl font-black text-slate-900 tracking-tight">{t('auth.arhatproMandiErp')}</h2>
-        <p className="text-xs text-slate-500 font-medium">
-          {t('auth.multiMandiPlatformBananaStores')}
-        </p>
+        {adminLogin ? (
+          <>
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-600 to-slate-900 flex items-center justify-center mx-auto shadow-md text-white">
+              <Crown className="w-7 h-7" />
+            </div>
+            <h2 className="text-2xl font-black text-slate-900 tracking-tight">{t('auth.adminLoginTitle')}</h2>
+            <p className="text-xs text-slate-500 font-medium">{t('auth.adminLoginHelp')}</p>
+          </>
+        ) : (
+          <>
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 flex items-center justify-center text-3xl mx-auto shadow-md text-white">
+              🌾
+            </div>
+            <h2 className="text-2xl font-black text-slate-900 tracking-tight">{t('auth.arhatproMandiErp')}</h2>
+            <p className="text-xs text-slate-500 font-medium">
+              {t('auth.multiMandiPlatformBananaStores')}
+            </p>
+          </>
+        )}
       </div>
 
       {/* Error notification */}
@@ -183,6 +232,7 @@ export default function AuthModal({
       )}
 
       {/* Tab Switcher */}
+      {!adminLogin && tab !== 'forgot' && (
       <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-2xl text-xs font-bold gap-1">
         <button
           type="button"
@@ -205,9 +255,81 @@ export default function AuthModal({
           {t('auth.newStoreMandiRegistration')}
         </button>
       </div>
+      )}
 
-      {/* Tab 1: LOGIN FORM */}
-      {tab === 'login' ? (
+      {/* FORGOT PIN: the request goes to the agency owner and ArhatPro support, who set a new PIN */}
+      {tab === 'forgot' ? (
+        forgotSent ? (
+          <div className="space-y-4 text-xs">
+            <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl font-semibold flex gap-2">
+              <CheckCircle className="w-5 h-5 shrink-0 text-emerald-600" />
+              <span>{forgotSent}</span>
+            </div>
+            <p className="text-slate-600">{t('auth.forgotNextSteps')}</p>
+            {supportLink && (
+              <a
+                href={supportLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-3 bg-green-600 hover:bg-green-700 text-white rounded-xl font-bold text-sm flex items-center justify-center gap-2"
+              >
+                <MessageCircle className="w-4 h-4" /> {t('auth.forgotWhatsappSupport')}
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => { setTab('login'); setError(''); }}
+              className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-sm"
+            >
+              {t('auth.backToLogin')}
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleForgotSubmit} className="space-y-4 text-xs">
+            <div>
+              <h3 className="text-base font-black text-slate-900">{t('auth.forgotTitle')}</h3>
+              <p className="text-slate-500 mt-1">{t('auth.forgotHelp')}</p>
+            </div>
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('auth.registeredMobileNumberEmail')}</label>
+              <input
+                type="text"
+                required
+                autoFocus
+                value={forgotIdentifier}
+                onChange={(e) => setForgotIdentifier(e.target.value)}
+                placeholder={t('auth.eG9820011223UserMandi')}
+                className="w-full p-3 border border-slate-300 rounded-xl font-bold focus:ring-2 focus:ring-emerald-600 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('auth.forgotNoteLabel')}</label>
+              <textarea
+                rows={2}
+                maxLength={300}
+                value={forgotNote}
+                onChange={(e) => setForgotNote(e.target.value)}
+                placeholder={t('auth.forgotNotePlaceholder')}
+                className="w-full p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-600 focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-sm shadow-md transition-all cursor-pointer disabled:opacity-50"
+            >
+              {loading ? t('auth.forgotSending') : t('auth.forgotSubmit')}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setTab('login'); setError(''); }}
+              className="w-full py-2 text-slate-600 hover:text-slate-900 font-bold flex items-center justify-center gap-1"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> {t('auth.backToLogin')}
+            </button>
+          </form>
+        )
+      ) : (tab === 'login' || adminLogin) ? (
         <form onSubmit={handleLoginSubmit} className="space-y-4 text-xs">
           <div>
             <label className="font-bold text-slate-700 block mb-1">
@@ -235,6 +357,15 @@ export default function AuthModal({
               placeholder="••••••••"
               className="w-full p-3 border border-slate-300 rounded-xl font-mono text-sm font-bold focus:ring-2 focus:ring-emerald-600 focus:outline-none"
             />
+            <div className="text-right mt-1.5">
+              <button
+                type="button"
+                onClick={openForgot}
+                className="text-[11px] font-bold text-emerald-700 hover:text-emerald-900 hover:underline cursor-pointer"
+              >
+                {t('auth.forgotLink')}
+              </button>
+            </div>
           </div>
           <button
             type="submit"

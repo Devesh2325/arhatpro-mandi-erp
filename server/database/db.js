@@ -891,7 +891,29 @@ async function initSchema() {
     try { await run(sql); } catch (e) { console.error('Index warning:', e.message); }
   }
 
+  // ---- PIN / password reset ----
+  // must_change_pin = 1 after an admin sets a temporary PIN: the user picks a new one at next login
+  await safeAlter('users', 'must_change_pin INTEGER DEFAULT 0');
+  // "Forgot PIN" requests from the login screen, answered by the agency owner or the super admin
+  await run(`
+    CREATE TABLE IF NOT EXISTS password_reset_requests (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      tenant_id TEXT,
+      note TEXT,
+      status TEXT DEFAULT 'Pending', -- Pending, Done, Dismissed
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      resolved_at DATETIME,
+      resolved_by TEXT
+    );
+  `);
+  try {
+    await run(`CREATE INDEX IF NOT EXISTS idx_password_reset_user ON password_reset_requests(user_id, status)`);
+  } catch (e) { console.error('Index warning:', e.message); }
+
       await seedInitialData();
+      // Break-glass: SUPER_ADMIN_RESET_PASSWORD=true sets the super admin's password from SUPER_ADMIN_PASSWORD
+      await resetSuperAdminFromEnv();
       // Upgrade any pre-existing plaintext credentials in DB to bcrypt hashes
       await migratePlaintextPasswords();
       schemaInitialized = true;
@@ -1017,6 +1039,30 @@ async function migratePhase2Data() {
     });
   } catch (e) {
     console.error('Phase 2 data migration warning:', e.message);
+  }
+}
+
+// Super admin forgot the password: set SUPER_ADMIN_RESET_PASSWORD=true (with SUPER_ADMIN_EMAIL and
+// SUPER_ADMIN_PASSWORD) in the server environment and restart / redeploy. The password is set from
+// SUPER_ADMIN_PASSWORD on start; remove the flag afterwards so it is not reset on every start.
+async function resetSuperAdminFromEnv() {
+  const flag = String(process.env.SUPER_ADMIN_RESET_PASSWORD || '').trim().toLowerCase();
+  if (!['1', 'true', 'yes'].includes(flag)) return;
+  const superEmail = (process.env.SUPER_ADMIN_EMAIL || '').trim();
+  const superPass = (process.env.SUPER_ADMIN_PASSWORD || '').trim();
+  if (!superEmail || superPass.length < 8) {
+    console.error('[Super Admin Reset] SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD (8+ characters) are required; nothing changed.');
+    return;
+  }
+  try {
+    const hashed = await bcrypt.hash(superPass, 10);
+    const res = await run(
+      `UPDATE users SET pin = ?, password = ?, must_change_pin = 0 WHERE role = 'super_admin' AND (LOWER(email) = LOWER(?) OR id = 'usr-superadmin')`,
+      [hashed, hashed, superEmail]
+    );
+    console.warn(`[Super Admin Reset] Password set from SUPER_ADMIN_PASSWORD (${res.changes || 0} account). Remove SUPER_ADMIN_RESET_PASSWORD from the environment now.`);
+  } catch (err) {
+    console.error('[Super Admin Reset] failed:', err.message);
   }
 }
 

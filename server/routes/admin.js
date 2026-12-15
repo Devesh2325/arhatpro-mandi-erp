@@ -6,6 +6,7 @@ const { query, queryOne, run } = require('../database/db');
 const { requireHiddenRole } = require('../middleware/auth');
 const { sendSafeError } = require('../middleware/security');
 const { PLAN_PRICES, normalizePlan } = require('../utils/plans');
+const { resetUserSecret } = require('../utils/passwords');
 
 // Hide all admin endpoints behind 404 unless verified as Platform Super Admin
 router.use(requireHiddenRole('super_admin'));
@@ -194,6 +195,88 @@ router.post('/requests/:id/approve', async (req, res) => {
     });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to approve application.');
+  }
+});
+
+// 8. Users & passwords: list every login (never the PIN / password itself)
+//    ?q= searches name, email, phone and firm
+router.get('/users', async (req, res) => {
+  try {
+    const term = String(req.query.q || '').trim().toLowerCase().slice(0, 60).replace(/[%_\\]/g, '');
+    const params = [];
+    let where = '';
+    if (term) {
+      where = `WHERE LOWER(COALESCE(u.name, '')) LIKE ? OR LOWER(COALESCE(u.email, '')) LIKE ? OR COALESCE(u.phone, '') LIKE ? OR LOWER(COALESCE(t.firm_name, '')) LIKE ?`;
+      params.push(`%${term}%`, `%${term}%`, `%${term}%`, `%${term}%`);
+    }
+    const list = await query(
+      `SELECT u.id, u.tenant_id, u.name, u.email, u.phone, u.role, u.role_label, u.created_at,
+              COALESCE(u.must_change_pin, 0) AS must_change_pin, t.firm_name, t.status AS tenant_status,
+              (SELECT COUNT(*) FROM password_reset_requests r WHERE r.user_id = u.id AND r.status = 'Pending') AS pending_requests
+       FROM users u LEFT JOIN tenants t ON t.id = u.tenant_id
+       ${where}
+       ORDER BY CASE WHEN u.role = 'super_admin' THEN 0 ELSE 1 END, t.firm_name, u.name
+       LIMIT 300`,
+      params
+    );
+    res.json(list.map(u => ({ ...u, must_change_pin: Number(u.must_change_pin) || 0, pending_requests: Number(u.pending_requests) || 0 })));
+  } catch (err) {
+    return sendSafeError(res, err, 'Could not fetch users.');
+  }
+});
+
+// 9. Set / reset a user's PIN. Body: { newPin? , mustChange? (default true) }.
+//    Without newPin a 6-digit temporary PIN is made and returned once, to pass on to the user.
+router.post('/users/:id/reset-password', async (req, res) => {
+  try {
+    const result = await resetUserSecret({
+      userId: req.params.id,
+      newPin: req.body?.newPin,
+      mustChange: req.body?.mustChange !== false,
+      actor: req.user,
+      ipAddress: req.ip
+    });
+    res.json({
+      message: `PIN / password reset for ${result.user.name}.`,
+      userId: result.user.id,
+      pin: result.secret,
+      generated: result.generated,
+      mustChange: result.mustChange
+    });
+  } catch (err) {
+    if (err.status && err.status < 500) return res.status(err.status).json({ error: err.message, code: err.code });
+    return sendSafeError(res, err, 'Could not reset the PIN.');
+  }
+});
+
+// 10. "Forgot PIN" requests sent from the login screen
+router.get('/reset-requests', async (req, res) => {
+  try {
+    const list = await query(
+      `SELECT r.id, r.user_id, r.note, r.status, r.created_at, u.name, u.email, u.phone, u.role, t.firm_name
+       FROM password_reset_requests r
+       JOIN users u ON u.id = r.user_id
+       LEFT JOIN tenants t ON t.id = u.tenant_id
+       WHERE r.status = 'Pending'
+       ORDER BY r.created_at DESC
+       LIMIT 200`
+    );
+    res.json(list);
+  } catch (err) {
+    return sendSafeError(res, err, 'Could not fetch reset requests.');
+  }
+});
+
+router.post('/reset-requests/:id/dismiss', async (req, res) => {
+  try {
+    const r = await run(
+      `UPDATE password_reset_requests SET status = 'Dismissed', resolved_at = CURRENT_TIMESTAMP, resolved_by = ? WHERE id = ? AND status = 'Pending'`,
+      [req.user?.name || req.user?.id || null, req.params.id]
+    );
+    if (!r.changes) return res.status(404).json({ error: 'Request not found or already handled.' });
+    res.json({ ok: true });
+  } catch (err) {
+    return sendSafeError(res, err, 'Could not update the request.');
   }
 });
 

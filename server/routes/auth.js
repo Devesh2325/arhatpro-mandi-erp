@@ -3,7 +3,7 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const { queryOne, query, run, withTransaction } = require('../database/db');
 const { authenticate, signAuthToken, getJwtSecret } = require('../middleware/auth');
-const { authLimiter, signupLimiter, sendSafeError } = require('../middleware/security');
+const { authLimiter, signupLimiter, forgotLimiter, sendSafeError } = require('../middleware/security');
 
 // The deployment is missing its JWT_SECRET: say so plainly instead of a generic failure.
 function serverNotConfigured(res, err) {
@@ -40,6 +40,15 @@ function normalizePhoneDigits(val = '') {
   if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
   if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
   return digits;
+}
+
+// Finding the account for what was typed on the login / forgot screen: email, mobile
+// (with or without +91 / 0), or user id. Used by login and "Forgot PIN" alike.
+const LOGIN_MATCH = `WHERE LOWER(u.email) = ? OR u.phone = ? OR (LENGTH(?) >= 10 AND (u.phone = ? OR u.phone LIKE '%' || ?)) OR u.id = ?`;
+function loginMatchParams(identifier) {
+  const raw = String(identifier).trim();
+  const digitsOnly = normalizePhoneDigits(identifier);
+  return [raw.toLowerCase(), raw, digitsOnly, digitsOnly, digitsOnly, raw];
 }
 
 const DEFAULT_WORKSPACE_PRESETS = {
@@ -113,17 +122,16 @@ router.post('/login', authLimiter, async (req, res) => {
       return res.status(400).json({ error: 'Identifier (Email/Phone) and PIN/Password are required.' });
     }
 
-    const cleanId = String(identifier).trim().toLowerCase();
-    const digitsOnly = normalizePhoneDigits(identifier);
     const cleanSecret = String(pinOrPassword).trim();
 
     // Look up user by Email, Phone, normalized 10-digit Phone, or ID
     let user = await queryOne(
-      `SELECT u.id, u.tenant_id, u.name, u.email, u.phone, u.pin, u.password, u.role, u.role_label, t.firm_name, t.shop_no, t.theme_color, t.status as tenant_status
-       FROM users u 
-       LEFT JOIN tenants t ON u.tenant_id = t.id 
-       WHERE LOWER(u.email) = ? OR u.phone = ? OR (LENGTH(?) >= 10 AND (u.phone = ? OR u.phone LIKE '%' || ?)) OR u.id = ?`,
-      [cleanId, String(identifier).trim(), digitsOnly, digitsOnly, digitsOnly, String(identifier).trim()]
+      `SELECT u.id, u.tenant_id, u.name, u.email, u.phone, u.pin, u.password, u.role, u.role_label, COALESCE(u.must_change_pin, 0) AS must_change_pin,
+              t.firm_name, t.shop_no, t.theme_color, t.status as tenant_status
+       FROM users u
+       LEFT JOIN tenants t ON u.tenant_id = t.id
+       ${LOGIN_MATCH}`,
+      loginMatchParams(identifier)
     );
 
     if (!user) {
@@ -172,7 +180,8 @@ router.post('/login', authLimiter, async (req, res) => {
         roleLabel: user.role_label,
         tenantId: user.tenant_id,
         firmName: user.firm_name,
-        themeColor: user.theme_color || 'emerald'
+        themeColor: user.theme_color || 'emerald',
+        mustChangePin: Number(user.must_change_pin) === 1
       }
     });
   } catch (err) {
@@ -434,7 +443,7 @@ router.post('/impersonate/stop', authenticate, async (req, res) => {
 router.get('/me', authenticate, async (req, res) => {
   try {
     const user = await queryOne(
-      `SELECT id, tenant_id, name, email, phone, role, role_label, permissions, created_at FROM users WHERE id = ?`,
+      `SELECT id, tenant_id, name, email, phone, role, role_label, permissions, created_at, COALESCE(must_change_pin, 0) AS must_change_pin FROM users WHERE id = ?`,
       [req.user.id]
     );
     let tenant = null;
@@ -457,7 +466,9 @@ router.get('/me', authenticate, async (req, res) => {
     const formattedUser = user ? {
       ...user,
       tenantId: effectiveTenantId,
-      roleLabel: user.role_label
+      roleLabel: user.role_label,
+      // A temporary PIN set by an admin: the app asks for a new one (not while auditing another agency)
+      mustChangePin: !req.user.isImpersonating && Number(user.must_change_pin) === 1
     } : null;
 
     res.json({
@@ -486,12 +497,49 @@ router.post('/change-pin', authenticate, async (req, res) => {
       return res.status(401).json({ error: 'Current PIN / Password is incorrect.' });
     }
 
+    if (String(newPin).trim() === String(currentPin).trim()) {
+      return res.status(400).json({ error: 'The new PIN / Password must be different from the current one.', code: 'SAME_PIN' });
+    }
+
     const hashedNew = await bcrypt.hash(String(newPin).trim(), 10);
-    await run(`UPDATE users SET pin = ?, password = ? WHERE id = ?`, [hashedNew, hashedNew, req.user.id]);
+    // A self-chosen PIN ends any "change at next login" from an admin reset
+    await run(`UPDATE users SET pin = ?, password = ?, must_change_pin = 0 WHERE id = ?`, [hashedNew, hashedNew, req.user.id]);
 
     res.json({ message: 'Security PIN / Password updated securely.' });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to update security credentials.');
+  }
+});
+
+// 7. Forgot PIN / Password: no email or SMS is sent. The request goes to the agency owner
+//    (Settings → Team) and the platform super admin, who set a temporary PIN and pass it on.
+//    The answer is the same whether or not the account exists, so it cannot be used to find accounts.
+router.post('/forgot-password', forgotLimiter, async (req, res) => {
+  const reply = () => res.json({
+    message: 'If this account exists, your request has been sent to your agency owner and ArhatPro support. They will give you a new PIN.'
+  });
+  try {
+    const identifier = String(req.body?.identifier || '').trim().slice(0, 120);
+    if (!identifier) {
+      return res.status(400).json({ error: 'Enter your registered mobile number or email.' });
+    }
+    const note = String(req.body?.note || '').trim().slice(0, 250) || null;
+    const user = await queryOne(`SELECT u.id, u.tenant_id FROM users u ${LOGIN_MATCH}`, loginMatchParams(identifier));
+    if (!user) return reply();
+
+    // One open request per user is enough
+    const open = await queryOne(`SELECT id FROM password_reset_requests WHERE user_id = ? AND status = 'Pending'`, [user.id]);
+    if (open) {
+      if (note) await run(`UPDATE password_reset_requests SET note = ? WHERE id = ?`, [note, open.id]);
+      return reply();
+    }
+    await run(
+      `INSERT INTO password_reset_requests (id, user_id, tenant_id, note, status) VALUES (?, ?, ?, ?, 'Pending')`,
+      ['PRR-' + Date.now() + '-' + Math.floor(100 + Math.random() * 900), user.id, user.tenant_id || null, note]
+    );
+    return reply();
+  } catch (err) {
+    return sendSafeError(res, err, 'Could not send the request. Please try again.');
   }
 });
 

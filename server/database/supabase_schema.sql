@@ -444,3 +444,17 @@ CREATE INDEX IF NOT EXISTS idx_arrivals_tenant_date ON arrivals(tenant_id, date)
 CREATE INDEX IF NOT EXISTS idx_split_sales_tenant_date ON split_sales(tenant_id, date);
 CREATE INDEX IF NOT EXISTS idx_sales_lots_tenant_status ON sales_lots(tenant_id, status);
 CREATE INDEX IF NOT EXISTS idx_buyer_receipts_party ON buyer_receipts(tenant_id, party_id);
+
+-- PIN / password reset: temporary PIN must be changed at next login; "Forgot PIN" requests
+ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_pin INTEGER DEFAULT 0;
+CREATE TABLE IF NOT EXISTS password_reset_requests (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  tenant_id TEXT,
+  note TEXT,
+  status TEXT DEFAULT 'Pending',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  resolved_at TIMESTAMPTZ,
+  resolved_by TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_password_reset_user ON password_reset_requests(user_id, status);

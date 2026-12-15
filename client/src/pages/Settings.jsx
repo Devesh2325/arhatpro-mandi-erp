@@ -43,15 +43,20 @@ import {
   Upload,
   History,
   FileSpreadsheet,
-  RefreshCw
+  RefreshCw,
+  KeyRound
 } from 'lucide-react';
+import ResetPinModal from '../components/ResetPinModal';
 
 export default function Settings() {
   const { currentTenant, activeTenant, applyTheme, refreshTenant, workspaceConfig, workspaceTitle, setIsOnboardingModalOpen } = useTenant();
   const tenant = currentTenant || activeTenant;
   const firmRates = getTenantRates(tenant);
-  const { user } = useAuth();
+  const { user, isImpersonating } = useAuth();
   const { t } = useLanguage();
+  // Agency owner can set / reset a staff member's PIN (not while a super admin is viewing the agency)
+  const canResetPins = user?.role === 'shop_admin' && !isImpersonating;
+  const [pinTarget, setPinTarget] = useState(null);
 
   const [activeTab, setActiveTab] = useState(() => {
     const saved = sessionStorage.getItem('settings_active_subtab');
@@ -1977,7 +1982,15 @@ export default function Settings() {
                 ) : (
                   members.map(m => (
                     <tr key={m.id} className="hover:bg-slate-50">
-                      <td className="p-3 font-bold text-slate-900">{m.name}</td>
+                      <td className="p-3 font-bold text-slate-900">
+                        {m.name}
+                        {Number(m.pending_requests) > 0 && (
+                          <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9px] font-bold">{t('settings.pinResetRequested')}</span>
+                        )}
+                        {Number(m.must_change_pin) === 1 && (
+                          <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[9px] font-bold">{t('settings.tempPinActive')}</span>
+                        )}
+                      </td>
                       <td className="p-3">
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-800">
                           {m.role_label || m.role}
@@ -1985,7 +1998,17 @@ export default function Settings() {
                       </td>
                       <td className="p-3 font-mono text-slate-600">{m.phone || '—'}</td>
                       <td className="p-3 text-slate-500 text-[11px]">{m.permissions || t('settings.standardAccess')}</td>
-                      <td className="p-3 text-right">
+                      <td className="p-3 text-right whitespace-nowrap">
+                        {canResetPins && m.id !== user?.id && m.role !== 'super_admin' && (
+                          <button
+                            onClick={() => setPinTarget(m)}
+                            className="p-1 mr-1 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 rounded"
+                            title={t('settings.resetMemberPin')}
+                            aria-label={t('settings.resetMemberPin')}
+                          >
+                            <KeyRound className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         {m.role !== 'shop_admin' && (
                           <button
                             onClick={() => handleDeleteMember(m.id, m.name)}
@@ -2002,6 +2025,15 @@ export default function Settings() {
               </tbody>
             </table>
           </div>
+
+          {pinTarget && (
+            <ResetPinModal
+              target={pinTarget}
+              onReset={(data) => api.resetTeamMemberPin(pinTarget.id, data)}
+              onClose={() => setPinTarget(null)}
+              onDone={loadMembers}
+            />
+          )}
         </div>
       )}
 

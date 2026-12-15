@@ -47,6 +47,9 @@ export function AuthProvider({ children }) {
     return data;
   };
 
+  // Merge changes into the signed-in user (e.g. mustChangePin cleared after a new PIN)
+  const updateUser = (patch) => setUser(prev => (prev ? { ...prev, ...patch } : prev));
+
   const logout = () => {
     localStorage.removeItem('mandi_jwt_token');
     setUser(null);
@@ -80,6 +83,7 @@ export function AuthProvider({ children }) {
       login,
       signup,
       logout,
+      updateUser,
       startImpersonation,
       stopImpersonation
     }}>
@@ -100,6 +104,7 @@ export function useAuth() {
       login: async () => {},
       signup: async () => {},
       logout: () => {},
+      updateUser: () => {},
       startImpersonation: async () => {},
       stopImpersonation: async () => {}
     };
