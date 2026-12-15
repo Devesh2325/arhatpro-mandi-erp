@@ -710,13 +710,15 @@ await test('GET /trade/audit-logs — admin can view audit log', async () => {
 // ═══════════════════════════════════════════════════════════════════════════
 console.log(CYAN('12. SUBSCRIPTION'));
 
-await test('POST /tenants/:id/subscribe — can subscribe to Starter plan', async () => {
+// A paid plan is activated only by a confirmed online payment (/api/payments); switching to
+// it directly must ask for payment.
+await test('POST /tenants/:id/subscribe — paid Starter plan asks for payment (402)', async () => {
   if (!tenantId) return skip('subscribe', 'no tenantId');
   const { status, body } = await post(`/tenants/${tenantId}/subscribe`, {
     plan: 'Starter'
   }, adminToken);
   assertJson(body, 'POST /tenants/:id/subscribe');
-  assert(status === 200 || status === 201, `Expected 2xx got ${status}: ${body.error || ''}`);
+  assert(status === 402 && body.code === 'PAYMENT_REQUIRED', `Expected 402 PAYMENT_REQUIRED got ${status}: ${body.error || ''}`);
 });
 
 // ═══════════════════════════════════════════════════════════════════════════

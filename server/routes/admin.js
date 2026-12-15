@@ -5,7 +5,9 @@ const crypto = require('crypto');
 const { query, queryOne, run } = require('../database/db');
 const { requireHiddenRole } = require('../middleware/auth');
 const { sendSafeError } = require('../middleware/security');
-const { PLAN_PRICES, normalizePlan } = require('../utils/plans');
+const { PLAN_PRICES, CYCLE_DAYS, LEGACY_PLANS, TRIAL_PLAN, TRIAL_DAYS, normalizePlan, normalizeCycle, computePlanState, monthlyValue } = require('../utils/plans');
+const { withPlanState } = require('../utils/planAccess');
+const { todayIST, toDateStr } = require('../utils/dates');
 const { resetUserSecret } = require('../utils/passwords');
 
 // Hide all admin endpoints behind 404 unless verified as Platform Super Admin
@@ -14,23 +16,33 @@ router.use(requireHiddenRole('super_admin'));
 // 1. Super Admin Overview Metrics
 router.get('/metrics', async (req, res) => {
   try {
-    const tenants = await query(`SELECT t.*, s.plan, s.status as sub_status FROM tenants t LEFT JOIN subscriptions s ON t.id = s.tenant_id`);
+    const tenants = await query(`SELECT t.id, t.status, s.plan, s.valid_until, s.billing_cycle, s.status as sub_status FROM tenants t LEFT JOIN subscriptions s ON t.id = s.tenant_id`);
     const pendingReqs = await query(`SELECT COUNT(*) as count FROM pending_requests WHERE status = 'Pending'`);
+    const today = todayIST();
 
     const totalAgencies = tenants.length;
     const activeAgencies = tenants.filter(t => t.status !== 'Suspended').length;
-    const monthlyCount = tenants.filter(t => (t.plan || 'Monthly') === 'Monthly').length;
-    const yearlyCount = tenants.filter(t => t.plan === 'Yearly').length;
-    const enterpriseCount = tenants.filter(t => t.plan === 'Enterprise').length;
 
-    const mrr = (monthlyCount * 1999) + (yearlyCount * (19999 / 12)) + (enterpriseCount * (49999 / 12));
+    // Agencies by the plan they are on now, plus trials, ended plans and revenue from paid plans in use
+    const planCounts = { Free: 0, Starter: 0, Pro: 0, Enterprise: 0 };
+    const stateCounts = { free: 0, trial: 0, active: 0, grace: 0, trial_ended: 0, expired: 0 };
+    let mrr = 0;
+    for (const t of tenants) {
+      if (t.status === 'Suspended') continue;
+      const st = computePlanState(t, today);
+      planCounts[st.effectivePlan] = (planCounts[st.effectivePlan] || 0) + 1;
+      stateCounts[st.state] = (stateCounts[st.state] || 0) + 1;
+      mrr += monthlyValue(t, today);
+    }
 
     res.json({
       totalAgencies,
       activeAgencies,
-      monthlyCount,
-      yearlyCount,
-      enterpriseCount,
+      planCounts,
+      stateCounts,
+      trialCount: stateCounts.trial,
+      expiringCount: stateCounts.grace,
+      enterpriseCount: planCounts.Enterprise,
       estimatedMrr: Math.round(mrr),
       pendingCount: pendingReqs[0] ? pendingReqs[0].count : 0
     });
@@ -43,12 +55,13 @@ router.get('/metrics', async (req, res) => {
 router.get('/tenants', async (req, res) => {
   try {
     const list = await query(`
-      SELECT t.*, s.plan, s.valid_until, s.price, s.status as sub_status 
-      FROM tenants t 
-      LEFT JOIN subscriptions s ON t.id = s.tenant_id 
+      SELECT t.*, s.plan, s.valid_until, s.price, s.status as sub_status, s.billing_cycle
+      FROM tenants t
+      LEFT JOIN subscriptions s ON t.id = s.tenant_id
       ORDER BY t.created_at DESC
     `);
-    res.json(list);
+    const today = todayIST();
+    res.json(list.map(row => withPlanState(row, today)));
   } catch (err) {
     return sendSafeError(res, err, 'Could not fetch tenants.');
   }
@@ -58,21 +71,52 @@ router.get('/tenants', async (req, res) => {
 router.put('/subscriptions/:tenantId', async (req, res) => {
   try {
     const tenantId = req.params.tenantId;
+    const tenant = await queryOne(`SELECT id FROM tenants WHERE id = ?`, [tenantId]);
+    if (!tenant) return res.status(404).json({ error: 'Agency not found.' });
 
-    // Current plans use the shared price list (monthly price); the legacy
-    // Monthly / Yearly plan names are still accepted for older agencies.
-    const LEGACY_PRICES = { Monthly: 1999, Yearly: 19999 };
-    const plan = normalizePlan(req.body.plan) || (Object.prototype.hasOwnProperty.call(LEGACY_PRICES, req.body.plan) ? req.body.plan : null);
+    // Plans from the current price list; old Monthly / Yearly names mean Pro
+    const rawPlan = String(req.body.plan || '').trim();
+    const plan = normalizePlan(rawPlan) || LEGACY_PLANS[rawPlan.toLowerCase()] || null;
     if (!plan) {
       return res.status(400).json({ error: 'Invalid subscription plan.' });
     }
-    const price = PLAN_PRICES[plan] ? PLAN_PRICES[plan].monthly : LEGACY_PRICES[plan];
 
-    await run(`
-      UPDATE subscriptions SET plan = ?, price = ?, status = 'Active' WHERE tenant_id = ?
-    `, [plan, price, tenantId]);
+    const sub = await queryOne(`SELECT id, plan, valid_until, billing_cycle FROM subscriptions WHERE tenant_id = ?`, [tenantId]);
+    const oldCycle = String(sub?.billing_cycle || '').toLowerCase();
+    const cycle = normalizeCycle(req.body.billingCycle || (oldCycle === 'trial' ? 'monthly' : oldCycle));
+    const price = PLAN_PRICES[plan][cycle];
 
-    res.json({ message: `Subscription for agency updated to ${plan} (₹${price.toLocaleString('en-IN')})!` });
+    // Keep a running paid period; otherwise start one full cycle from today
+    // (a trial or the Free plan is not a paid period)
+    const today = todayIST();
+    const current = sub?.valid_until ? toDateStr(sub.valid_until) : '';
+    const wasPaid = sub && normalizePlan(sub.plan) !== 'Free' && oldCycle !== 'trial';
+    let validUntil = current;
+    if (plan !== 'Free' && (!current || current < today || !wasPaid)) {
+      const end = new Date(`${today}T00:00:00Z`);
+      end.setUTCDate(end.getUTCDate() + CYCLE_DAYS[cycle]);
+      validUntil = end.toISOString().slice(0, 10);
+    }
+
+    if (sub) {
+      await run(
+        `UPDATE subscriptions SET plan = ?, price = ?, billing_cycle = ?, valid_until = ?, status = 'Active' WHERE tenant_id = ?`,
+        [plan, price, cycle, validUntil || null, tenantId]
+      );
+    } else {
+      await run(
+        `INSERT INTO subscriptions (id, tenant_id, plan, status, valid_until, price, billing_cycle, amount_paid, payment_method)
+         VALUES (?, ?, ?, 'Active', ?, ?, ?, 0, 'ADMIN')`,
+        ['SUB-' + Date.now() + Math.floor(Math.random() * 1000), tenantId, plan, validUntil || null, price, cycle]
+      );
+    }
+
+    res.json({
+      message: `Subscription for agency updated to ${plan} (${cycle}, ₹${price.toLocaleString('en-IN')})${validUntil ? `, valid till ${validUntil}` : ''}.`,
+      plan,
+      billingCycle: cycle,
+      validUntil: validUntil || null
+    });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to update subscription.');
   }
@@ -160,9 +204,10 @@ router.post('/requests/:id/approve', async (req, res) => {
     const tenantId = 'tenant-' + Date.now();
     const userId = 'usr-' + Date.now();
 
-    const now = new Date();
-    now.setDate(now.getDate() + 30);
-    const validUntil = now.toISOString().split('T')[0];
+    // Same start as a signup: a free Pro trial
+    const trialEnd = new Date(`${todayIST()}T00:00:00Z`);
+    trialEnd.setUTCDate(trialEnd.getUTCDate() + TRIAL_DAYS);
+    const validUntil = trialEnd.toISOString().slice(0, 10);
 
     // Generate random 6-digit temporary PIN and hash with bcrypt
     const tempPin = String(crypto.randomInt(100000, 999999));
@@ -176,9 +221,9 @@ router.post('/requests/:id/approve', async (req, res) => {
 
     // Create Subscription
     await run(`
-      INSERT INTO subscriptions (id, tenant_id, plan, status, valid_until, price)
-      VALUES (?, ?, 'Monthly', 'Active', ?, 1999)
-    `, ['sub-' + Date.now(), tenantId, validUntil]);
+      INSERT INTO subscriptions (id, tenant_id, plan, status, valid_until, price, billing_cycle, amount_paid, payment_method)
+      VALUES (?, ?, ?, 'Active', ?, 0, 'trial', 0, 'Trial')
+    `, ['sub-' + Date.now(), tenantId, TRIAL_PLAN, validUntil]);
 
     // Create Shop Admin User with hashed PIN
     await run(`

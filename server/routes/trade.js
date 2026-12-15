@@ -8,6 +8,7 @@ const { tenantRates, buyerBill, saleAmount } = require('../utils/rates');
 const { nowTimeIST, cleanDate, todayIST, toDateStr } = require('../utils/dates');
 const { moneyModeOf, bookAccount, recordMoney, postJournalLine, reverseMoney, reverseVoucher } = require('../utils/money');
 const { readPaging, filterDate, searchTerm, sendList } = require('../utils/paging');
+const { assertConsignmentQuota, sendPlanError } = require('../utils/planAccess');
 
 // "12 Bag @ ₹100/unit" or "12 Bag, 1180 kg net @ ₹2450/qtl" for narrations
 function saleQtyText(qty, unit, rate, amt) {
@@ -761,6 +762,8 @@ router.get('/arrivals', authenticate, async (req, res) => {
 router.post('/arrivals', authenticate, async (req, res) => {
   try {
     const tenantId = req.user.tenantId;
+    // Monthly gaadi limit of the agency's plan
+    try { await assertConsignmentQuota(req, tenantId); } catch (e) { if (sendPlanError(res, e)) return; throw e; }
     const truck = (req.body.truckNo || req.body.truck_no || '').trim().toUpperCase();
     const dName = req.body.driverName || req.body.driver_name || '';
     const dPhone = req.body.driverPhone || req.body.driver_mobile || '';
@@ -1192,6 +1195,8 @@ router.post('/lots/:id/split', authenticate, async (req, res) => {
 router.post('/quick-trade', authenticate, async (req, res) => {
   try {
     const tenantId = req.user.tenantId;
+    // Monthly gaadi limit of the agency's plan
+    try { await assertConsignmentQuota(req, tenantId); } catch (e) { if (sendPlanError(res, e)) return; throw e; }
     const { truckNo, farmerName, farmerPhone, commodity, variety, totalFreight, freightAdvance, lots, splitSales, arrivalRate, manualLotNo, customExpenses } = req.body;
     const agentName = (req.body.agentName || req.body.agent_name || '').trim();
     const agentPhone = (req.body.agentPhone || req.body.agent_phone || '').trim();

@@ -5,7 +5,7 @@ import AuthModal from './AuthModal';
 import { api } from '../api';
 import { sanitizeText, isValidPhone } from '../utils/sanitize';
 import { SITE_CONTACT, whatsappLink } from '../config/site';
-import { PLAN_PRICES, formatRupees } from '../constants/plans';
+import { PLAN_PRICES, TRIAL_DAYS, formatRupees } from '../constants/plans';
 import {
   Sparkles,
   CheckCircle2,
@@ -789,6 +789,9 @@ export default function LandingPage() {
             </h2>
             <p className="text-sm text-slate-400">
               {t('landing.noHiddenChargesFairPricing')}
+            </p>
+            <p className="text-sm font-bold text-emerald-400">
+              {t('landing.freeTrialNote', { days: TRIAL_DAYS })}
             </p>
           </div>
 

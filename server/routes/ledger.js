@@ -9,6 +9,10 @@ const { moneyModeOf, bookAccount, recordMoney, postJournalLine, reverseMoney, re
 const { readPaging, filterDate, searchTerm, sendList } = require('../utils/paging');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { sendSafeError } = require('../middleware/security');
+const { requireFeature } = require('../utils/planAccess');
+
+// Trial Balance and Balance Sheet are Pro features
+const booksFeature = requireFeature('books', 'Trial Balance and Balance Sheet');
 
 const uid = (prefix) => `${prefix}-${Date.now().toString(36)}-${Math.floor(1000 + Math.random() * 9000)}`;
 const canCancel = requireRole('shop_admin', 'super_admin');
@@ -951,7 +955,7 @@ async function computeBooks(tenantId) {
 const round2 = (n) => Math.round(n * 100) / 100;
 
 // Trial balance (तलपट)
-router.get('/trial-balance', authenticate, async (req, res) => {
+router.get('/trial-balance', authenticate, booksFeature, async (req, res) => {
   try {
     const b = await computeBooks(req.user.tenantId);
     const side = (amount) => ({ debit: amount > 0 ? round2(amount) : 0, credit: amount < 0 ? round2(-amount) : 0 });
@@ -998,7 +1002,7 @@ router.get('/trial-balance', authenticate, async (req, res) => {
 });
 
 // Balance sheet (तुलन पत्र)
-router.get('/balance-sheet', authenticate, async (req, res) => {
+router.get('/balance-sheet', authenticate, booksFeature, async (req, res) => {
   try {
     const b = await computeBooks(req.user.tenantId);
     const otherDebits = b.otherBalances.filter(a => a.net > 0);

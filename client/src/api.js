@@ -413,6 +413,8 @@ export const API = {
   verifyPayment: (response) => apiRequest('/payments/verify', 'POST', response),
   reportPaymentFailed: (orderId, reason) => apiRequest('/payments/failed', 'POST', { orderId, reason }),
   getPaymentHistory: (tenantId) => apiRequest(`/payments/history?tenantId=${encodeURIComponent(tenantId)}`),
+  // Plan state + this month's gaadi entries and user logins against the plan's limits
+  getTenantUsage: (tenantId) => apiRequest(`/tenants/${encodeURIComponent(tenantId)}/usage`),
 
   // Super Admin
   getAdminMetrics: async () => {
@@ -428,7 +430,7 @@ export const API = {
       apmc_license: t.apmc_license_no,
       subdomain: t.id,
       status: (t.status || 'active').toLowerCase(),
-      plan: (t.plan || 'monthly').toLowerCase(),
+      plan: (t.plan || 'free').toLowerCase(),
       valid_until: t.valid_until
     }));
     return { tenants: mapped };

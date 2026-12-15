@@ -737,7 +737,8 @@
     "referenceNo": "Reference (UTR / cheque no.)",
     "referencePlaceholder": "Optional",
     "reminderHelp": "Open the khata and send a payment reminder on WhatsApp",
-    "statement": "Statement"
+    "statement": "Statement",
+    "reportLoadFailed": "Could not load this report."
   },
   "dashboard": {
     "shopMasterRegistry": "Shop & Master Registry",
@@ -939,9 +940,9 @@
     "chooseMandiProRecommended": "Choose Mandi Pro (Recommended)",
     "corporateMandiLeader": "Corporate Mandi Leader",
     "multiBranchColdStorageNetworks": "For multi-branch & cold storage networks.",
-    "unlimitedStaffAccounts": "Unlimited Staff Accounts",
-    "multiBranchYardStorageSync": "Multi-Branch & Yard Storage Sync",
-    "coldStorageIntegrationReady": "Cold Storage Integration Ready",
+    "unlimitedStaffAccounts": "Up to 15 Staff Accounts",
+    "multiBranchYardStorageSync": "Multi-Branch & Yard Storage Sync (coming soon)",
+    "coldStorageIntegrationReady": "Cold Storage Integration Ready (coming soon)",
     "startEnterprisePlan": "Start Enterprise Plan",
     "helpMandiOnboarding": "Help & Mandi Onboarding",
     "contactUsDigitizeMandiAgency": "Contact Us to Digitize Your Mandi Agency",
@@ -1039,7 +1040,8 @@
     "sending": "Sending...",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
-    "home": "ArhatPro home"
+    "home": "ArhatPro home",
+    "freeTrialNote": "Every new agency gets a free {days}-day Pro trial. No card needed."
   },
   "quickTrade": {
     "unifiedTradeSingleFormEngine": "Unified Trade & Single Form Engine",
@@ -1522,7 +1524,7 @@
     "weightValue": "{gross} − {tare} = {net} kg"
   },
   "settings": {
-    "freeTrial": "Free Trial",
+    "freeTrial": "Free",
     "freeForever": "Free Forever",
     "mandiStarter": "Mandi Starter",
     "bestSmallAgencies": "Best for Small Agencies",
@@ -1982,7 +1984,7 @@
     "totalAgencies": "Total Agencies",
     "multiTenantIsolated": "Multi-Tenant Isolated",
     "activeSubscriptions": "Active Subscriptions",
-    "monthlyYearlyEnterprise": "Monthly, Yearly & Enterprise",
+    "monthlyYearlyEnterprise": "Paid plans in use (Starter, Pro, Enterprise)",
     "estimatedArr": "Estimated ARR",
     "pendingRequests": "Pending Requests",
     "awaitingApmcVerification": "Awaiting APMC Verification",
@@ -2030,7 +2032,8 @@
     "leadReceived": "Received",
     "leadStatus_New": "New",
     "leadStatus_Contacted": "Contacted",
-    "leadStatus_Closed": "Closed"
+    "leadStatus_Closed": "Closed",
+    "planMix": "{trial} on trial · {grace} in grace days · {free} on Free"
   },
   "business": {
     "banana_store": {
@@ -2106,12 +2109,12 @@
     "proFeature5": "Custom Mandi Expense Heads (Farmer & Buyer)",
     "proFeature6": "Varieties & Grades Master Configuration",
     "proFeature7": "Priority WhatsApp & Call Support",
-    "enterpriseFeature1": "Unlimited Staff Accounts",
-    "enterpriseFeature2": "Multi-Branch & Yard Storage Sync",
-    "enterpriseFeature3": "Cold Storage Integration Ready",
-    "enterpriseFeature4": "Custom APMC Statutory Tax Engines",
+    "enterpriseFeature1": "Up to 15 Staff Accounts",
+    "enterpriseFeature2": "Multi-Branch & Yard Storage Sync (coming soon)",
+    "enterpriseFeature3": "Cold Storage Integration Ready (coming soon)",
+    "enterpriseFeature4": "Custom APMC Statutory Tax Engines (coming soon)",
     "enterpriseFeature5": "Dedicated Account Manager (24/7)",
-    "enterpriseFeature6": "Data Backup & Custom Reports",
+    "enterpriseFeature6": "Data Backup & Custom Reports (coming soon)",
     "enterpriseTag": "Multi-Branch & Cold Storage"
   },
   "errors": {
@@ -2411,5 +2414,35 @@
     "badgeTempPin": "Temporary PIN",
     "setPin": "Set PIN",
     "noUsers": "No users found."
+  },
+  "planBanner": {
+    "trial": "Free {plan} trial: {days} days left. Choose a plan to keep all features.",
+    "trialLastDay": "Last day of your free {plan} trial. Choose a plan to keep all features.",
+    "endingSoon": "Your {plan} plan ends in {days} days ({date}). Renew to keep it running.",
+    "endsToday": "Your {plan} plan ends today. Renew to keep it running.",
+    "grace": "Your {plan} plan ended on {date}. It keeps working for {days} more days; renew now so you do not drop to the Free plan.",
+    "trialEnded": "Your free {plan} trial has ended. You are on the Free plan now (50 gaadi a month, 1 user). Your records are safe.",
+    "expired": "Your {plan} plan ended on {date}. You are on the Free plan now (50 gaadi a month, 1 user). Your records are safe.",
+    "viewPlans": "View plans",
+    "askOwner": "Ask your agency owner to renew."
+  },
+  "planState": {
+    "free": "Free",
+    "trial": "Free trial",
+    "active": "Active",
+    "grace": "Ended, grace days",
+    "trial_ended": "Trial ended",
+    "expired": "Ended",
+    "validTill": "till {date}"
+  },
+  "planUsage": {
+    "title": "Usage on your {plan} plan",
+    "gaadiThisMonth": "Gaadi entries this month",
+    "userLogins": "User logins",
+    "usedOf": "{used} / {limit}",
+    "usedUnlimited": "{used} · Unlimited",
+    "nearLimit": "Close to your plan limit.",
+    "atLimit": "Limit reached. Upgrade to add more.",
+    "note": "The gaadi count starts again on the 1st of every month. Cancelled entries do not count."
   }
 }

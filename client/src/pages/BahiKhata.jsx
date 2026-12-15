@@ -275,6 +275,10 @@ export default function BahiKhata() {
       }
     } catch (err) {
       console.error('Failed to load ledger data:', err);
+      // e.g. Trial Balance / Balance Sheet are not in the agency's plan: say why the report is empty
+      if (activeTab === 'TRIAL_BALANCE' || activeTab === 'BALANCE_SHEET') {
+        setMessage({ type: 'error', text: err.message || t('bahiKhata.reportLoadFailed') });
+      }
     } finally {
       setLoading(false);
     }

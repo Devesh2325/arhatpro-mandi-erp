@@ -194,7 +194,9 @@ export default function SuperAdmin() {
             <CreditCard className="w-5 h-5 text-emerald-600" />
           </div>
           <div className="text-2xl font-black text-emerald-600 mt-2">
-            {tenants.filter(tn => tn.status === 'active').length}
+            {metrics?.stateCounts
+              ? (metrics.stateCounts.active || 0) + (metrics.stateCounts.grace || 0)
+              : tenants.filter(tn => tn.status === 'active').length}
           </div>
           <div className="text-xs text-gray-400 mt-1">{t('superAdmin.monthlyYearlyEnterprise')}</div>
         </div>
@@ -208,6 +210,15 @@ export default function SuperAdmin() {
             ₹{Math.round((Number(metrics?.estimatedMrr) || 0) * 12).toLocaleString('en-IN')}
           </div>
           <div className="text-xs text-emerald-600 font-semibold mt-1">{t('superAdmin.basedOnCurrentPlans')}</div>
+          {metrics && (
+            <div className="text-[11px] text-gray-500 mt-1">
+              {t('superAdmin.planMix', {
+                trial: metrics.trialCount || 0,
+                grace: metrics.expiringCount || 0,
+                free: metrics.planCounts?.Free || 0
+              })}
+            </div>
+          )}
         </div>
 
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
@@ -289,16 +300,22 @@ export default function SuperAdmin() {
                       </td>
                       <td className="py-3 px-4">
                         <select
-                          value={String(tenant.plan || 'monthly').toLowerCase()}
+                          value={tenant.plan_state?.plan || 'Free'}
                           onChange={(e) => handleUpdatePlan(tenant.id, e.target.value)}
                           disabled={actionLoading}
                           className="px-2 py-1 text-xs font-bold rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-900 outline-none focus:ring-2 focus:ring-indigo-500"
                         >
-                          <option value="trial">{t('plans.trial')}</option>
-                          <option value="monthly">{t('plans.monthly')}</option>
-                          <option value="yearly">{t('plans.yearly')}</option>
-                          <option value="enterprise">{t('plans.enterprise')}</option>
+                          {['Free', 'Starter', 'Pro', 'Enterprise'].map(p => (
+                            <option key={p} value={p}>{t(`plans.${p.toLowerCase()}`)}</option>
+                          ))}
                         </select>
+                        {tenant.plan_state && !['active', 'free'].includes(tenant.plan_state.state) && (
+                          <div className={`mt-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                            tenant.plan_state.state === 'trial' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'
+                          }`}>
+                            {t(`planState.${tenant.plan_state.state}`)}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-4">
                         <div className="text-xs font-medium text-gray-800">{expiryDate}</div>

@@ -737,7 +737,8 @@
     "referenceNo": "रेफरेंस (UTR / चेक नं.)",
     "referencePlaceholder": "वैकल्पिक",
     "reminderHelp": "खाता खोलें और व्हाट्सऐप पर भुगतान रिमाइंडर भेजें",
-    "statement": "खाता विवरण"
+    "statement": "खाता विवरण",
+    "reportLoadFailed": "यह रिपोर्ट लोड नहीं हो सकी।"
   },
   "dashboard": {
     "shopMasterRegistry": "दुकान व मास्टर सेटअप",
@@ -939,9 +940,9 @@
     "chooseMandiProRecommended": "मंडी प्रो चुनें",
     "corporateMandiLeader": "कॉर्पोरेट मंडी लीडर",
     "multiBranchColdStorageNetworks": "मल्टी-ब्रांच व कोल्ड स्टोरेज नेटवर्क के लिए।",
-    "unlimitedStaffAccounts": "अनलिमिटेड स्टाफ अकाउंट्स",
-    "multiBranchYardStorageSync": "मल्टी-ब्रांच व यार्ड स्टोरेज सिंक",
-    "coldStorageIntegrationReady": "कोल्ड स्टोरेज इंटीग्रेशन रेडी",
+    "unlimitedStaffAccounts": "15 तक स्टाफ अकाउंट",
+    "multiBranchYardStorageSync": "मल्टी-ब्रांच व यार्ड स्टोरेज सिंक (जल्द आ रहा है)",
+    "coldStorageIntegrationReady": "कोल्ड स्टोरेज इंटीग्रेशन रेडी (जल्द आ रहा है)",
     "startEnterprisePlan": "एंटरप्राइज़ प्लान शुरू करें",
     "helpMandiOnboarding": "सहायता व संपर्क",
     "contactUsDigitizeMandiAgency": "अपनी मंडी में डिजिटल शुरुआत के लिए संपर्क करें",
@@ -1039,7 +1040,8 @@
     "sending": "भेजा जा रहा है...",
     "openMenu": "मेनू खोलें",
     "closeMenu": "मेनू बंद करें",
-    "home": "ArhatPro होम"
+    "home": "ArhatPro होम",
+    "freeTrialNote": "हर नई एजेंसी को {days} दिन का मुफ़्त प्रो ट्रायल। कोई कार्ड नहीं चाहिए।"
   },
   "quickTrade": {
     "unifiedTradeSingleFormEngine": "एकल व्यापार एवं त्वरित सौदा इंजन",
@@ -1522,7 +1524,7 @@
     "weightValue": "{gross} − {tare} = {net} किलो"
   },
   "settings": {
-    "freeTrial": "मुफ़्त परीक्षण",
+    "freeTrial": "फ्री",
     "freeForever": "हमेशा मुफ़्त",
     "mandiStarter": "मंडी स्टार्टर",
     "bestSmallAgencies": "छोटी आढ़त के लिए",
@@ -1982,7 +1984,7 @@
     "totalAgencies": "कुल फर्में",
     "multiTenantIsolated": "हर फर्म का डेटा अलग",
     "activeSubscriptions": "सक्रिय सब्सक्रिप्शन",
-    "monthlyYearlyEnterprise": "मासिक, वार्षिक व एंटरप्राइज़",
+    "monthlyYearlyEnterprise": "चालू पेड प्लान (स्टार्टर, प्रो, एंटरप्राइज़)",
     "estimatedArr": "अनुमानित वार्षिक आय",
     "pendingRequests": "लंबित अनुरोध",
     "awaitingApmcVerification": "APMC सत्यापन बाकी",
@@ -2030,7 +2032,8 @@
     "leadReceived": "प्राप्त",
     "leadStatus_New": "नया",
     "leadStatus_Contacted": "संपर्क किया",
-    "leadStatus_Closed": "बंद"
+    "leadStatus_Closed": "बंद",
+    "planMix": "{trial} ट्रायल पर · {grace} अतिरिक्त दिनों में · {free} फ्री पर"
   },
   "business": {
     "banana_store": {
@@ -2106,12 +2109,12 @@
     "proFeature5": "कस्टम मंडी खर्चे (किसान व खरीदार)",
     "proFeature6": "किस्म व ग्रेड मास्टर सेटिंग",
     "proFeature7": "प्राथमिकता व्हाट्सऐप व कॉल सहायता",
-    "enterpriseFeature1": "असीमित स्टाफ खाते",
-    "enterpriseFeature2": "कई शाखाएँ व यार्ड स्टोरेज सिंक",
-    "enterpriseFeature3": "कोल्ड स्टोरेज इंटीग्रेशन तैयार",
-    "enterpriseFeature4": "कस्टम APMC वैधानिक टैक्स इंजन",
+    "enterpriseFeature1": "15 तक स्टाफ अकाउंट",
+    "enterpriseFeature2": "कई शाखाएँ व यार्ड स्टोरेज सिंक (जल्द आ रहा है)",
+    "enterpriseFeature3": "कोल्ड स्टोरेज इंटीग्रेशन तैयार (जल्द आ रहा है)",
+    "enterpriseFeature4": "कस्टम APMC वैधानिक टैक्स इंजन (जल्द आ रहा है)",
     "enterpriseFeature5": "समर्पित अकाउंट मैनेजर (24/7)",
-    "enterpriseFeature6": "डेटा बैकअप व कस्टम रिपोर्ट",
+    "enterpriseFeature6": "डेटा बैकअप व कस्टम रिपोर्ट (जल्द आ रहा है)",
     "enterpriseTag": "कई शाखाएँ व कोल्ड स्टोरेज"
   },
   "errors": {
@@ -2411,5 +2414,35 @@
     "badgeTempPin": "अस्थायी पिन",
     "setPin": "पिन सेट करें",
     "noUsers": "कोई यूज़र नहीं मिला।"
+  },
+  "planBanner": {
+    "trial": "मुफ़्त {plan} ट्रायल: {days} दिन बाकी। सारी सुविधाएँ चालू रखने के लिए प्लान चुनें।",
+    "trialLastDay": "मुफ़्त {plan} ट्रायल का आखिरी दिन। सारी सुविधाएँ चालू रखने के लिए प्लान चुनें।",
+    "endingSoon": "आपका {plan} प्लान {days} दिन में ({date}) खत्म होगा। चालू रखने के लिए रिन्यू करें।",
+    "endsToday": "आपका {plan} प्लान आज खत्म हो रहा है। चालू रखने के लिए रिन्यू करें।",
+    "grace": "आपका {plan} प्लान {date} को खत्म हो गया। यह {days} दिन और चलेगा; फ्री प्लान पर जाने से पहले रिन्यू करें।",
+    "trialEnded": "आपका मुफ़्त {plan} ट्रायल खत्म हो गया। अब आप फ्री प्लान पर हैं (महीने में 50 गाड़ी, 1 यूज़र)। आपका सारा रिकॉर्ड सुरक्षित है।",
+    "expired": "आपका {plan} प्लान {date} को खत्म हो गया। अब आप फ्री प्लान पर हैं (महीने में 50 गाड़ी, 1 यूज़र)। आपका सारा रिकॉर्ड सुरक्षित है।",
+    "viewPlans": "प्लान देखें",
+    "askOwner": "रिन्यू के लिए अपनी एजेंसी के मालिक से कहें।"
+  },
+  "planState": {
+    "free": "फ्री",
+    "trial": "मुफ़्त ट्रायल",
+    "active": "चालू",
+    "grace": "खत्म, अतिरिक्त दिन",
+    "trial_ended": "ट्रायल खत्म",
+    "expired": "खत्म",
+    "validTill": "{date} तक"
+  },
+  "planUsage": {
+    "title": "आपके {plan} प्लान का उपयोग",
+    "gaadiThisMonth": "इस महीने की गाड़ी एंट्री",
+    "userLogins": "यूज़र लॉगिन",
+    "usedOf": "{used} / {limit}",
+    "usedUnlimited": "{used} · असीमित",
+    "nearLimit": "आप प्लान की सीमा के करीब हैं।",
+    "atLimit": "सीमा पूरी हो गई। और जोड़ने के लिए प्लान बढ़ाएँ।",
+    "note": "गाड़ी की गिनती हर महीने की 1 तारीख से फिर शुरू होती है। रद्द की गई एंट्री नहीं गिनी जाती।"
   }
 }
