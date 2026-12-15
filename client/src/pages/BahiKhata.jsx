@@ -4,9 +4,19 @@ import { useLanguage } from '../context/LanguageContext';
 import { CASH_ACCOUNT } from '../constants/accounts';
 import { useTenant } from '../context/TenantContext';
 import { getTenantRates, formatPct } from '../utils/rates';
+import { todayIST } from '../utils/format';
 import Modal from '../components/Modal';
-import { 
-  BookOpen, 
+import CancelReasonModal from '../components/CancelReasonModal';
+import { useAuth } from '../context/AuthContext';
+import StatementModal from '../components/StatementModal';
+import { ListFooter, DateRangeFilter } from '../components/ListControls';
+import {
+  Landmark,
+  ArrowLeftRight,
+  Ban,
+  Calendar,
+  Wallet,
+  BookOpen,
   DollarSign, 
   ArrowUpRight, 
   ArrowDownLeft, 
@@ -31,6 +41,8 @@ import {
   Package
 } from 'lucide-react';
 
+const JOURNAL_PAGE = 100;
+
 export default function BahiKhata() {
   const { t, localize } = useLanguage();
   const { workspaceConfig, currentTenant, activeTenant } = useTenant();
@@ -43,10 +55,32 @@ export default function BahiKhata() {
     }
     return t(`ledger.${item.key}`);
   };
+  const { user, isImpersonating } = useAuth();
+  // Cancelling (reversal entries) is for the owner/admin only, never while impersonating
+  const isAdmin = !isImpersonating && ['shop_admin', 'super_admin'].includes(user?.role);
   const [activeTab, setActiveTab] = useState('ACCOUNTS'); // ACCOUNTS, CRATES, DRIVERS, CASHBOOK, JOURNAL, TRIAL_BALANCE, BALANCE_SHEET, AGING
+  // Rokad: which book (cash / bank) and which day ('' = all days)
+  const [bookMode, setBookMode] = useState('cash');
+  const [bookDate, setBookDate] = useState(todayIST());
+  const [cashDays, setCashDays] = useState([]);
+  const [openingMode, setOpeningMode] = useState('cash');
+  const [showContraModal, setShowContraModal] = useState(false);
+  const [contraForm, setContraForm] = useState({ direction: 'deposit', amount: '', date: todayIST(), narration: '' });
+  // { title, details, run: async (reason) => void } for the shared cancel dialog
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [receiptsFor, setReceiptsFor] = useState(null);
+  const [receiptsList, setReceiptsList] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [cashEntries, setCashEntries] = useState([]);
   const [journalEntries, setJournalEntries] = useState([]);
+  const [journalFrom, setJournalFrom] = useState('');
+  const [journalTo, setJournalTo] = useState('');
+  const [journalTotal, setJournalTotal] = useState(0);
+  const [journalTotalAmount, setJournalTotalAmount] = useState(0);
+  const [journalHasMore, setJournalHasMore] = useState(false);
+  const [journalLoadingMore, setJournalLoadingMore] = useState(false);
+  // Party statement (khata) being viewed: { kind: 'buyer', accountId } or { kind: 'farmer', farmerName }
+  const [statementFor, setStatementFor] = useState(null);
   const [trialBalance, setTrialBalance] = useState(null);
   const [balanceSheet, setBalanceSheet] = useState(null);
   const [agingData, setAgingData] = useState([]);
@@ -88,27 +122,27 @@ export default function BahiKhata() {
   const [paymentForm, setPaymentForm] = useState({
     amount: '',
     paymentMode: 'Cash',
-    narration: ''
+    narration: '',
+    date: todayIST(),
+    reference: ''
   });
 
   // Account Type Filter
   const [accountTypeFilter, setAccountTypeFilter] = useState('ALL'); // 'ALL', 'Buyer', 'Farmer', 'Driver', 'Agent'
 
   // Cashbook form state
-  const [cashSummary, setCashSummary] = useState({ openingCash: 0, totalJama: 0, totalKharch: 0, closingBalance: 0 });
+  // openingCash/totalJama/totalKharch/closingBalance describe the day picked (or all days);
+  // bookOpening is the book's own opening balance (what "Edit opening" changes)
+  const [cashSummary, setCashSummary] = useState({ openingCash: 0, totalJama: 0, totalKharch: 0, closingBalance: 0, bookOpening: 0 });
   const [showOpeningCashModal, setShowOpeningCashModal] = useState(false);
   const [openingCashInput, setOpeningCashInput] = useState('0');
   const [showCashModal, setShowCashModal] = useState(false);
-  const [cashForm, setCashForm] = useState({
-    entry_type: 'cash_in',
-    amount: '',
-    account_id: '',
-    description: ''
-  });
+  const emptyCashForm = () => ({ entry_type: 'cash_out', amount: '', head: '', description: '', date: bookDate || todayIST(), mode: bookMode });
+  const [cashForm, setCashForm] = useState(emptyCashForm);
 
   // Double-entry Journal form state
   const [showJournalModal, setShowJournalModal] = useState(false);
-  const [journalDate, setJournalDate] = useState(new Date().toISOString().split('T')[0]);
+  const [journalDate, setJournalDate] = useState(todayIST());
   const [journalNarration, setJournalNarration] = useState('');
   const [journalRows, setJournalRows] = useState([
     { account_id: '', debit_amount: '', credit_amount: '' },
@@ -118,7 +152,41 @@ export default function BahiKhata() {
 
   useEffect(() => {
     loadData();
-  }, [activeTab]);
+  }, [activeTab, bookMode, bookDate, journalFrom, journalTo]);
+
+  // Journal search runs on the server (the register is loaded a page at a time)
+  useEffect(() => {
+    if (activeTab !== 'JOURNAL') return undefined;
+    const timer = setTimeout(() => {
+      loadJournalPage(0).then(res => applyJournalPage(res, false)).catch(() => {});
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  const loadJournalPage = (offset) => api.getJournal({
+    paged: 1, limit: JOURNAL_PAGE, offset, fromDate: journalFrom, toDate: journalTo, q: searchTerm.trim()
+  });
+
+  const applyJournalPage = (res, append) => {
+    const items = Array.isArray(res) ? res : (res?.items || []);
+    setJournalEntries(prev => (append ? [...prev, ...items] : items));
+    setJournalTotal(Array.isArray(res) ? items.length : (Number(res?.total) || 0));
+    setJournalTotalAmount(Array.isArray(res)
+      ? items.reduce((s, j) => s + (parseFloat(j.amount) || 0), 0)
+      : (Number(res?.totalAmount) || 0));
+    setJournalHasMore(!Array.isArray(res) && !!res?.hasMore);
+  };
+
+  const loadMoreJournal = async () => {
+    setJournalLoadingMore(true);
+    try {
+      applyJournalPage(await loadJournalPage(journalEntries.length), true);
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setJournalLoadingMore(false);
+    }
+  };
 
   const loadData = async () => {
     setLoading(true);
@@ -166,16 +234,25 @@ export default function BahiKhata() {
         setCratesData(res || { summary: {}, partyCrates: [], driverCrates: [], recentTransactions: [] });
       } else if (activeTab === 'CASHBOOK') {
         const [cashRes, accRes] = await Promise.all([
-          api.getCashbook(),
+          api.getCashbook({ mode: bookMode, date: bookDate }),
           api.getAccounts()
         ]);
         setCashEntries(cashRes.entries || cashRes.transactions || []);
+        setCashDays(cashRes.days || []);
         const opCash = cashRes.openingCash !== undefined ? (parseFloat(cashRes.openingCash) || 0) : 0;
-        setCashSummary({
+        const p = cashRes.period;
+        setCashSummary(p ? {
+          openingCash: parseFloat(p.opening) || 0,
+          totalJama: parseFloat(p.jama) || 0,
+          totalKharch: parseFloat(p.kharch) || 0,
+          closingBalance: parseFloat(p.closing) || 0,
+          bookOpening: opCash
+        } : {
           openingCash: opCash,
           totalJama: parseFloat(cashRes.totalJama) || 0,
           totalKharch: parseFloat(cashRes.totalKharch) || 0,
-          closingBalance: cashRes.closingBalance !== undefined ? (parseFloat(cashRes.closingBalance) || 0) : 0
+          closingBalance: cashRes.closingBalance !== undefined ? (parseFloat(cashRes.closingBalance) || 0) : 0,
+          bookOpening: opCash
         });
         setOpeningCashInput(opCash.toString());
         setAccounts(accRes.accounts || []);
@@ -185,10 +262,10 @@ export default function BahiKhata() {
       } else if (activeTab === 'JOURNAL') {
         const [accRes, jvRes] = await Promise.all([
           api.getAccounts(),
-          api.getJournal()
+          loadJournalPage(0)
         ]);
         setAccounts(accRes.accounts || []);
-        setJournalEntries(Array.isArray(jvRes) ? jvRes : []);
+        applyJournalPage(jvRes, false);
       } else if (activeTab === 'TRIAL_BALANCE') {
         const tbRes = await api.getTrialBalance();
         setTrialBalance(tbRes);
@@ -207,8 +284,13 @@ export default function BahiKhata() {
     e.preventDefault();
     try {
       const amt = Math.max(0, parseFloat(openingCashInput) || 0);
-      await api.setOpeningCash(amt);
-      setMessage({ type: 'success', text: t('bahiKhata.openingCashBalanceUpdated', { amt: amt.toLocaleString() }) });
+      await api.setOpeningCash(amt, openingMode);
+      setMessage({
+        type: 'success',
+        text: openingMode === 'bank'
+          ? t('bahiKhata.openingBankBalanceUpdated', { amt: amt.toLocaleString() })
+          : t('bahiKhata.openingCashBalanceUpdated', { amt: amt.toLocaleString() })
+      });
       setShowOpeningCashModal(false);
       loadData();
     } catch (err) {
@@ -225,12 +307,14 @@ export default function BahiKhata() {
       await api.createCashEntry({
         entry_type: cashForm.entry_type,
         amount: parseFloat(cashForm.amount),
-        account_id: cashForm.account_id ? parseInt(cashForm.account_id, 10) : null,
-        description: cashForm.description
+        description: cashForm.description,
+        date: cashForm.date,
+        mode: cashForm.mode,
+        head: cashForm.head
       });
       setMessage({ type: 'success', text: t('bahiKhata.rokadCashEntryRecordedSuccessfully') });
       setShowCashModal(false);
-      setCashForm({ entry_type: 'cash_in', amount: '', account_id: '', description: '' });
+      setCashForm(emptyCashForm());
       loadData();
     } catch (err) {
       setMessage({ type: 'error', text: err.message || t('errors.recordCashEntry') });
@@ -261,16 +345,76 @@ export default function BahiKhata() {
         accountId: selectedBuyerForPayment?.id,
         amount: amt,
         mode: paymentForm.paymentMode,
-        narration: paymentForm.narration
+        narration: paymentForm.narration,
+        date: paymentForm.date,
+        reference: paymentForm.reference
       });
       setMessage({ type: 'success', text: t('bahiKhata.successfullyReceived', { amt: amt.toLocaleString(), value: selectedBuyerForPayment?.name || selectedBuyerForPayment?.party_name }) });
       setShowPaymentModal(false);
-      setPaymentForm({ amount: '', paymentMode: 'Cash', narration: '' });
+      setPaymentForm({ amount: '', paymentMode: 'Cash', narration: '', date: todayIST(), reference: '' });
       loadData();
     } catch (err) {
       setMessage({ type: 'error', text: err.message || t('errors.recordPayment') });
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // Cash deposited into / withdrawn from the bank
+  const handleContraSubmit = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setMessage(null);
+    try {
+      const amt = parseFloat(contraForm.amount);
+      await api.recordContra({ ...contraForm, amount: amt });
+      setMessage({ type: 'success', text: contraForm.direction === 'deposit' ? t('bahiKhata.contraDepositDone', { amt: amt.toLocaleString() }) : t('bahiKhata.contraWithdrawDone', { amt: amt.toLocaleString() }) });
+      setShowContraModal(false);
+      setContraForm({ direction: 'deposit', amount: '', date: todayIST(), narration: '' });
+      loadData();
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message || t('cancelEntry.failed') });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Shared cancel flow: the dialog asks for a reason, then runs the request
+  const askCancel = (title, details, request) => {
+    setCancelTarget({
+      title,
+      details,
+      run: async (reason) => {
+        await request(reason);
+        setCancelTarget(null);
+        setMessage({ type: 'success', text: t('cancelEntry.done') });
+        loadData();
+        if (receiptsFor) openReceipts(receiptsFor);
+      }
+    });
+  };
+
+  // A Rokad/bank row is cancelled through the record it belongs to
+  const cancelMoneyRow = (entry) => {
+    const amount = `₹${(parseFloat(entry.amount) || 0).toLocaleString('en-IN')}`;
+    const details = `${entry.date || ''} · ${entry.title} · ${amount}`;
+    if (entry.cancelKind === 'receipt') {
+      askCancel(t('cancelEntry.cancelReceiptTitle'), details, (reason) => api.cancelReceipt(entry.ref_id, reason));
+    } else if (entry.cancelKind === 'farmerPayment') {
+      askCancel(t('cancelEntry.cancelFarmerPaymentTitle'), details, (reason) => api.cancelFarmerPayment(entry.ref_id, reason));
+    } else {
+      askCancel(t('cancelEntry.cancelEntryTitle'), details, (reason) => api.cancelCashEntry(entry.id, reason));
+    }
+  };
+
+  const openReceipts = async (acc) => {
+    setReceiptsFor(acc);
+    try {
+      const list = await api.getReceipts(acc.id);
+      setReceiptsList(Array.isArray(list) ? list : []);
+    } catch (err) {
+      setReceiptsList([]);
+      setMessage({ type: 'error', text: err.message });
     }
   };
 
@@ -600,21 +744,49 @@ export default function BahiKhata() {
                           </td>
                           <td className="py-3 px-4 text-center">
                             {acc.account_type === 'Buyer' ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedBuyerForPayment(acc);
+                                    setPaymentForm({
+                                      amount: acc.balance > 0 ? String(acc.balance) : '',
+                                      paymentMode: 'Cash',
+                                      narration: `Payment received from ${acc.name}`,
+                                      date: todayIST(),
+                                      reference: ''
+                                    });
+                                    setShowPaymentModal(true);
+                                  }}
+                                  className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                                  title={t('bahiKhata.receivePaymentBuyer')}
+                                >
+                                  + {t('bahiKhata.receivePay')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openReceipts(acc)}
+                                  className="px-2.5 py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                                >
+                                  {t('bahiKhata.receipts')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setStatementFor({ kind: 'buyer', accountId: acc.id })}
+                                  className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                                  title={t('statement.buyerHelp')}
+                                >
+                                  {t('bahiKhata.statement')}
+                                </button>
+                              </div>
+                            ) : acc.account_type === 'Farmer' ? (
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setSelectedBuyerForPayment(acc);
-                                  setPaymentForm({
-                                    amount: acc.balance > 0 ? String(acc.balance) : '',
-                                    paymentMode: 'Cash',
-                                    narration: `Payment received from ${acc.name}`
-                                  });
-                                  setShowPaymentModal(true);
-                                }}
-                                className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 rounded-lg text-xs font-bold transition-colors cursor-pointer"
-                                title={t('bahiKhata.receivePaymentBuyer')}
+                                onClick={() => setStatementFor({ kind: 'farmer', farmerName: acc.name })}
+                                className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                                title={t('statement.farmerHelp')}
                               >
-                                + {t('bahiKhata.receivePay')}
+                                {t('bahiKhata.statement')}
                               </button>
                             ) : (
                               <span className="text-[10px] text-gray-400">—</span>
@@ -1128,23 +1300,91 @@ export default function BahiKhata() {
       {/* TAB 2: CASHBOOK / ROKAD */}
       {activeTab === 'CASHBOOK' && (
         <div className="space-y-4">
-          {/* Cash Metrics Cards */}
+          {/* Book switcher (Cash / Bank), business date and actions */}
+          <div className="bg-white p-3 rounded-xl border border-gray-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="inline-flex rounded-lg border border-gray-300 overflow-hidden">
+                {[
+                  { id: 'cash', label: t('bahiKhata.cashBookTab'), icon: Wallet },
+                  { id: 'bank', label: t('bahiKhata.bankBookTab'), icon: Landmark }
+                ].map(b => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => setBookMode(b.id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold cursor-pointer ${
+                      bookMode === b.id ? 'bg-emerald-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <b.icon className="w-3.5 h-3.5" /> {b.label}
+                  </button>
+                ))}
+              </div>
+              <div className="inline-flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-gray-400" />
+                <input
+                  type="date"
+                  value={bookDate}
+                  max={todayIST()}
+                  onChange={(e) => setBookDate(e.target.value)}
+                  className="px-2 py-1.5 border border-gray-300 rounded-lg text-xs font-mono"
+                  aria-label={t('bahiKhata.bookDate')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setBookDate(todayIST())}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${bookDate === todayIST() ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'}`}
+                >
+                  {t('common.today')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBookDate('')}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${!bookDate ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'}`}
+                >
+                  {t('common.all_dates')}
+                </button>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => { setContraForm({ direction: bookMode === 'bank' ? 'withdraw' : 'deposit', amount: '', date: bookDate || todayIST(), narration: '' }); setShowContraModal(true); }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-lg text-xs font-bold cursor-pointer"
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5" /> {t('bahiKhata.contraEntry')}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setCashForm(emptyCashForm()); setShowCashModal(true); }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> {t('bahiKhata.addCashEntry')}
+              </button>
+            </div>
+          </div>
+
+          {/* Metrics for the day picked (or for all days) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
               <div>
-                <span className="text-xs text-slate-500 font-medium block">{t('bahiKhata.openingCashHand')}</span>
+                <span className="text-xs text-slate-500 font-medium block">
+                  {bookDate ? t('bahiKhata.dayOpeningBalance') : (bookMode === 'bank' ? t('bahiKhata.openingBankBalance') : t('bahiKhata.openingCashHand'))}
+                </span>
                 <span className="text-2xl font-black text-slate-900 font-mono mt-1 block">
                   ₹{cashSummary.openingCash.toLocaleString()}
                 </span>
               </div>
-              <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-[10px] text-slate-400">{t('bahiKhata.safeDrawerCash')}</span>
+              <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                <span className="text-[10px] text-slate-400">
+                  {t('bahiKhata.bookOpeningIs', { amt: cashSummary.bookOpening.toLocaleString() })}
+                </span>
                 <button
                   type="button"
-                  onClick={() => setShowOpeningCashModal(true)}
+                  onClick={() => { setOpeningMode(bookMode); setOpeningCashInput(String(cashSummary.bookOpening)); setShowOpeningCashModal(true); }}
                   className="text-[11px] font-bold text-emerald-700 hover:text-emerald-900 cursor-pointer"
                 >
-                  {t('bahiKhata.editOpeningCash')}
+                  {bookMode === 'bank' ? t('bahiKhata.editOpeningBank') : t('bahiKhata.editOpeningCash')}
                 </button>
               </div>
             </div>
@@ -1166,57 +1406,90 @@ export default function BahiKhata() {
             </div>
 
             <div className="bg-gradient-to-br from-emerald-800 to-teal-900 text-white p-4 rounded-2xl shadow-sm">
-              <span className="text-xs text-emerald-200 font-medium block">{t('bahiKhata.netCashHandRokad')}</span>
+              <span className="text-xs text-emerald-200 font-medium block">
+                {bookDate ? t('bahiKhata.dayClosingBalance') : (bookMode === 'bank' ? t('ledger.bank') : t('bahiKhata.netCashHandRokad'))}
+              </span>
               <span className="text-2xl font-black font-mono mt-1 block">
                 ₹{cashSummary.closingBalance.toLocaleString()}
               </span>
-              <span className="text-[10px] text-emerald-200 mt-2 block">{t('bahiKhata.currentLiveTillBalance')}</span>
+              <span className="text-[10px] text-emerald-200 mt-2 block">{bookDate || t('bahiKhata.currentLiveTillBalance')}</span>
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-            <div className="p-4 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-gray-600">{t('bahiKhata.dailyRokadTransactions')}</span>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setShowOpeningCashModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-lg text-xs font-bold cursor-pointer"
-                >
-                  ✎ {t('bahiKhata.openingCash')}
-                </button>
-                <button
-                  onClick={() => setShowCashModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" /> {t('bahiKhata.addCashEntry')}
-                </button>
+          {/* Day-wise summary: click a day to open it */}
+          {cashDays.length > 0 && (
+            <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+              <div className="p-3 bg-gray-50 border-b border-gray-200">
+                <span className="text-xs font-bold uppercase tracking-wider text-gray-600">{t('bahiKhata.dayWiseSummary')}</span>
               </div>
+              <div className="max-h-56 overflow-y-auto">
+                <table className="w-full text-left text-xs text-gray-600">
+                  <thead className="bg-gray-50 font-semibold text-gray-700 uppercase tracking-wider border-b border-gray-200 sticky top-0">
+                    <tr>
+                      <th className="py-2 px-4">{t('common.date')}</th>
+                      <th className="py-2 px-4 text-right">{t('bahiKhata.opening')}</th>
+                      <th className="py-2 px-4 text-right">{t('bahiKhata.cash')}</th>
+                      <th className="py-2 px-4 text-right">{t('bahiKhata.cashOut')}</th>
+                      <th className="py-2 px-4 text-right">{t('bahiKhata.closing')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {cashDays.map(d => (
+                      <tr
+                        key={d.date}
+                        onClick={() => setBookDate(d.date)}
+                        className={`cursor-pointer hover:bg-emerald-50 ${d.date === bookDate ? 'bg-emerald-50 font-bold' : ''}`}
+                      >
+                        <td className="py-2 px-4 font-mono">{d.date}</td>
+                        <td className="py-2 px-4 text-right font-mono">₹{(d.opening || 0).toLocaleString()}</td>
+                        <td className="py-2 px-4 text-right font-mono text-emerald-600">₹{(d.jama || 0).toLocaleString()}</td>
+                        <td className="py-2 px-4 text-right font-mono text-rose-600">₹{(d.kharch || 0).toLocaleString()}</td>
+                        <td className="py-2 px-4 text-right font-mono font-bold text-slate-900">₹{(d.closing || 0).toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-x-auto">
+            <div className="p-4 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-gray-600">
+                {bookMode === 'bank' ? t('bahiKhata.bankTransactions') : t('bahiKhata.dailyRokadTransactions')}
+              </span>
+              <button onClick={loadData} className="p-1.5 text-gray-500 hover:text-emerald-600 rounded-lg hover:bg-gray-100 cursor-pointer" aria-label={t('common.refresh')}>
+                <RefreshCw className="w-4 h-4" />
+              </button>
             </div>
             <table className="w-full text-left text-sm text-gray-600">
               <thead className="bg-gray-50 text-xs font-semibold text-gray-700 uppercase tracking-wider border-b border-gray-200">
                 <tr>
                   <th className="py-3.5 px-4">{t('bahiKhata.dateTime')}</th>
                   <th className="py-3.5 px-4">{t('bahiKhata.entryType')}</th>
-                  <th className="py-3.5 px-4">{t('bahiKhata.associatedPartyAccount')}</th>
+                  <th className="py-3.5 px-4">{t('bahiKhata.accountHead')}</th>
                   <th className="py-3.5 px-4">{t('bahiKhata.descriptionNarration')}</th>
                   <th className="py-3.5 px-4 text-right">{t('bahiKhata.cash')}</th>
                   <th className="py-3.5 px-4 text-right">{t('bahiKhata.cashOut')}</th>
+                  {isAdmin && <th className="py-3.5 px-4 text-center">{t('common.actions')}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {loading ? (
-                  <tr><td colSpan="6" className="text-center py-10 text-gray-400">{t('bahiKhata.loadingRokadCashbook')}</td></tr>
+                  <tr><td colSpan={isAdmin ? 7 : 6} className="text-center py-10 text-gray-400">{t('bahiKhata.loadingRokadCashbook')}</td></tr>
                 ) : cashEntries.length === 0 ? (
-                  <tr><td colSpan="6" className="text-center py-10 text-gray-400">{t('bahiKhata.noCashTransactionsRecordedYet')}</td></tr>
+                  <tr><td colSpan={isAdmin ? 7 : 6} className="text-center py-10 text-gray-400">{t('bahiKhata.noCashTransactionsRecordedYet')}</td></tr>
                 ) : (
                   cashEntries.map(entry => {
                     const isCashIn = entry.entry_type === 'cash_in' || entry.type === 'JAMA';
-                    const dt = entry.transaction_date || entry.created_at;
                     const amt = parseFloat(entry.amount) || 0;
+                    const isReversed = !!entry.reversed_by;
+                    const isReversal = !!entry.reversal_of;
                     return (
-                      <tr key={entry.id} className="hover:bg-gray-50">
-                        <td className="py-3 px-4 text-xs font-mono text-gray-500">
-                          {dt ? new Date(dt).toLocaleString('en-IN') : (entry.time || '—')}
+                      <tr key={entry.id} className={`hover:bg-gray-50 ${isReversed ? 'opacity-60' : ''}`}>
+                        <td className="py-3 px-4 text-xs font-mono text-gray-500 whitespace-nowrap">
+                          {entry.date || '—'}
+                          {entry.time && <span className="block text-[10px] text-gray-400">{entry.time}</span>}
                         </td>
                         <td className="py-3 px-4">
                           <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
@@ -1225,15 +1498,37 @@ export default function BahiKhata() {
                             {isCashIn ? <ArrowDownLeft className="w-3 h-3" /> : <ArrowUpRight className="w-3 h-3" />}
                             {isCashIn ? t('bahiKhata.cash') : t('bahiKhata.cashOut2')}
                           </span>
+                          {isReversed && (
+                            <span className="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-700">{t('bahiKhata.cancelledBadge')}</span>
+                          )}
+                          {isReversal && (
+                            <span className="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">{t('bahiKhata.reversalBadge')}</span>
+                          )}
                         </td>
-                        <td className="py-3 px-4 font-semibold text-gray-900">{entry.account_name || entry.title || t('bahiKhata.counterCash')}</td>
-                        <td className="py-3 px-4 text-xs text-gray-500">{entry.description || entry.title || '—'}</td>
+                        <td className="py-3 px-4 font-semibold text-gray-900">{entry.account_head || t('bahiKhata.counterCash')}</td>
+                        <td className={`py-3 px-4 text-xs text-gray-500 ${isReversed ? 'line-through' : ''}`}>
+                          {entry.title || '—'}
+                          {entry.voucher_no && <span className="block text-[10px] font-mono text-gray-400">{entry.voucher_no}</span>}
+                        </td>
                         <td className="py-3 px-4 text-right font-mono font-bold text-emerald-600">
                           {isCashIn ? `₹${amt.toLocaleString()}` : '—'}
                         </td>
                         <td className="py-3 px-4 text-right font-mono font-bold text-rose-600">
                           {!isCashIn ? `₹${amt.toLocaleString()}` : '—'}
                         </td>
+                        {isAdmin && (
+                          <td className="py-3 px-4 text-center">
+                            {entry.cancelKind ? (
+                              <button
+                                type="button"
+                                onClick={() => cancelMoneyRow(entry)}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg cursor-pointer"
+                              >
+                                <Ban className="w-3 h-3" /> {t('common.cancel')}
+                              </button>
+                            ) : '—'}
+                          </td>
+                        )}
                       </tr>
                     );
                   })
@@ -1270,24 +1565,25 @@ export default function BahiKhata() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-xs text-slate-500 font-medium block">{t('bahiKhata.totalVouchersLogged')}</span>
-              <span className="text-xl font-black text-slate-900 font-mono mt-1 block">{journalEntries.length}</span>
+              <span className="text-xl font-black text-slate-900 font-mono mt-1 block">{journalTotal}</span>
             </div>
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-xs text-slate-500 font-medium block">{t('bahiKhata.totalJournalDebitDr')}</span>
               <span className="text-xl font-black text-emerald-700 font-mono mt-1 block">
-                ₹{journalEntries.reduce((s, j) => s + (parseFloat(j.amount) || 0), 0).toLocaleString()}
+                ₹{journalTotalAmount.toLocaleString('en-IN')}
               </span>
             </div>
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-xs text-slate-500 font-medium block">{t('bahiKhata.totalJournalCreditCr')}</span>
               <span className="text-xl font-black text-blue-700 font-mono mt-1 block">
-                ₹{journalEntries.reduce((s, j) => s + (parseFloat(j.amount) || 0), 0).toLocaleString()}
+                ₹{journalTotalAmount.toLocaleString('en-IN')}
               </span>
             </div>
           </div>
 
           {/* Search bar */}
-          <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
+          <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <DateRangeFilter fromDate={journalFrom} toDate={journalTo} onChange={(f, to) => { setJournalFrom(f); setJournalTo(to); }} />
             <div className="relative flex-1 max-w-md">
               <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -1315,13 +1611,14 @@ export default function BahiKhata() {
                   <th className="py-3.5 px-4">{t('bahiKhata.narrationTradeRef')}</th>
                   <th className="py-3.5 px-4 text-right">{t('bahiKhata.amount')}</th>
                   <th className="py-3.5 px-4 text-center">{t('bahiKhata.type')}</th>
+                  {isAdmin && <th className="py-3.5 px-4 text-center">{t('common.actions')}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 font-sans">
                 {loading ? (
-                  <tr><td colSpan="7" className="text-center py-10 text-gray-400">{t('bahiKhata.loadingJournalVouchers')}</td></tr>
+                  <tr><td colSpan={isAdmin ? 8 : 7} className="text-center py-10 text-gray-400">{t('bahiKhata.loadingJournalVouchers')}</td></tr>
                 ) : journalEntries.length === 0 ? (
-                  <tr><td colSpan="7" className="text-center py-10 text-gray-400">{t('bahiKhata.noJournalVouchersFoundMake')}</td></tr>
+                  <tr><td colSpan={isAdmin ? 8 : 7} className="text-center py-10 text-gray-400">{t('bahiKhata.noJournalVouchersFoundMake')}</td></tr>
                 ) : (
                   journalEntries
                     .filter(j => {
@@ -1335,8 +1632,12 @@ export default function BahiKhata() {
                     })
                     .map((j, i) => {
                       const isAuto = j.voucher_no?.includes('-SL-') || j.voucher_no?.includes('-QT-') || j.created_by?.includes('Auto');
+                      const isReversedJv = j.status === 'Reversed';
+                      const isReversalJv = !!j.reversal_of || j.voucher_no?.startsWith('REV-');
+                      // One voucher can have several lines: offer Cancel on its first line only
+                      const firstLineOfVoucher = journalEntries.findIndex(x => x.voucher_no === j.voucher_no) === journalEntries.indexOf(j);
                       return (
-                        <tr key={j.id || i} className="hover:bg-slate-50 transition-colors">
+                        <tr key={j.id || i} className={`hover:bg-slate-50 transition-colors ${isReversedJv ? 'opacity-60' : ''}`}>
                           <td className="py-3 px-4 font-mono font-bold text-slate-900 text-xs">{j.voucher_no}</td>
                           <td className="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">{j.date}</td>
                           <td className="py-3 px-4 font-bold text-emerald-800 text-xs">{j.debit_account}</td>
@@ -1349,13 +1650,39 @@ export default function BahiKhata() {
                             }`}>
                               {isAuto ? t('bahiKhata.autoTrade') : t('bahiKhata.manualJv')}
                             </span>
+                            {isReversedJv && (
+                              <span className="block mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-700">{t('bahiKhata.cancelledBadge')}</span>
+                            )}
+                            {isReversalJv && (
+                              <span className="block mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">{t('bahiKhata.reversalBadge')}</span>
+                            )}
                           </td>
+                          {isAdmin && (
+                            <td className="py-3 px-4 text-center">
+                              {j.cancellable && firstLineOfVoucher ? (
+                                <button
+                                  type="button"
+                                  onClick={() => askCancel(
+                                    t('cancelEntry.cancelVoucherTitle', { value: j.voucher_no }),
+                                    `${j.date || ''} · ${j.debit_account} / ${j.credit_account} · ₹${(parseFloat(j.amount) || 0).toLocaleString('en-IN')}`,
+                                    (reason) => api.cancelJournalVoucher(j.voucher_no, reason)
+                                  )}
+                                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg cursor-pointer"
+                                >
+                                  <Ban className="w-3 h-3" /> {t('common.cancel')}
+                                </button>
+                              ) : '—'}
+                            </td>
+                          )}
                         </tr>
                       );
                     })
                 )}
               </tbody>
             </table>
+            {!loading && (
+              <ListFooter shown={journalEntries.length} total={journalTotal} hasMore={journalHasMore} loading={journalLoadingMore} onLoadMore={loadMoreJournal} />
+            )}
           </div>
         </div>
       )}
@@ -1376,7 +1703,7 @@ export default function BahiKhata() {
                 {t('bahiKhata.summarizedLedgerBalancesCashHand')}
               </p>
               <div className="text-[11px] text-emerald-300 font-mono mt-2">
-                {t('bahiKhata.date2')} {trialBalance?.asOnDate || new Date().toISOString().split('T')[0]} {t('bahiKhata.agencyBooks')}
+                {t('bahiKhata.date2')} {trialBalance?.asOnDate || todayIST()} {t('bahiKhata.agencyBooks')}
               </div>
             </div>
 
@@ -1540,7 +1867,7 @@ export default function BahiKhata() {
                 {t('bahiKhata.statementFinancialPositionAssetsCurrent')}
               </p>
               <div className="text-[11px] text-slate-400 font-mono mt-2">
-                {t('bahiKhata.date2')} {balanceSheet?.asOnDate || new Date().toISOString().split('T')[0]}
+                {t('bahiKhata.date2')} {balanceSheet?.asOnDate || todayIST()}
               </div>
             </div>
 
@@ -1754,13 +2081,14 @@ export default function BahiKhata() {
                   <th className="py-3.5 px-4 text-right">{t('bahiKhata.n30DaysCritical')}</th>
                   <th className="py-3.5 px-4 text-right">{t('bahiKhata.delayedInterest')}</th>
                   <th className="py-3.5 px-4 text-right">{t('bahiKhata.totalOutstanding')}</th>
+                  <th className="py-3.5 px-4 text-center">{t('bahiKhata.action')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {loading ? (
-                  <tr><td colSpan="7" className="text-center py-10 text-gray-400">{t('bahiKhata.calculatingDebtorAging')}</td></tr>
+                  <tr><td colSpan="8" className="text-center py-10 text-gray-400">{t('bahiKhata.calculatingDebtorAging')}</td></tr>
                 ) : agingData.length === 0 ? (
-                  <tr><td colSpan="7" className="text-center py-10 text-gray-400">{t('bahiKhata.noOverdueDebtorBalancesDetected')}</td></tr>
+                  <tr><td colSpan="8" className="text-center py-10 text-gray-400">{t('bahiKhata.noOverdueDebtorBalancesDetected')}</td></tr>
                 ) : (
                   agingData.map((d, i) => (
                     <tr key={i} className="hover:bg-gray-50">
@@ -1771,6 +2099,18 @@ export default function BahiKhata() {
                       <td className="py-3 px-4 text-right font-mono text-rose-600 font-bold">₹{(d.bucket_30_plus || 0).toLocaleString()}</td>
                       <td className="py-3 px-4 text-right font-mono font-bold text-rose-700 bg-rose-50/50">₹{(d.calculated_interest || 0).toFixed(2)}</td>
                       <td className="py-3 px-4 text-right font-mono font-black text-gray-900">₹{(d.total_balance || 0).toLocaleString()}</td>
+                      <td className="py-3 px-4 text-center">
+                        {d.id && (d.total_balance || 0) > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => setStatementFor({ kind: 'buyer', accountId: d.id })}
+                            className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap"
+                            title={t('bahiKhata.reminderHelp')}
+                          >
+                            {t('statement.sendReminder')}
+                          </button>
+                        ) : '—'}
+                      </td>
                     </tr>
                   ))
                 )}
@@ -1778,6 +2118,15 @@ export default function BahiKhata() {
             </table>
           </div>
         </div>
+      )}
+
+      {statementFor && (
+        <StatementModal
+          kind={statementFor.kind}
+          accountId={statementFor.accountId}
+          farmerName={statementFor.farmerName}
+          onClose={() => setStatementFor(null)}
+        />
       )}
 
       {/* Cash Modal */}
@@ -1825,18 +2174,47 @@ export default function BahiKhata() {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-bold font-mono focus:ring-2 focus:ring-emerald-500 outline-none"
               />
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('common.date')}</label>
+                <input
+                  type="date"
+                  required
+                  max={todayIST()}
+                  value={cashForm.date}
+                  onChange={(e) => setCashForm({ ...cashForm, date: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.book')}</label>
+                <select
+                  value={cashForm.mode}
+                  onChange={(e) => setCashForm({ ...cashForm, mode: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                >
+                  <option value="cash">{t('bahiKhata.cashBookTab')}</option>
+                  <option value="bank">{t('bahiKhata.bankBookTab')}</option>
+                </select>
+              </div>
+            </div>
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.relatedPartyAccount')}</label>
-              <select
-                value={cashForm.account_id}
-                onChange={(e) => setCashForm({ ...cashForm, account_id: e.target.value })}
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.accountHead')}</label>
+              <input
+                type="text"
+                list="rokad-head-suggestions"
+                placeholder={cashForm.entry_type === 'cash_in' ? t('bahiKhata.headPlaceholderIn') : t('bahiKhata.headPlaceholderOut')}
+                value={cashForm.head}
+                onChange={(e) => setCashForm({ ...cashForm, head: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-              >
-                <option value="">{t('bahiKhata.counterCashMiscellaneous')}</option>
-                {accounts.map(a => (
-                  <option key={a.id} value={a.id}>{a.name} ({a.account_type})</option>
-                ))}
-              </select>
+              />
+              <datalist id="rokad-head-suggestions">
+                {(cashForm.entry_type === 'cash_in'
+                  ? ['headOtherReceipts', 'headCommissionIncome', 'headCapitalIntroduced', 'headLoanTaken']
+                  : ['headShopExpenses', 'headLabourHamali', 'headRent', 'headElectricity', 'headSalary', 'headTransport', 'headTeaRefreshment', 'headDrawings']
+                ).map(k => <option key={k} value={t(`bahiKhata.${k}`)} />)}
+              </datalist>
+              <p className="text-[10px] text-gray-400 mt-1">{t('bahiKhata.headHelp')}</p>
             </div>
             <div>
               <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.narrationDetails')}</label>
@@ -1989,13 +2367,15 @@ export default function BahiKhata() {
       {showOpeningCashModal && (
         <Modal onClose={() => setShowOpeningCashModal(false)} className="rounded-3xl max-w-sm p-6 space-y-4">
           <div className="flex justify-between items-center border-b pb-3">
-            <h3 className="font-bold text-slate-900 text-sm">{t('bahiKhata.configureOpeningCash')}</h3>
+            <h3 className="font-bold text-slate-900 text-sm">
+              {openingMode === 'bank' ? t('bahiKhata.configureOpeningBank') : t('bahiKhata.configureOpeningCash')}
+            </h3>
             <button onClick={() => setShowOpeningCashModal(false)} className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer">✕</button>
           </div>
           <form onSubmit={handleSaveOpeningCash} className="space-y-4">
             <div>
               <label className="font-bold text-slate-700 text-xs block mb-1">
-                {t('bahiKhata.openingCashHand2')}
+                {openingMode === 'bank' ? t('bahiKhata.openingBankBalance') : t('bahiKhata.openingCashHand2')}
               </label>
               <input
                 type="number"
@@ -2028,6 +2408,162 @@ export default function BahiKhata() {
             </div>
           </form>
         </Modal>
+      )}
+
+      {/* Contra: cash deposited in bank / withdrawn from bank */}
+      {showContraModal && (
+        <Modal onClose={() => setShowContraModal(false)} className="max-w-md rounded-2xl border border-gray-100 overflow-hidden flex flex-col">
+          <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-slate-50">
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <ArrowLeftRight className="w-4 h-4" /> {t('bahiKhata.contraEntry')}
+            </h2>
+            <button onClick={() => setShowContraModal(false)} className="text-gray-400 hover:text-gray-600 cursor-pointer">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <form onSubmit={handleContraSubmit} className="p-6 space-y-4">
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { id: 'deposit', label: t('bahiKhata.contraDeposit') },
+                { id: 'withdraw', label: t('bahiKhata.contraWithdraw') }
+              ].map(o => (
+                <button
+                  key={o.id}
+                  type="button"
+                  onClick={() => setContraForm({ ...contraForm, direction: o.id })}
+                  className={`py-2 rounded-lg text-xs font-bold border cursor-pointer ${
+                    contraForm.direction === o.id ? 'bg-slate-800 text-white border-slate-800' : 'bg-gray-50 text-gray-700 border-gray-300'
+                  }`}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-gray-500">
+              {contraForm.direction === 'deposit' ? t('bahiKhata.contraDepositHelp') : t('bahiKhata.contraWithdrawHelp')}
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.amount2')}</label>
+                <input
+                  type="number"
+                  required
+                  min="0.01"
+                  step="0.01"
+                  placeholder="₹ 0.00"
+                  value={contraForm.amount}
+                  onChange={(e) => setContraForm({ ...contraForm, amount: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-bold font-mono focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('common.date')}</label>
+                <input
+                  type="date"
+                  required
+                  max={todayIST()}
+                  value={contraForm.date}
+                  onChange={(e) => setContraForm({ ...contraForm, date: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">{t('bahiKhata.narrationDetails')}</label>
+              <input
+                type="text"
+                value={contraForm.narration}
+                onChange={(e) => setContraForm({ ...contraForm, narration: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+              />
+            </div>
+            <div className="flex justify-end gap-3 pt-2">
+              <button type="button" onClick={() => setShowContraModal(false)} className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm cursor-pointer">
+                {t('common.cancel')}
+              </button>
+              <button type="submit" disabled={submitting} className="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-lg text-sm cursor-pointer disabled:opacity-60">
+                {submitting ? t('common.saving') : t('bahiKhata.save')}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Buyer receipts list (with cancel for the owner) */}
+      {receiptsFor && (
+        <Modal onClose={() => setReceiptsFor(null)} className="max-w-2xl rounded-2xl border border-gray-100 overflow-hidden flex flex-col">
+          <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-emerald-50">
+            <h2 className="text-base font-bold text-emerald-950">
+              {t('bahiKhata.receiptsOf', { value: receiptsFor.name || receiptsFor.party_name })}
+            </h2>
+            <button onClick={() => setReceiptsFor(null)} className="text-gray-400 hover:text-gray-600 cursor-pointer">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="max-h-[60vh] overflow-auto">
+            <table className="w-full text-left text-sm text-gray-600">
+              <thead className="bg-gray-50 text-xs font-semibold text-gray-700 uppercase tracking-wider border-b border-gray-200 sticky top-0">
+                <tr>
+                  <th className="py-2.5 px-4">{t('bahiKhata.receiptNo')}</th>
+                  <th className="py-2.5 px-4">{t('common.date')}</th>
+                  <th className="py-2.5 px-4">{t('bahiKhata.paymentMode')}</th>
+                  <th className="py-2.5 px-4 text-right">{t('bahiKhata.amount')}</th>
+                  <th className="py-2.5 px-4 text-center">{t('common.status')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {receiptsList.length === 0 ? (
+                  <tr><td colSpan="5" className="text-center py-8 text-gray-400">{t('bahiKhata.noReceiptsYet')}</td></tr>
+                ) : receiptsList.map(r => {
+                  const cancelled = r.status === 'Cancelled';
+                  return (
+                    <tr key={r.id} className={cancelled ? 'opacity-60' : ''}>
+                      <td className="py-2.5 px-4 font-mono text-xs font-bold text-slate-900">
+                        {r.receipt_no}
+                        {r.reference && <span className="block text-[10px] font-normal text-gray-400">{r.reference}</span>}
+                      </td>
+                      <td className="py-2.5 px-4 text-xs font-mono">{r.date}</td>
+                      <td className="py-2.5 px-4 text-xs">{r.mode}</td>
+                      <td className={`py-2.5 px-4 text-right font-mono font-bold ${cancelled ? 'line-through' : 'text-emerald-700'}`}>
+                        ₹{(parseFloat(r.amount) || 0).toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-2.5 px-4 text-center">
+                        {cancelled ? (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-700" title={r.cancel_reason || ''}>
+                            {t('bahiKhata.cancelledBadge')}
+                          </span>
+                        ) : isAdmin ? (
+                          <button
+                            type="button"
+                            onClick={() => askCancel(
+                              t('cancelEntry.cancelReceiptTitle'),
+                              `${r.receipt_no} · ${r.date} · ₹${(parseFloat(r.amount) || 0).toLocaleString('en-IN')}`,
+                              (reason) => api.cancelReceipt(r.id, reason)
+                            )}
+                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg cursor-pointer"
+                          >
+                            <Ban className="w-3 h-3" /> {t('common.cancel')}
+                          </button>
+                        ) : (
+                          <span className="text-[10px] font-bold text-emerald-700">{t('bahiKhata.activeBadge')}</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Modal>
+      )}
+
+      {cancelTarget && (
+        <CancelReasonModal
+          title={cancelTarget.title}
+          details={cancelTarget.details}
+          onConfirm={cancelTarget.run}
+          onClose={() => setCancelTarget(null)}
+        />
       )}
 
       {/* Driver Freight Payment Modal */}
@@ -2203,6 +2739,30 @@ export default function BahiKhata() {
               <span className="text-[10px] text-slate-400 mt-1 block">{t('bahiKhata.cashReceiptAutomaticallyLogsDeposit')}</span>
             </div>
 
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{t('bahiKhata.receiptDate')}</label>
+                <input
+                  type="date"
+                  required
+                  max={todayIST()}
+                  value={paymentForm.date}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, date: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{t('bahiKhata.referenceNo')}</label>
+                <input
+                  type="text"
+                  placeholder={t('bahiKhata.referencePlaceholder')}
+                  value={paymentForm.reference}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, reference: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
+              </div>
+            </div>
+
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 {t('bahiKhata.narrationNotes')}
@@ -2255,7 +2815,7 @@ export default function BahiKhata() {
                 <input
                   type="date"
                   required
-                  value={crateForm.date || new Date().toISOString().split('T')[0]}
+                  value={crateForm.date || todayIST()}
                   onChange={(e) => setCrateForm({ ...crateForm, date: e.target.value })}
                   className="w-full px-3 py-1.5 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-amber-500 outline-none"
                 />

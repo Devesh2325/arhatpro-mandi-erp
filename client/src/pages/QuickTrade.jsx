@@ -17,13 +17,15 @@ import {
   UserCheck
 } from 'lucide-react';
 import PartySearchSelect from '../components/PartySearchSelect';
+import { todayIST } from '../utils/format';
+import { calcSaleAmount } from '../utils/bill';
 
 export default function QuickTrade() {
   const { activeTenant, workspaceConfig } = useTenant();
   const { t, localize } = useLanguage();
 
   // Fresh initial states - completely clean for new users
-  const [entryDate, setEntryDate] = useState(new Date().toISOString().split('T')[0]);
+  const [entryDate, setEntryDate] = useState(todayIST());
   const [inwardType, setInwardType] = useState('direct'); // 'direct' or 'storage'
   const [storageLocation, setStorageLocation] = useState('');
   const [driverName, setDriverName] = useState('');
@@ -36,6 +38,7 @@ export default function QuickTrade() {
   const [manualLotNo, setManualLotNo] = useState('');
   const [truckNo, setTruckNo] = useState('');
   const [farmerName, setFarmerName] = useState('');
+  const [farmerPartyId, setFarmerPartyId] = useState('');
   const [farmerPhone, setFarmerPhone] = useState('');
   const [agentName, setAgentName] = useState('');
   const [agentPhone, setAgentPhone] = useState('');
@@ -43,6 +46,8 @@ export default function QuickTrade() {
   const [totalFreight, setTotalFreight] = useState('');
   const [freightAdvance, setFreightAdvance] = useState('');
   const [arrivalRate, setArrivalRate] = useState('');
+  // Buyer rates: per bag/crate, or per kg / quintal on each buyer's net weight
+  const [rateBasis, setRateBasis] = useState('unit');
 
   const [lots, setLots] = useState([
     { id: 'LOT-1', mark: '', variety: '', qty: '' }
@@ -110,13 +115,14 @@ export default function QuickTrade() {
 
   const totalArrived = lots.reduce((acc, l) => acc + (parseInt(l.qty, 10) || 0), 0);
   const totalAllocated = buyerRows.reduce((acc, r) => acc + (parseInt(r.qty, 10) || 0), 0);
-  const totalGrossValue = buyerRows.reduce((acc, r) => acc + ((parseInt(r.qty, 10) || 0) * (parseFloat(r.rate) || 0)), 0);
+  const rowSale = (r) => calcSaleAmount({ quantity: parseInt(r.qty, 10) || 0, rate: r.rate, rateBasis, grossWeight: r.grossWeight, tareWeight: r.tareWeight });
+  const totalGrossValue = Math.round(buyerRows.reduce((acc, r) => acc + rowSale(r).gross, 0) * 100) / 100;
   const totalArrivalCost = totalArrived * (parseFloat(arrivalRate) || 0);
   const netTradingMargin = parseFloat(arrivalRate) > 0 ? (totalGrossValue - totalArrivalCost) : 0;
   const marginPercent = (totalArrivalCost > 0 && parseFloat(arrivalRate) > 0) ? ((netTradingMargin / totalArrivalCost) * 100).toFixed(1) : 0;
 
   const resetToFresh = () => {
-    setEntryDate(new Date().toISOString().split('T')[0]);
+    setEntryDate(todayIST());
     setInwardType('direct');
     setStorageLocation('');
     setDriverName('');
@@ -129,6 +135,7 @@ export default function QuickTrade() {
     setManualLotNo('');
     setTruckNo('');
     setFarmerName('');
+    setFarmerPartyId('');
     setFarmerPhone('');
     setAgentName('');
     setAgentPhone('');
@@ -220,6 +227,10 @@ export default function QuickTrade() {
         setError(t('quickTrade.buyerRateMustGreaterThan', { value: i + 1, buyerName: r.buyerName }));
         return;
       }
+      if (rateBasis !== 'unit' && !rowSale(r).valid) {
+        setError(t('quickTrade.buyerWeightInvalid', { value: i + 1, buyerName: r.buyerName }));
+        return;
+      }
     }
 
     if (totalAllocated > totalArrived) {
@@ -243,6 +254,7 @@ export default function QuickTrade() {
         manualLotNo: manualLotNo ? manualLotNo.trim() : null,
         truckNo,
         farmerName,
+        farmerPartyId: farmerPartyId || null,
         farmerPhone,
         agentName,
         agentPhone,
@@ -250,6 +262,7 @@ export default function QuickTrade() {
         commodity: commodity || (commoditiesList[0]?.name_en || 'Standard Produce'),
         totalFreight: parseFloat(totalFreight) || 0,
         freightAdvance: parseFloat(freightAdvance) || 0,
+        rateBasis,
         lots: lots.map(l => ({ ...l, qty: parseInt(l.qty, 10) || 0, quantity: parseInt(l.qty, 10) || 0 })),
         splitSales: activeBuyerRows.map(r => ({
           ...r,
@@ -257,6 +270,9 @@ export default function QuickTrade() {
           qty: parseInt(r.qty, 10) || 0,
           quantity: parseInt(r.qty, 10) || 0,
           rate: parseFloat(r.rate) || 0,
+          rateBasis,
+          grossWeight: rateBasis !== 'unit' ? parseFloat(r.grossWeight) : undefined,
+          tareWeight: rateBasis !== 'unit' ? (parseFloat(r.tareWeight) || 0) : undefined,
           buyerCratesIssued: parseInt(r.cratesIssued, 10) || 0,
           buyerCratesReturned: parseInt(r.cratesReturned, 10) || 0,
           storageLocation
@@ -270,10 +286,11 @@ export default function QuickTrade() {
       setMessage(t('quickTrade.consignmentSealedTeepGeneratedUnits', { value: res.consignmentId || 'TC-' + Date.now().toString().slice(-4), value2: res.totalArrived || totalArrived }));
       
       // Auto-reset form for fresh next trade
-      setEntryDate(new Date().toISOString().split('T')[0]);
+      setEntryDate(todayIST());
       setManualLotNo('');
       setTruckNo('');
       setFarmerName('');
+      setFarmerPartyId('');
       setFarmerPhone('');
       setAgentName('');
       setAgentPhone('');
@@ -571,6 +588,7 @@ export default function QuickTrade() {
                   className="w-full p-2 border border-slate-300 rounded-xl font-bold bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none text-xs"
                 >
                   <option value="cash">💵 {t('quickTrade.cashRokadPaidCash')}</option>
+                  <option value="bank">🏦 {t('quickTrade.bankUpiPaid')}</option>
                   <option value="driver_ledger">🚚 {t('quickTrade.driverLedgerPayable')}</option>
                   <option value="deduct_farmer">🌾 {t('quickTrade.deductFarmer')}</option>
                 </select>
@@ -644,6 +662,7 @@ export default function QuickTrade() {
                   placeholder={t('quickTrade.searchAddFarmer')}
                   onChange={(name, party) => {
                     setFarmerName(name);
+                    setFarmerPartyId(party?.id || '');
                     if (party?.mobile) setFarmerPhone(party.mobile);
                   }}
                 />
@@ -999,15 +1018,32 @@ export default function QuickTrade() {
                 )}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={handleAddBuyerRow}
-              className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs rounded-xl flex items-center gap-1 cursor-pointer transition-colors border border-emerald-200"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              + {t('quickTrade.addBuyerSplit')}
-            </button>
+            <div className="flex items-center gap-2">
+              <label className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
+                {t('sales.rateBasis')}
+                <select
+                  value={rateBasis}
+                  onChange={(e) => setRateBasis(e.target.value)}
+                  className="px-2 py-1.5 border border-slate-300 rounded-lg text-xs font-bold bg-white"
+                >
+                  <option value="unit">{t('bill.perUnit')}</option>
+                  <option value="kg">{t('bill.perKg')}</option>
+                  <option value="quintal">{t('bill.perQuintal')}</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                onClick={handleAddBuyerRow}
+                className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs rounded-xl flex items-center gap-1 cursor-pointer transition-colors border border-emerald-200"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                + {t('quickTrade.addBuyerSplit')}
+              </button>
+            </div>
           </div>
+          {rateBasis !== 'unit' && (
+            <p className="text-[11px] text-sky-800 bg-sky-50 border border-sky-200 rounded-lg px-3 py-2">{t('sales.weightHelp')}</p>
+          )}
 
           <div className="overflow-visible pb-2">
             <table className="w-full text-left text-xs">
@@ -1048,6 +1084,7 @@ export default function QuickTrade() {
                         onChange={(name, party) => {
                           const updated = [...buyerRows];
                           updated[idx].buyerName = name;
+                          updated[idx].buyerPartyId = party?.id || '';
                           if (party?.mobile) updated[idx].buyerContact = party.mobile;
                           setBuyerRows(updated);
                         }}
@@ -1093,9 +1130,40 @@ export default function QuickTrade() {
                         }}
                         className="w-24 p-2 border border-slate-300 rounded-lg font-mono font-bold focus:border-emerald-600 outline-none"
                       />
+                      {rateBasis !== 'unit' && (
+                        <div className="mt-1 flex gap-1">
+                          <input
+                            type="number" step="0.01" min="0"
+                            value={row.grossWeight || ''}
+                            placeholder={t('quickTrade.grossKg')}
+                            title={t('sales.grossWeightKg')}
+                            onChange={(e) => {
+                              const updated = [...buyerRows];
+                              updated[idx].grossWeight = e.target.value;
+                              setBuyerRows(updated);
+                            }}
+                            className="w-20 p-1.5 border border-sky-300 rounded-lg font-mono text-[11px] outline-none"
+                          />
+                          <input
+                            type="number" step="0.01" min="0"
+                            value={row.tareWeight || ''}
+                            placeholder={t('quickTrade.tareKg')}
+                            title={t('sales.tareWeightKg')}
+                            onChange={(e) => {
+                              const updated = [...buyerRows];
+                              updated[idx].tareWeight = e.target.value;
+                              setBuyerRows(updated);
+                            }}
+                            className="w-16 p-1.5 border border-sky-300 rounded-lg font-mono text-[11px] outline-none"
+                          />
+                        </div>
+                      )}
                     </td>
                     <td className="p-2 text-right font-bold text-slate-900 font-mono text-sm">
-                      ₹{((parseInt(row.qty, 10) || 0) * (parseFloat(row.rate) || 0)).toLocaleString('en-IN')}
+                      ₹{rowSale(row).gross.toLocaleString('en-IN')}
+                      {rateBasis !== 'unit' && rowSale(row).valid && (
+                        <div className="text-[10px] font-normal text-slate-500">{t('statement.netWeightKg', { kg: rowSale(row).netWeight })}</div>
+                      )}
                     </td>
                     <td className="p-2 text-center">
                       {buyerRows.length > 1 && (

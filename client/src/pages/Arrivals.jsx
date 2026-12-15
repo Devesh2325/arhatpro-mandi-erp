@@ -21,14 +21,24 @@ import {
   ClipboardList,
   CheckCircle2,
   Package,
-  ArrowRight
+  ArrowRight,
+  Ban
 } from 'lucide-react';
 import PartySearchSelect from '../components/PartySearchSelect';
 import Modal from '../components/Modal';
+import { todayIST } from '../utils/format';
+import CancelReasonModal from '../components/CancelReasonModal';
+import { useAuth } from '../context/AuthContext';
+import { ListFooter, DateRangeFilter } from '../components/ListControls';
+
+const REGISTER_PAGE = 50;
 
 export default function Arrivals() {
   const { t, localize } = useLanguage();
   const { workspaceConfig } = useTenant();
+  const { user, isImpersonating } = useAuth();
+  const isAdmin = !isImpersonating && ['shop_admin', 'super_admin'].includes(user?.role);
+  const [cancelArrivalTarget, setCancelArrivalTarget] = useState(null);
   const [activeView, setActiveView] = useState('FORM'); // 'FORM' (Default: Inline full-page entry form) | 'REGISTER' (Consignments Register)
   const [arrivals, setArrivals] = useState([]);
   const [commodities, setCommodities] = useState([]);
@@ -42,7 +52,7 @@ export default function Arrivals() {
   const [message, setMessage] = useState(null);
 
   const initialFormData = {
-    entry_date: new Date().toISOString().split('T')[0],
+    entry_date: todayIST(),
     inward_type: 'direct', // 'direct' (Direct Sale / Mandi Phad) | 'storage' (Cold Storage / Ripening Chamber / Godown)
     storage_location: '',
     unit: 'Crate (20kg)',
@@ -56,6 +66,7 @@ export default function Arrivals() {
     driver_name: '',
     driver_mobile: '',
     farmer_name: '',
+    farmer_party_id: '',
     farmer_phone: '',
     source_location: '',
     agent_name: '',
@@ -71,20 +82,73 @@ export default function Arrivals() {
 
   const [formData, setFormData] = useState(initialFormData);
 
+  // Register: loaded a page at a time, filtered on the server
+  const [regFrom, setRegFrom] = useState('');
+  const [regTo, setRegTo] = useState('');
+  const [regTotal, setRegTotal] = useState(0);
+  const [regHasMore, setRegHasMore] = useState(false);
+  const [regSummary, setRegSummary] = useState(null);
+  const [regLoadingMore, setRegLoadingMore] = useState(false);
+
   useEffect(() => {
     loadData();
   }, []);
+
+  const registerParams = (offset) => ({
+    paged: 1,
+    limit: REGISTER_PAGE,
+    offset,
+    fromDate: regFrom,
+    toDate: regTo,
+    q: searchTerm.trim(),
+    status: statusFilter === 'OPEN' ? 'open' : statusFilter === 'COMPLETED' ? 'done' : ''
+  });
+
+  const applyRegister = (res, append) => {
+    const list = res.arrivals || [];
+    setArrivals(prev => (append ? [...prev, ...list] : list));
+    setRegTotal(res.total || 0);
+    setRegHasMore(!!res.hasMore);
+    if (res.summary) setRegSummary(res.summary);
+  };
+
+  const reloadRegister = async () => {
+    try {
+      applyRegister(await api.getArrivals(registerParams(0)), false);
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message });
+    }
+  };
+
+  const loadMoreRegister = async () => {
+    setRegLoadingMore(true);
+    try {
+      applyRegister(await api.getArrivals(registerParams(arrivals.length)), true);
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setRegLoadingMore(false);
+    }
+  };
+
+  // Filters change: reload the first page (search waits for typing to pause)
+  const firstFilterRun = React.useRef(true);
+  useEffect(() => {
+    if (firstFilterRun.current) { firstFilterRun.current = false; return undefined; }
+    const timer = setTimeout(reloadRegister, 350);
+    return () => clearTimeout(timer);
+  }, [regFrom, regTo, searchTerm, statusFilter]);
 
   const loadData = async () => {
     setLoading(true);
     try {
       const [arrivalsRes, commsRes, varRes, expRes] = await Promise.all([
-        api.getArrivals(),
+        api.getArrivals(registerParams(0)),
         api.getCommodities(),
         api.getVarieties().catch(() => []),
         api.getExpenses().catch(() => [])
       ]);
-      setArrivals(arrivalsRes.arrivals || []);
+      applyRegister(arrivalsRes, false);
       setCommodities(commsRes.commodities || []);
       setVarieties(Array.isArray(varRes) ? varRes : []);
 
@@ -182,23 +246,15 @@ export default function Arrivals() {
     }
   };
 
-  const filteredArrivals = arrivals.filter(arr => {
-    const matchesSearch = 
-      arr.truck_no?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      arr.farmer_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      arr.lot_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      arr.commodity_name?.toLowerCase().includes(searchTerm.toLowerCase());
-    
-    if (statusFilter === 'ALL') return matchesSearch;
-    if (statusFilter === 'OPEN') return matchesSearch && (arr.remaining_bags > 0);
-    if (statusFilter === 'COMPLETED') return matchesSearch && (arr.remaining_bags === 0);
-    return matchesSearch;
-  });
+  // Search and status are applied by the server; the register shows what it sent
+  const filteredArrivals = arrivals;
 
-  const totalBags = arrivals.reduce((sum, a) => sum + (a.bags || 0), 0);
-  const remainingBags = arrivals.reduce((sum, a) => sum + (a.remaining_bags || 0), 0);
-  const totalFreight = arrivals.reduce((sum, a) => sum + (a.freight_amount || 0), 0);
-  const totalArrivalValue = arrivals.reduce((sum, a) => sum + ((a.bags || 0) * (parseFloat(a.arrival_rate) || 0)), 0);
+  // Metric cards: totals of the whole filtered register (from the server), not just the loaded page
+  const totalBags = regSummary ? regSummary.bags : arrivals.reduce((sum, a) => sum + (a.bags || 0), 0);
+  const remainingBags = regSummary ? regSummary.remaining : arrivals.reduce((sum, a) => sum + (a.remaining_bags || 0), 0);
+  const totalFreight = regSummary ? regSummary.freight : arrivals.reduce((sum, a) => sum + (a.freight_amount || 0), 0);
+  const totalArrivalValue = regSummary ? regSummary.arrivalValue : arrivals.reduce((sum, a) => sum + ((a.bags || 0) * (parseFloat(a.arrival_rate) || 0)), 0);
+  const isFiltered = !!(regFrom || regTo || searchTerm.trim() || statusFilter !== 'ALL');
 
   const totalInwardBagsEntered = parseInt(formData.bags, 10) || 0;
   const currentInwardValue = totalInwardBagsEntered * (parseFloat(formData.arrival_rate) || 0);
@@ -244,7 +300,7 @@ export default function Arrivals() {
           <ClipboardList className="w-4 h-4 text-blue-400" />
           <span>{t('arrivals.n2InwardConsignmentsRegister')}</span>
           <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-100 text-slate-700 font-bold border border-slate-200">
-            {arrivals.length} {t('arrivals.trucks')}
+            {regTotal} {t('arrivals.trucks')}
           </span>
         </button>
       </div>
@@ -309,7 +365,7 @@ export default function Arrivals() {
                 className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
               >
                 <ClipboardList className="w-3.5 h-3.5 text-slate-300" />
-                <span>{t('arrivals.viewRegister2')} ({arrivals.length})</span>
+                <span>{t('arrivals.viewRegister2')} ({regTotal})</span>
               </button>
             </div>
           </div>
@@ -539,6 +595,7 @@ export default function Arrivals() {
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 bg-white focus:ring-2 focus:ring-emerald-600 outline-none"
                   >
                     <option value="cash">💵 {t('arrivals.cashRokadPaidCash')}</option>
+                    <option value="bank">🏦 {t('arrivals.bankUpiPaid')}</option>
                     <option value="driver_ledger">🚚 {t('arrivals.driverLedgerPayable')}</option>
                     <option value="deduct_farmer">🌾 {t('arrivals.deductFarmer')}</option>
                   </select>
@@ -617,6 +674,7 @@ export default function Arrivals() {
                       setFormData(prev => ({
                         ...prev,
                         farmer_name: name,
+                        farmer_party_id: party?.id || '',
                         farmer_phone: party?.mobile || prev.farmer_phone,
                         source_location: party?.city || prev.source_location
                       }));
@@ -939,8 +997,8 @@ export default function Arrivals() {
             <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
               <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('arrivals.totalConsignments')}</span>
               <div className="mt-2 flex items-baseline justify-between">
-                <span className="text-2xl font-black text-gray-900">{arrivals.length} {t('arrivals.trucks')}</span>
-                <span className="text-xs text-indigo-600 font-semibold bg-indigo-50 px-2 py-0.5 rounded">{t('arrivals.allTime')}</span>
+                <span className="text-2xl font-black text-gray-900">{regTotal} {t('arrivals.trucks')}</span>
+                <span className="text-xs text-indigo-600 font-semibold bg-indigo-50 px-2 py-0.5 rounded">{isFiltered ? t('arrivals.filtered') : t('arrivals.allTime')}</span>
               </div>
             </div>
             <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
@@ -996,6 +1054,9 @@ export default function Arrivals() {
                 </button>
               ))}
             </div>
+          </div>
+          <div className="bg-white px-4 py-3 rounded-2xl border border-gray-200 shadow-xs">
+            <DateRangeFilter fromDate={regFrom} toDate={regTo} onChange={(f, to) => { setRegFrom(f); setRegTo(to); }} />
           </div>
 
           {/* Consignments Table */}
@@ -1084,6 +1145,9 @@ export default function Arrivals() {
                           <td className="py-3 px-4 text-center">
                             <span className="font-bold text-gray-900">{arr.remaining_bags}</span>
                             <span className="text-xs text-gray-400 block">/ {arr.bags} {t('arrivals.total')}</span>
+                            {arr.wastage_qty > 0 && (
+                              <span className="text-[10px] text-rose-700 font-semibold block">{t('arrivals.wastageQty', { qty: arr.wastage_qty })}</span>
+                            )}
                           </td>
                           <td className="py-3 px-4 text-right font-mono font-semibold">
                             {Number(arr.arrival_rate) > 0 ? (
@@ -1115,7 +1179,7 @@ export default function Arrivals() {
                               {isSoldOut ? t('arrivals.soldOut') : t('arrivals.activeYard')}
                             </span>
                           </td>
-                          <td className="py-3 px-4 text-right">
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
                             <button
                               onClick={() => setSelectedArrival(arr)}
                               className="p-1.5 hover:bg-gray-100 text-gray-500 hover:text-indigo-600 rounded-lg transition-colors cursor-pointer"
@@ -1123,6 +1187,15 @@ export default function Arrivals() {
                             >
                               <Printer className="w-4 h-4" />
                             </button>
+                            {isAdmin && (
+                              <button
+                                onClick={() => setCancelArrivalTarget(arr)}
+                                className="p-1.5 hover:bg-rose-50 text-gray-400 hover:text-rose-600 rounded-lg transition-colors cursor-pointer"
+                                title={t('arrivals.cancelArrival')}
+                              >
+                                <Ban className="w-4 h-4" />
+                              </button>
+                            )}
                           </td>
                         </tr>
                       );
@@ -1131,6 +1204,9 @@ export default function Arrivals() {
                 </tbody>
               </table>
             </div>
+            {!loading && (
+              <ListFooter shown={arrivals.length} total={regTotal} hasMore={regHasMore} loading={regLoadingMore} onLoadMore={loadMoreRegister} />
+            )}
           </div>
         </div>
       )}
@@ -1177,6 +1253,20 @@ export default function Arrivals() {
             </button>
           </div>
         </Modal>
+      )}
+
+      {cancelArrivalTarget && (
+        <CancelReasonModal
+          title={t('arrivals.cancelArrivalTitle')}
+          details={`${cancelArrivalTarget.manual_lot_no || cancelArrivalTarget.lot_number || ''} · ${cancelArrivalTarget.truck_no || ''} · ${cancelArrivalTarget.farmer_name || ''}`}
+          onConfirm={async (reason) => {
+            await api.cancelArrival(cancelArrivalTarget.id, reason);
+            setCancelArrivalTarget(null);
+            setMessage({ type: 'success', text: t('arrivals.arrivalCancelled') });
+            loadData();
+          }}
+          onClose={() => setCancelArrivalTarget(null)}
+        />
       )}
     </div>
   );

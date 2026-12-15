@@ -115,12 +115,14 @@ const ledgerRoutes = require('./routes/ledger');
 const adminRoutes = require('./routes/admin');
 const leadRoutes = require('./routes/leads');
 const paymentRoutes = require('./routes/payments');
+const settlementRoutes = require('./routes/settlements');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/tenants', tenantRoutes);
 app.use('/api/trade', tradeRoutes);
 app.use('/api/ledger', ledgerRoutes);
+app.use('/api/settlements', settlementRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/leads', leadRoutes);
 

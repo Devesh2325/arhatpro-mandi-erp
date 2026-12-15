@@ -2,17 +2,39 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { useTenant } from '../context/TenantContext';
-import { getTenantRates } from '../utils/rates';
-import { Gavel, Plus, Search, Filter, ShoppingBag, User, CheckCircle, Clock, FileText, ArrowRight, X, AlertCircle, Calendar } from 'lucide-react';
+import { getTenantRates, formatPct } from '../utils/rates';
+import { Gavel, Plus, Search, Filter, ShoppingBag, User, CheckCircle, Clock, FileText, ArrowRight, X, AlertCircle, Calendar, Scale, Trash2, MessageCircle } from 'lucide-react';
 import PartySearchSelect from '../components/PartySearchSelect';
 import Modal from '../components/Modal';
+import { todayIST, formatRupees } from '../utils/format';
+import CancelReasonModal from '../components/CancelReasonModal';
+import { useAuth } from '../context/AuthContext';
+import { calcSaleAmount, previewBill, savedSaleBill, rateBasisKey } from '../utils/bill';
+import { openWhatsApp } from '../utils/whatsapp';
+import { ListFooter, DateRangeFilter } from '../components/ListControls';
+
+const SOLD_PAGE = 30;
 
 export default function Sales() {
   const { t } = useLanguage();
+  const { user, isImpersonating } = useAuth();
+  const isAdmin = !isImpersonating && ['shop_admin', 'super_admin'].includes(user?.role);
+  const canWrite = !isImpersonating;
+  const [cancelSaleTarget, setCancelSaleTarget] = useState(null);
   const { currentTenant, activeTenant } = useTenant();
-  const firmDamiPct = String(getTenantRates(currentTenant || activeTenant).damiPct);
-  const [lots, setLots] = useState([]);
+  const tenant = currentTenant || activeTenant;
+  const rates = getTenantRates(tenant);
+  const firmDamiPct = String(rates.damiPct);
+  // Live lots are always all loaded; sold lots a page at a time, optionally by date
+  const [liveLots, setLiveLots] = useState([]);
+  const [soldLots, setSoldLots] = useState([]);
+  const [soldTotal, setSoldTotal] = useState(0);
+  const [soldHasMore, setSoldHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [soldFrom, setSoldFrom] = useState(todayIST(-29));
+  const [soldTo, setSoldTo] = useState('');
   const [parties, setParties] = useState([]);
+  const [commodities, setCommodities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL'); // ALL, ACTIVE, SOLD
@@ -20,33 +42,50 @@ export default function Sales() {
   const [selectedSplitForPurcha, setSelectedSplitForPurcha] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState(null);
+  // Wastage / shortage write-off for one lot
+  const [wastageLot, setWastageLot] = useState(null);
+  const [wastageForm, setWastageForm] = useState({ quantity: '', type: 'wastage', reason: '', date: todayIST() });
+  const [wastageList, setWastageList] = useState([]);
+  const [wastageError, setWastageError] = useState('');
+  const [cancelAdjustment, setCancelAdjustment] = useState(null);
 
-  const [saleForm, setSaleForm] = useState({
-    entry_date: new Date().toISOString().split('T')[0],
+  const emptySaleForm = {
+    entry_date: todayIST(),
     buyer_party_id: '',
     buyer_name: '',
     bags_sold: '',
     sale_rate: '',
-    rate_unit: 'quintal',
+    rate_basis: 'unit',
+    gross_weight: '',
+    tare_weight: '',
     brokerage_rate: firmDamiPct,
     payment_terms: '15_days',
     crates_issued: '',
     crates_returned: ''
-  });
+  };
+  const [saleForm, setSaleForm] = useState(emptySaleForm);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [soldFrom, soldTo]);
+
+  const loadSold = (offset) => api.getSalesLots({ status: 'sold', paged: 1, limit: SOLD_PAGE, offset, fromDate: soldFrom, toDate: soldTo });
 
   const loadData = async () => {
     setLoading(true);
     try {
-      const [lotsRes, partiesRes] = await Promise.all([
-        api.getSalesLots(),
-        api.getParties()
+      const [liveRes, soldRes, partiesRes, commRes] = await Promise.all([
+        api.getSalesLots({ status: 'live' }),
+        loadSold(0),
+        api.getParties(),
+        api.getCommodities().catch(() => [])
       ]);
-      setLots(lotsRes.lots || []);
+      setLiveLots(liveRes.lots || []);
+      setSoldLots(soldRes.lots || []);
+      setSoldTotal(soldRes.total || 0);
+      setSoldHasMore(!!soldRes.hasMore);
       setParties(partiesRes.parties || []);
+      setCommodities(Array.isArray(commRes) ? commRes : []);
     } catch (err) {
       console.error('Failed to load sales lots:', err);
     } finally {
@@ -54,17 +93,99 @@ export default function Sales() {
     }
   };
 
+  const loadMoreSold = async () => {
+    setLoadingMore(true);
+    try {
+      const res = await loadSold(soldLots.length);
+      setSoldLots(prev => [...prev, ...(res.lots || [])]);
+      setSoldTotal(res.total || 0);
+      setSoldHasMore(!!res.hasMore);
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const lots = [...liveLots, ...soldLots];
+
+  // Commodity master row for a lot (for default bag weight and katauti)
+  const commodityOf = (lot) => {
+    const name = String(lot?.commodity_name || '').trim().toLowerCase();
+    return commodities.find(c => String(c.name_en || '').trim().toLowerCase() === name || String(c.name_hi || '').trim() === String(lot?.commodity_name || '').trim());
+  };
+
+  // Switching to a weight basis fills in gross weight and katauti from the commodity master
+  const setRateBasis = (basis) => {
+    setSaleForm(prev => {
+      const next = { ...prev, rate_basis: basis };
+      if (basis !== 'unit' && !prev.gross_weight) {
+        const c = commodityOf(selectedLotForSale);
+        const qty = parseInt(prev.bags_sold, 10) || 0;
+        const unitKg = parseFloat(c?.unit_weight_kg) || 0;
+        const tareKg = parseFloat(c?.tare_deduction_kg) || 0;
+        if (unitKg > 0 && qty > 0) next.gross_weight = String(Math.round(unitKg * qty * 100) / 100);
+        if (tareKg > 0 && qty > 0) next.tare_weight = String(Math.round(tareKg * qty * 100) / 100);
+      }
+      return next;
+    });
+  };
+
+  const openWastage = async (lot) => {
+    setWastageLot(lot);
+    setWastageForm({ quantity: '', type: 'wastage', reason: '', date: todayIST() });
+    setWastageError('');
+    setWastageList([]);
+    try {
+      const list = await api.getLotAdjustments(lot.id);
+      setWastageList(Array.isArray(list) ? list : []);
+    } catch {
+      setWastageList([]);
+    }
+  };
+
+  const submitWastage = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setWastageError('');
+    try {
+      const qty = parseInt(wastageForm.quantity, 10);
+      await api.recordLotWastage(wastageLot.id, { ...wastageForm, quantity: qty });
+      setMessage({ type: 'success', text: t('sales.wastageRecorded', { qty, lot: wastageLot.lot_number }) });
+      setWastageLot(null);
+      loadData();
+    } catch (err) {
+      setWastageError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Purcha summary for WhatsApp
+  const purchaText = (s) => {
+    const b = savedSaleBill(s, rates);
+    const lines = [
+      t('sales.waPurchaHeader', { firm: tenant?.firm_name || '', name: s.buyer_name }),
+      `${s.sale_date || ''} · ${s.lot?.commodity_name || ''} · ${t('sales.lot')}${s.lot?.lot_number || ''}`,
+      b.netWeight
+        ? t('sales.waWeightLine', { qty: b.qty, kg: b.netWeight, rate: b.rate, per: t(rateBasisKey(b.rateBasis)), amount: formatRupees(b.gross, 2) })
+        : t('sales.waQtyLine', { qty: b.qty, rate: b.rate, amount: formatRupees(b.gross, 2) }),
+      t('sales.waChargesLine', { dami: formatRupees(b.dami), loading: formatRupees(b.loading), fee: formatRupees(b.marketFee) }),
+      t('sales.waTotalLine', { amount: formatRupees(b.netBill, 2) })
+    ];
+    return lines.join('\n');
+  };
+  const buyerPhone = (s) => {
+    const byId = s?.party_id && parties.find(p => String(p.id) === String(s.party_id));
+    const byName = parties.find(p => String(p.name || '').trim().toLowerCase() === String(s?.buyer_name || '').trim().toLowerCase());
+    return (byId || byName)?.mobile || '';
+  };
+
   const handleOpenSaleModal = (lot) => {
     setSelectedLotForSale(lot);
     setSaleForm({
-      entry_date: new Date().toISOString().split('T')[0],
-      buyer_party_id: '',
-      buyer_name: '',
+      ...emptySaleForm,
       bags_sold: lot.remaining_bags.toString(),
-      sale_rate: '',
-      rate_unit: lot.unit || 'quintal',
-      brokerage_rate: firmDamiPct,
-      payment_terms: '15_days',
       crates_issued: lot.remaining_bags.toString(),
       crates_returned: '0'
     });
@@ -80,16 +201,23 @@ export default function Sales() {
       setMessage({ type: 'error', text: t('sales.cannotSellBagsOnlyBags', { bagsToSell: bagsToSell, remaining_bags: selectedLotForSale.remaining_bags }) });
       return;
     }
+    if (saleForm.rate_basis !== 'unit' && !saleCalc.valid) {
+      setMessage({ type: 'error', text: t('sales.weightInvalid') });
+      return;
+    }
 
     setSubmitting(true);
     setMessage(null);
     try {
       await api.splitSaleLot(selectedLotForSale.id, {
-        buyer_party_id: saleForm.buyer_party_id ? parseInt(saleForm.buyer_party_id, 10) : null,
+        // party ids are text (UUID-like), so never parseInt them
+        buyer_party_id: saleForm.buyer_party_id ? String(saleForm.buyer_party_id) : null,
         buyer_name: saleForm.buyer_name,
         bags_sold: bagsToSell,
         sale_rate: parseFloat(saleForm.sale_rate),
-        rate_unit: saleForm.rate_unit,
+        rate_basis: saleForm.rate_basis,
+        gross_weight: saleForm.rate_basis !== 'unit' ? parseFloat(saleForm.gross_weight) : undefined,
+        tare_weight: saleForm.rate_basis !== 'unit' ? (parseFloat(saleForm.tare_weight) || 0) : undefined,
         brokerage_rate: parseFloat(saleForm.brokerage_rate) || 0,
         payment_terms: saleForm.payment_terms,
         entry_date: saleForm.entry_date,
@@ -122,10 +250,18 @@ export default function Sales() {
   const activeLotsCount = lots.filter(l => l.remaining_bags > 0).length;
   const totalBagsAvailable = lots.reduce((sum, l) => sum + (l.remaining_bags || 0), 0);
 
-  // Live calculation for the modal
-  const calcGross = (parseFloat(saleForm.bags_sold) || 0) * (parseFloat(saleForm.sale_rate) || 0);
-  const calcBrokerage = (calcGross * (parseFloat(saleForm.brokerage_rate) || 0)) / 100;
-  const calcTotalReceivable = calcGross + calcBrokerage;
+  // Live calculation for the modal (same formulas as the server)
+  const saleCalc = calcSaleAmount({
+    quantity: saleForm.bags_sold,
+    rate: saleForm.sale_rate,
+    rateBasis: saleForm.rate_basis,
+    grossWeight: saleForm.gross_weight,
+    tareWeight: saleForm.tare_weight
+  });
+  const salePreview = previewBill({ quantity: saleForm.bags_sold, gross: saleCalc.gross, damiPct: saleForm.brokerage_rate, rates });
+  const calcGross = salePreview.gross;
+  const calcBrokerage = salePreview.dami;
+  const calcTotalReceivable = salePreview.total;
 
   return (
     <div className="space-y-6">
@@ -294,6 +430,11 @@ export default function Sales() {
                           style={{ width: `${percentSold}%` }}
                         />
                       </div>
+                      {lot.wastage_qty > 0 && (
+                        <div className="mt-1.5 text-[11px] font-semibold text-rose-700">
+                          {t('sales.wastageWrittenOff', { qty: lot.wastage_qty })}
+                        </div>
+                      )}
                     </div>
 
                     {/* Splits History */}
@@ -310,7 +451,7 @@ export default function Sales() {
                             >
                               <div className="truncate pr-2">
                                 <span className="font-bold text-gray-900">{s.buyer_name}</span>
-                                <span className="text-gray-500 ml-1">({s.bags_sold} {t('sales.bags')}{s.sale_rate})</span>
+                                <span className="text-gray-500 ml-1">({s.bags_sold} {t('sales.bags')}{s.sale_rate}{s.rate_basis && s.rate_basis !== 'unit' ? ` ${t(rateBasisKey(s.rate_basis))}` : ''})</span>
                               </div>
                               <FileText className="w-3.5 h-3.5 text-indigo-600 flex-shrink-0" />
                             </div>
@@ -324,16 +465,35 @@ export default function Sales() {
                 {/* Card Action */}
                 <div className="p-4 bg-gray-50 border-t border-gray-100">
                   {!isSoldOut ? (
-                    <button
-                      onClick={() => handleOpenSaleModal(lot)}
-                      className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-2"
-                    >
-                      <Gavel className="w-4 h-4" />
-                      {t('sales.auctionHammerLot')}
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handleOpenSaleModal(lot)}
+                        className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-2"
+                      >
+                        <Gavel className="w-4 h-4" />
+                        {t('sales.auctionHammerLot')}
+                      </button>
+                      {canWrite && (
+                        <button
+                          onClick={() => openWastage(lot)}
+                          className="px-3 py-2 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-lg text-xs font-bold transition-colors flex items-center gap-1"
+                          title={t('sales.wastageHelp')}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          {t('sales.wastage')}
+                        </button>
+                      )}
+                    </div>
                   ) : (
-                    <div className="text-center text-xs font-semibold text-gray-400 py-1 flex items-center justify-center gap-1">
-                      <CheckCircle className="w-3.5 h-3.5 text-emerald-500" /> {t('sales.lotFullySoldOut')}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs font-semibold text-gray-400 py-1 flex items-center gap-1">
+                        <CheckCircle className="w-3.5 h-3.5 text-emerald-500" /> {t('sales.lotFullySoldOut')}
+                      </div>
+                      {lot.wastage_qty > 0 && (
+                        <button onClick={() => openWastage(lot)} className="text-[11px] font-bold text-rose-700 hover:underline">
+                          {t('sales.viewWastage')}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -342,6 +502,130 @@ export default function Sales() {
           })
         )}
       </div>
+
+      {/* Sold lots come a page at a time */}
+      {!loading && filterStatus !== 'ACTIVE' && (
+        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          <div className="p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('sales.soldLotsPeriod')}</div>
+            <DateRangeFilter fromDate={soldFrom} toDate={soldTo} onChange={(f, to) => { setSoldFrom(f); setSoldTo(to); }} />
+          </div>
+          <ListFooter shown={soldLots.length} total={soldTotal} hasMore={soldHasMore} loading={loadingMore} onLoadMore={loadMoreSold} />
+        </div>
+      )}
+
+      {/* Wastage / shortage write-off */}
+      {wastageLot && (
+        <Modal onClose={() => setWastageLot(null)} className="max-w-lg rounded-2xl border border-gray-100 overflow-hidden flex flex-col">
+          <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-rose-50">
+            <div className="flex items-center gap-2">
+              <Trash2 className="w-5 h-5 text-rose-700" />
+              <div>
+                <h2 className="text-base font-bold text-rose-950">{t('sales.wastageTitle')}</h2>
+                <div className="text-xs text-rose-700">{t('sales.lot')}{wastageLot.lot_number} • {wastageLot.commodity_name} • {t('sales.wastageInStock', { qty: wastageLot.remaining_bags })}</div>
+              </div>
+            </div>
+            <button onClick={() => setWastageLot(null)} className="text-gray-400 hover:text-gray-600 p-1 rounded-lg">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="p-6 space-y-4">
+            {wastageLot.remaining_bags > 0 && canWrite && (
+              <form onSubmit={submitWastage} className="space-y-3">
+                <p className="text-xs text-gray-500">{t('sales.wastageHelp')}</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">{t('sales.wastageQty')}</label>
+                    <input
+                      type="number" min="1" max={wastageLot.remaining_bags} required
+                      value={wastageForm.quantity}
+                      onChange={(e) => setWastageForm({ ...wastageForm, quantity: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-rose-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">{t('sales.wastageType')}</label>
+                    <select
+                      value={wastageForm.type}
+                      onChange={(e) => setWastageForm({ ...wastageForm, type: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-rose-500"
+                    >
+                      <option value="wastage">{t('sales.typeWastage')}</option>
+                      <option value="shortage">{t('sales.typeShortage')}</option>
+                      <option value="returned">{t('sales.typeReturned')}</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">{t('sales.wastageDate')}</label>
+                    <input
+                      type="date" required
+                      value={wastageForm.date}
+                      onChange={(e) => setWastageForm({ ...wastageForm, date: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-rose-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">{t('sales.wastageReason')}</label>
+                    <input
+                      type="text"
+                      value={wastageForm.reason}
+                      onChange={(e) => setWastageForm({ ...wastageForm, reason: e.target.value })}
+                      placeholder={t('sales.wastageReasonPh')}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-rose-500"
+                    />
+                  </div>
+                </div>
+                {wastageError && <div className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2">{wastageError}</div>}
+                <button
+                  type="submit" disabled={submitting}
+                  className="w-full py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-lg text-sm font-bold"
+                >
+                  {submitting ? t('list.loading') : t('sales.wastageSave')}
+                </button>
+              </form>
+            )}
+            <div>
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">{t('sales.wastageHistory')}</div>
+              {wastageList.length === 0 ? (
+                <div className="text-xs text-gray-400">{t('sales.wastageNone')}</div>
+              ) : (
+                <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                  {wastageList.map(a => (
+                    <div key={a.id} className={`flex items-center justify-between text-xs p-2 rounded-lg border ${a.status === 'Cancelled' ? 'bg-gray-50 border-gray-200 text-gray-400 line-through' : 'bg-rose-50/50 border-rose-100'}`}>
+                      <div>
+                        <span className="font-bold">{a.quantity}</span>{' '}
+                        <span>{t(a.type === 'shortage' ? 'sales.typeShortage' : a.type === 'returned' ? 'sales.typeReturned' : 'sales.typeWastage')}</span>
+                        <span className="text-gray-500 ml-2">{String(a.date || '').slice(0, 10)}</span>
+                        {a.reason && <span className="text-gray-500 ml-2">· {a.reason}</span>}
+                      </div>
+                      {isAdmin && a.status !== 'Cancelled' && (
+                        <button onClick={() => setCancelAdjustment(a)} className="text-[11px] font-bold text-rose-700 hover:underline no-underline">
+                          {t('sales.wastageUndo')}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {cancelAdjustment && (
+        <CancelReasonModal
+          title={t('sales.wastageUndoTitle')}
+          details={t('sales.wastageUndoHelp', { qty: cancelAdjustment.quantity })}
+          onClose={() => setCancelAdjustment(null)}
+          onConfirm={async (reason) => {
+            await api.cancelLotAdjustment(cancelAdjustment.id, reason);
+            setCancelAdjustment(null);
+            setWastageLot(null);
+            setMessage({ type: 'success', text: t('sales.wastageUndone') });
+            loadData();
+          }}
+        />
+      )}
 
       {/* Hammer / Split Sale Modal */}
       {selectedLotForSale && (
@@ -442,6 +726,53 @@ export default function Sales() {
               </div>
             </div>
 
+            {/* Rate basis: per bag/crate, or per kg / quintal on net weight (dhada / tol) */}
+            <div className="bg-sky-50/60 p-3 rounded-xl border border-sky-200 space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <label className="text-[11px] font-bold text-sky-950 flex items-center gap-1.5">
+                  <Scale className="w-3.5 h-3.5" /> {t('sales.rateBasis')}
+                </label>
+                <select
+                  value={saleForm.rate_basis}
+                  onChange={(e) => setRateBasis(e.target.value)}
+                  className="px-2.5 py-1.5 border border-sky-300 rounded-lg text-xs font-bold bg-white"
+                >
+                  <option value="unit">{t('bill.perUnit')}</option>
+                  <option value="kg">{t('bill.perKg')}</option>
+                  <option value="quintal">{t('bill.perQuintal')}</option>
+                </select>
+              </div>
+              {saleForm.rate_basis !== 'unit' && (
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-700 mb-0.5">{t('sales.grossWeightKg')}</label>
+                    <input
+                      type="number" step="0.01" min="0" required
+                      value={saleForm.gross_weight}
+                      onChange={(e) => setSaleForm({ ...saleForm, gross_weight: e.target.value })}
+                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-700 mb-0.5">{t('sales.tareWeightKg')}</label>
+                    <input
+                      type="number" step="0.01" min="0"
+                      value={saleForm.tare_weight}
+                      onChange={(e) => setSaleForm({ ...saleForm, tare_weight: e.target.value })}
+                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-700 mb-0.5">{t('sales.netWeightKg')}</label>
+                    <div className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-black border ${saleCalc.valid ? 'bg-white border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-700'}`}>
+                      {saleCalc.valid ? saleCalc.netWeight : '—'}
+                    </div>
+                  </div>
+                  <p className="col-span-3 text-[10px] text-slate-500">{t('sales.weightHelp')}</p>
+                </div>
+              )}
+            </div>
+
             {/* Brokerage & Terms */}
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -512,17 +843,36 @@ export default function Sales() {
                 <span>{t('sales.brokerageDami2')}{saleForm.brokerage_rate}%):</span>
                 <span className="font-mono font-bold">₹{calcBrokerage.toFixed(2)}</span>
               </div>
-              {Number(selectedLotForSale.arrival_rate) > 0 && parseFloat(saleForm.sale_rate) > 0 && (
-                <div className="flex justify-between text-xs pt-1 border-t border-dashed border-gray-300">
-                  <span className="text-emerald-900 font-semibold">{t('sales.tradingMargin')}</span>
-                  <span className={`font-mono font-black ${parseFloat(saleForm.sale_rate) >= Number(selectedLotForSale.arrival_rate) ? 'text-emerald-700' : 'text-rose-600'}`}>
-                    ₹{((parseFloat(saleForm.sale_rate) - Number(selectedLotForSale.arrival_rate)) * (parseFloat(saleForm.bags_sold) || 0)).toLocaleString()} 
-                    <span className="text-[11px] font-normal ml-1">
-                      (₹{(parseFloat(saleForm.sale_rate) - Number(selectedLotForSale.arrival_rate)).toFixed(2)}{t('sales.nag2')}
-                    </span>
-                  </span>
+              {salePreview.loading > 0 && (
+                <div className="flex justify-between text-gray-600">
+                  <span>{t('sales.loadingPalledari')}</span>
+                  <span className="font-mono font-bold">₹{salePreview.loading.toLocaleString()}</span>
                 </div>
               )}
+              {salePreview.marketFee > 0 && (
+                <div className="flex justify-between text-gray-600">
+                  <span>{t('sales.marketFeeBuyer', { pct: formatPct(rates.marketFeePct) })}</span>
+                  <span className="font-mono font-bold">₹{salePreview.marketFee.toFixed(2)}</span>
+                </div>
+              )}
+              {Number(selectedLotForSale.arrival_rate) > 0 && parseFloat(saleForm.sale_rate) > 0 && (() => {
+                // Margin on a fixed-rate lot: sale value - (arrival rate x bags)
+                const qty = parseFloat(saleForm.bags_sold) || 0;
+                const margin = calcGross - Number(selectedLotForSale.arrival_rate) * qty;
+                return (
+                  <div className="flex justify-between text-xs pt-1 border-t border-dashed border-gray-300">
+                    <span className="text-emerald-900 font-semibold">{t('sales.tradingMargin')}</span>
+                    <span className={`font-mono font-black ${margin >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                      ₹{(Math.round(margin * 100) / 100).toLocaleString()}
+                      {qty > 0 && (
+                        <span className="text-[11px] font-normal ml-1">
+                          (₹{(margin / qty).toFixed(2)}{t('sales.nag2')}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                );
+              })()}
               <div className="flex justify-between text-indigo-950 font-bold text-sm pt-1 border-t border-gray-200">
                 <span>{t('sales.netBuyerBillReceivable')}</span>
                 <span className="font-mono text-indigo-600 font-black">₹{calcTotalReceivable.toFixed(2)}</span>
@@ -562,9 +912,23 @@ export default function Sales() {
               <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.lotNumber')}</span> <span className="font-mono font-bold">{selectedSplitForPurcha.lot?.lot_number}</span></div>
               <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.buyerName')}</span> <span className="font-bold text-gray-900">{selectedSplitForPurcha.buyer_name}</span></div>
               <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.produce')}</span> <span>{selectedSplitForPurcha.lot?.commodity_name}</span></div>
-              <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.quantitySold')}</span> <span className="font-bold">{selectedSplitForPurcha.bags_sold} {t('sales.bagsBoxes')}</span></div>
-              <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.saleRate')}</span> <span className="font-mono font-bold">₹{selectedSplitForPurcha.sale_rate}</span></div>
-              <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.grossTotal')}</span> <span className="font-mono font-bold">₹{(selectedSplitForPurcha.bags_sold * selectedSplitForPurcha.sale_rate).toLocaleString()}</span></div>
+              {(() => {
+                const b = savedSaleBill(selectedSplitForPurcha, rates);
+                return (
+                  <>
+                    <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.quantitySold')}</span> <span className="font-bold">{b.qty} {t('sales.bagsBoxes')}</span></div>
+                    {b.netWeight !== null && b.rateBasis !== 'unit' && (
+                      <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.weightLine')}</span> <span className="font-mono">{t('sales.weightValue', { gross: b.grossWeight ?? '', tare: b.tareWeight ?? 0, net: b.netWeight })}</span></div>
+                    )}
+                    <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.saleRate')}</span> <span className="font-mono font-bold">₹{b.rate} {t(rateBasisKey(b.rateBasis))}</span></div>
+                    <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.grossTotal')}</span> <span className="font-mono font-bold">{formatRupees(b.gross, 2)}</span></div>
+                    {b.dami > 0 && <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.damiLine', { pct: formatPct(b.damiRate) })}</span> <span className="font-mono">{formatRupees(b.dami, 2)}</span></div>}
+                    {b.loading > 0 && <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.loadingPalledari')}</span> <span className="font-mono">{formatRupees(b.loading, 2)}</span></div>}
+                    {b.marketFee > 0 && <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.marketFeeLine')}</span> <span className="font-mono">{formatRupees(b.marketFee, 2)}</span></div>}
+                    <div className="flex justify-between border-t pt-1.5"><span className="text-gray-800 font-black">{t('sales.netBuyerBillReceivable')}</span> <span className="font-mono font-black text-indigo-700">{formatRupees(b.netBill, 2)}</span></div>
+                  </>
+                );
+              })()}
               <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.terms')}</span> <span>{selectedSplitForPurcha.payment_terms || t('sales.n15Days')}</span></div>
             </div>
             <div className="border-t pt-4 flex justify-between text-xs text-gray-500 font-semibold">
@@ -573,6 +937,21 @@ export default function Sales() {
             </div>
           </div>
           <div className="p-4 bg-gray-50 border-t flex justify-end gap-2 print:hidden">
+            {isAdmin && selectedSplitForPurcha.id && (
+              <button
+                type="button"
+                onClick={() => setCancelSaleTarget(selectedSplitForPurcha)}
+                className="mr-auto px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-bold cursor-pointer"
+              >
+                {t('sales.cancelSale')}
+              </button>
+            )}
+            <button
+              onClick={() => openWhatsApp(buyerPhone(selectedSplitForPurcha),purchaText(selectedSplitForPurcha))}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center gap-1"
+            >
+              <MessageCircle className="w-3.5 h-3.5" /> {t('statement.shareWhatsApp')}
+            </button>
             <button
               onClick={() => window.print()}
               className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-bold"
@@ -587,6 +966,21 @@ export default function Sales() {
             </button>
           </div>
         </Modal>
+      )}
+
+      {cancelSaleTarget && (
+        <CancelReasonModal
+          title={t('sales.cancelSaleTitle')}
+          details={`${cancelSaleTarget.lot?.lot_number || ''} · ${cancelSaleTarget.buyer_name} · ${cancelSaleTarget.bags_sold} × ₹${cancelSaleTarget.sale_rate}`}
+          onConfirm={async (reason) => {
+            await api.cancelSale(cancelSaleTarget.id, reason);
+            setCancelSaleTarget(null);
+            setSelectedSplitForPurcha(null);
+            setMessage({ type: 'success', text: t('sales.saleCancelled') });
+            loadData();
+          }}
+          onClose={() => setCancelSaleTarget(null)}
+        />
       )}
     </div>
   );

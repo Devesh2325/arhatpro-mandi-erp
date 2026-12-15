@@ -3,8 +3,9 @@ import { api } from '../api';
 import { useTenant } from '../context/TenantContext';
 import { useLanguage } from '../context/LanguageContext';
 import { INVOCATIONS } from '../constants/letterhead';
-import { getTenantRates, pctOf, saleDamiPct, overdueInterest, formatPct } from '../utils/rates';
-import { formatRupees } from '../utils/format';
+import { getTenantRates, pctOf, overdueInterest, formatPct } from '../utils/rates';
+import { formatRupees, todayIST, dateIST } from '../utils/format';
+import { saleGross, savedSaleBill, rateBasisKey } from '../utils/bill';
 import Modal from '../components/Modal';
 import { 
   FileSpreadsheet, 
@@ -50,6 +51,10 @@ export default function Reports() {
   const [sales, setSales] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [parties, setParties] = useState([]);
+  // Kisan Patti figures from the server (one formula for every screen)
+  const [pattiLots, setPattiLots] = useState([]);
+  const [farmerBalances, setFarmerBalances] = useState([]);
+  const [lotPatti, setLotPatti] = useState(null); // { lotId, data } for the selected Teep lot
   const [loading, setLoading] = useState(true);
 
   // Modal / Preview State
@@ -61,6 +66,17 @@ export default function Reports() {
   useEffect(() => {
     loadAllReportData();
   }, [tenant]);
+
+  // Patti for the lot shown on the Teep / J-Form: the saved patti, or the server's preview
+  useEffect(() => {
+    const lotId = selectedStatutoryLot?.id;
+    if (!lotId) return undefined;
+    let cancelled = false;
+    api.getSettlementPreview(lotId)
+      .then(data => { if (!cancelled) setLotPatti({ lotId, data }); })
+      .catch(() => { if (!cancelled) setLotPatti(null); });
+    return () => { cancelled = true; };
+  }, [selectedStatutoryLot?.id]);
 
   const loadAllReportData = async () => {
     setLoading(true);
@@ -132,6 +148,14 @@ export default function Reports() {
       if (flatSales.length > 0) {
         setSales(prev => (prev.length > 0 ? prev : flatSales));
       }
+
+      try {
+        const [lotsWithPatti, balances] = await Promise.all([api.getSettlementLots(), api.getFarmerBalances()]);
+        setPattiLots(Array.isArray(lotsWithPatti) ? lotsWithPatti : []);
+        setFarmerBalances(Array.isArray(balances) ? balances : []);
+      } catch (err) {
+        console.warn('Kisan Patti data unavailable:', err);
+      }
     } catch (err) {
       console.error('Failed to load reports data:', err);
     } finally {
@@ -141,28 +165,22 @@ export default function Reports() {
 
   // Preset Date Handlers
   const setDatePreset = (preset) => {
-    const today = new Date();
-    const formatDate = (d) => d.toISOString().split('T')[0];
+    // Business dates are IST: toISOString() would give yesterday before 5:30 AM
+    const today = todayIST();
 
     if (preset === 'TODAY') {
-      const tStr = formatDate(today);
-      setFromDate(tStr);
-      setToDate(tStr);
+      setFromDate(today);
+      setToDate(today);
     } else if (preset === 'YESTERDAY') {
-      const yest = new Date(today);
-      yest.setDate(yest.getDate() - 1);
-      const yStr = formatDate(yest);
+      const yStr = todayIST(-1);
       setFromDate(yStr);
       setToDate(yStr);
     } else if (preset === 'LAST_7_DAYS') {
-      const past = new Date(today);
-      past.setDate(past.getDate() - 7);
-      setFromDate(formatDate(past));
-      setToDate(formatDate(today));
+      setFromDate(todayIST(-7));
+      setToDate(today);
     } else if (preset === 'THIS_MONTH') {
-      const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-      setFromDate(formatDate(firstDay));
-      setToDate(formatDate(today));
+      setFromDate(`${today.slice(0, 8)}01`);
+      setToDate(today);
     } else if (preset === 'ALL') {
       setFromDate('');
       setToDate('');
@@ -172,7 +190,16 @@ export default function Reports() {
   // Date Filter Helper
   const isDateInRange = (dateStr) => {
     if (!dateStr) return true;
-    const targetDate = new Date(dateStr).toISOString().split('T')[0];
+    const s = String(dateStr);
+    let targetDate;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      targetDate = s; // a business date already
+    } else {
+      // A timestamp: SQLite gives "YYYY-MM-DD HH:MM:SS" in UTC with no zone
+      const d = new Date(/[zZ]$|[+-]\d\d:?\d\d$/.test(s) ? s : s.replace(' ', 'T') + 'Z');
+      if (isNaN(d.getTime())) return true;
+      targetDate = dateIST(d);
+    }
     if (fromDate && targetDate < fromDate) return false;
     if (toDate && targetDate > toDate) return false;
     return true;
@@ -194,7 +221,7 @@ export default function Reports() {
 
   // 2. Filtered Sales (Buyer Purcha records)
   const filteredSales = sales.filter(s => {
-    const matchesDate = isDateInRange(s.created_at || s.date);
+    const matchesDate = isDateInRange(s.date || s.created_at);
     if (!matchesDate) return false;
     if (searchTerm) {
       const term = searchTerm.toLowerCase();
@@ -244,40 +271,52 @@ export default function Reports() {
     growerBalanceMap[name].balanceFreight += Math.max(0, fTotal - fAdv);
   });
 
-  // Map sales revenue to growers
-  filteredSales.forEach(s => {
-    const fName = s.farmer_name || t('reports.generalGrower');
-    if (!growerBalanceMap[fName]) {
-      growerBalanceMap[fName] = {
-        farmerName: fName,
-        mobile: s.farmer_phone || '',
-        location: s.farmer_location || '',
-        totalArrivals: 1,
-        totalBags: parseInt(s.quantity, 10) || 0,
-        grossSales: 0,
-        freightAdvance: 0,
-        balanceFreight: 0,
-        commission: 0,
-        palledari: 0,
-        paymentsMade: 0
-      };
-    }
-    const gross = (parseInt(s.quantity, 10) || 0) * (parseFloat(s.rate) || 0);
-    growerBalanceMap[fName].grossSales += gross;
-    growerBalanceMap[fName].commission += pctOf(gross, rates.commissionPct);
-    growerBalanceMap[fName].palledari += (parseInt(s.quantity, 10) || 0) * rates.unloadingPalledariPerUnit;
-  });
+  // Money per grower from the Kisan Patti figures (server): a saved patti where there is
+  // one, otherwise the patti the server works out for the lot. Paid = money paid on pattis,
+  // plus advances not yet adjusted when no date filter is applied.
+  const pattiSearch = searchTerm.toLowerCase();
+  pattiLots
+    .filter(l => isDateInRange(l.date))
+    .filter(l => !pattiSearch || [l.farmerName, l.truckNo, l.commodity].some(v => (v || '').toLowerCase().includes(pattiSearch)))
+    .forEach(l => {
+      const fName = l.farmerName || t('reports.generalGrower');
+      if (!growerBalanceMap[fName]) {
+        growerBalanceMap[fName] = {
+          farmerName: fName, mobile: '', location: '', totalArrivals: 1, totalBags: l.totalQty || 0,
+          grossSales: 0, freightAdvance: 0, balanceFreight: 0, commission: 0, palledari: 0, paymentsMade: 0
+        };
+      }
+      const g = growerBalanceMap[fName];
+      g.grossSales += l.gross || 0;
+      g.pattiDeductions = (g.pattiDeductions || 0) + (l.totalDeductions || 0);
+      g.pattiCommission = (g.pattiCommission || 0) + (l.commission || 0);
+      g.pattiFreight = (g.pattiFreight || 0) + (l.freight || 0);
+      g.pattiCharges = (g.pattiCharges || 0) + (l.unloading || 0) + (l.marketFee || 0) + (l.otherTotal || 0);
+      g.pattiNet = (g.pattiNet || 0) + ((l.settlement ? l.settlement.netPayable : l.netPayable) || 0);
+      g.paymentsMade += l.settlement ? (l.settlement.amountPaid || 0) : 0;
+      g.openLots = (g.openLots || 0) + (l.settlement ? 0 : 1);
+    });
+  if (!fromDate && !toDate) {
+    farmerBalances.forEach(f => {
+      const g = growerBalanceMap[f.farmerName];
+      if (g && f.unallocatedAdvance > 0) g.paymentsMade += f.unallocatedAdvance;
+    });
+  }
 
   const growerBalanceList = Object.values(growerBalanceMap).map(g => {
-    const totalDeductions = g.freightAdvance + g.balanceFreight + g.commission + g.palledari;
-    const netPayable = Math.max(0, g.grossSales - totalDeductions);
+    const totalDeductions = g.pattiDeductions || 0;
+    const netPayable = g.pattiNet || 0;
     const balanceDue = Math.max(0, netPayable - g.paymentsMade);
     return {
       ...g,
+      commission: g.pattiCommission || 0,
+      pattiFreight: g.pattiFreight || 0,
+      pattiCharges: g.pattiCharges || 0,
       totalDeductions,
       netPayable,
       balanceDue,
-      status: balanceDue === 0 && g.grossSales > 0 ? 'Settled' : 'Pending'
+      // Settled = every lot has a patti and it is fully paid
+      status: balanceDue === 0 && g.grossSales > 0 && !g.openLots ? 'Settled' : 'Pending'
     };
   });
 
@@ -295,9 +334,7 @@ export default function Reports() {
         damiAmount: 0
       };
     }
-    const qty = parseInt(s.quantity, 10) || 0;
-    const gross = qty * (parseFloat(s.rate) || 0);
-    const dami = pctOf(gross, saleDamiPct(s, rates));
+    const { qty, gross, dami } = savedSaleBill(s, rates);
     buyerSummaryMap[bName].totalTrades += 1;
     buyerSummaryMap[bName].totalBags += qty;
     buyerSummaryMap[bName].grossAmount += gross;
@@ -323,23 +360,54 @@ export default function Reports() {
     netTakeHome: g.netPayable
   }));
 
-  // Buyer bill for one sale: gross + dami (rate saved with the sale) + loading palledari
-  const saleBill = (s) => {
-    const qty = parseInt(s.quantity, 10) || 0;
-    const rate = parseFloat(s.rate) || 0;
-    const gross = qty * rate;
-    const damiRate = saleDamiPct(s, rates);
-    const dami = pctOf(gross, damiRate);
-    const loading = qty * rates.loadingPalledariPerUnit;
-    return { qty, rate, gross, damiRate, dami, loading, netBill: gross + dami + loading };
-  };
+  // Buyer bill for one sale: gross (weight sales: net weight x rate) + dami + loading palledari
+  // (+ market fee when the buyer pays it), from the amounts saved with the sale
+  const saleBill = (s) => savedSaleBill(s, rates);
 
-  // Settlement for one lot, from the sales actually recorded against it
+  // Settlement for one lot: the saved Kisan Patti, or the server's patti for the lot.
+  // Falls back to a local estimate only while the server figures are loading.
   const lotSettlement = (lot) => {
     if (!lot) return null;
+    if (lotPatti && lotPatti.lotId === lot.id && lotPatti.data) {
+      const p = lotPatti.data;
+      const saved = p.existingSettlement;
+      const src = saved ? {
+        model: saved.model, soldQty: saved.sold_qty, gross: saved.gross, arrivalRate: saved.arrival_rate,
+        commissionPct: saved.commission_pct, commission: saved.commission, marketFeePct: saved.market_fee_pct,
+        marketFee: saved.market_fee, unloadingRate: saved.unloading_rate, unloading: saved.unloading,
+        freight: saved.freight, otherDeductions: saved.other_deductions || [], otherTotal: saved.other_total,
+        totalDeductions: saved.total_deductions, netPayable: saved.net_payable
+      } : p;
+      const num = (v) => Number(v) || 0;
+      const isFixed = src.model === 'fixed_rate';
+      // Fixed rate: the farmer's line is sold qty x Kisan Awak rate, not the auction lines
+      const lotSales = isFixed
+        ? [{ id: 'awak', buyer_name: '', quantity: num(src.soldQty), rate: num(src.arrivalRate) }]
+        : (p.sales || []).map(s => ({ id: s.id, buyer_name: s.buyerName, quantity: s.quantity, rate: s.rate, gross_amount: s.amount, rateBasis: s.rateBasis, netWeight: s.netWeight }));
+      const statutoryCharges = num(src.unloading) + num(src.commission) + num(src.marketFee) + num(src.otherTotal);
+      return {
+        lotSales,
+        soldQty: num(src.soldQty),
+        gross: num(src.gross),
+        avgRate: num(src.soldQty) > 0 ? Math.round(num(src.gross) / num(src.soldQty)) : 0,
+        freightAdvance: num(src.freight),
+        unloading: num(src.unloading),
+        unloadingRate: num(src.unloadingRate),
+        commission: num(src.commission),
+        commissionPct: num(src.commissionPct),
+        marketFee: num(src.marketFee),
+        marketFeePct: num(src.marketFeePct),
+        otherDeductions: src.otherDeductions || [],
+        statutoryCharges,
+        totalDeductions: num(src.totalDeductions),
+        netPayable: num(src.netPayable),
+        settlementNo: saved ? saved.settlement_no : null,
+        settlementDate: saved ? saved.date : null
+      };
+    }
     const lotSales = sales.filter(s => s.lot_id === lot.id);
     const soldQty = lotSales.reduce((sum, s) => sum + (parseInt(s.quantity, 10) || 0), 0);
-    const gross = lotSales.reduce((sum, s) => sum + (parseInt(s.quantity, 10) || 0) * (parseFloat(s.rate) || 0), 0);
+    const gross = lotSales.reduce((sum, s) => sum + saleGross(s), 0);
     const freightAdvance = parseFloat(lot.freight_advance_paid) || 0;
     const unloading = soldQty * rates.unloadingPalledariPerUnit;
     const commission = pctOf(gross, rates.commissionPct);
@@ -348,8 +416,10 @@ export default function Reports() {
     const totalDeductions = freightAdvance + statutoryCharges;
     return {
       lotSales, soldQty, gross, avgRate: soldQty > 0 ? Math.round(gross / soldQty) : 0,
-      freightAdvance, unloading, commission, marketFee, statutoryCharges, totalDeductions,
-      netPayable: gross - totalDeductions
+      freightAdvance, unloading, unloadingRate: rates.unloadingPalledariPerUnit,
+      commission, commissionPct: rates.commissionPct, marketFee, marketFeePct: rates.marketFeePct,
+      otherDeductions: [], statutoryCharges, totalDeductions,
+      netPayable: gross - totalDeductions, settlementNo: null, settlementDate: null
     };
   };
 
@@ -358,7 +428,7 @@ export default function Reports() {
     const key = s.commodity_name || t('reports.produce');
     if (!acc[key]) acc[key] = { commodity: key, lotIds: new Set(), gross: 0 };
     acc[key].lotIds.add(s.lot_id);
-    acc[key].gross += (parseInt(s.quantity, 10) || 0) * (parseFloat(s.rate) || 0);
+    acc[key].gross += saleGross(s);
     return acc;
   }, {})).map(r => ({
     commodity: r.commodity,
@@ -377,14 +447,14 @@ export default function Reports() {
   // Export CSV Handler
   const exportToCSV = () => {
     let rows = [];
-    let filename = `Mandi_Report_${activeReport}_${new Date().toISOString().split('T')[0]}.csv`;
+    let filename = `Mandi_Report_${activeReport}_${todayIST()}.csv`;
 
     if (activeReport === 'BUYER_PURCHA') {
       rows.push(['Date', 'Purcha No', 'Buyer Name', 'Farmer', 'Commodity', 'Quantity', 'Rate', 'Gross Amount', 'Dami %', 'Dami', 'Loading Palledari', 'Net Payable', 'Payment Mode']);
       filteredSales.forEach(s => {
         const bill = saleBill(s);
         rows.push([
-          s.created_at || new Date().toISOString().split('T')[0],
+          s.date || s.created_at || todayIST(),
           s.sale_code || s.id,
           s.buyer_name,
           s.farmer_name || 'N/A',
@@ -415,7 +485,7 @@ export default function Reports() {
         ]);
       });
     } else if (activeReport === 'GROWER_BALANCE') {
-      rows.push(['Farmer Name', 'Mobile', 'Location', 'Total Bags', 'Gross Sales', 'Freight & Advance', `Commission (${formatPct(rates.commissionPct)})`, 'Net Payable', 'Balance Due', 'Status']);
+      rows.push(['Farmer Name', 'Mobile', 'Location', 'Total Bags', 'Gross Sales', 'Truck Freight', 'Commission', 'Palledari, Market Fee & Other', 'Net Payable', 'Paid', 'Balance Due', 'Status']);
       growerBalanceList.forEach(g => {
         rows.push([
           g.farmerName,
@@ -423,9 +493,11 @@ export default function Reports() {
           g.location,
           g.totalBags,
           g.grossSales,
-          g.freightAdvance + g.balanceFreight,
+          g.pattiFreight,
           g.commission,
+          g.pattiCharges,
           g.netPayable,
+          g.paymentsMade,
           g.balanceDue,
           g.status
         ]);
@@ -469,7 +541,7 @@ export default function Reports() {
         const qty = Number(s.quantity || s.bags_sold || 0);
         const saleRate = Number(s.rate || s.sale_rate || 0);
         const arrivalRate = Number(s.arrival_rate || 0);
-        const gross = qty * saleRate;
+        const gross = saleGross(s);
         const inwardCost = qty * arrivalRate;
         const margin = arrivalRate > 0 ? (gross - inwardCost) : 0;
         const marginPct = (inwardCost > 0 && arrivalRate > 0) ? ((margin / inwardCost) * 100).toFixed(1) + '%' : 'N/A';
@@ -716,7 +788,7 @@ export default function Reports() {
                   </tr>
                 ) : (
                   filteredSales.map((s, idx) => {
-                    const { qty, rate, gross, damiRate, dami, loading, netBill } = saleBill(s);
+                    const { qty, rate, gross, damiRate, dami, loading, marketFee, netBill, rateBasis, netWeight } = saleBill(s);
                     const dateFormatted = s.created_at ? new Date(s.created_at).toLocaleDateString('en-IN') : (s.date || 'Today');
 
                     return (
@@ -738,13 +810,16 @@ export default function Reports() {
                           {s.variety && <span className="block text-[10px] text-slate-400">{s.variety}</span>}
                         </td>
                         <td className="p-3 text-center font-bold font-mono">{qty}</td>
-                        <td className="p-3 text-right font-mono font-medium">₹{rate.toLocaleString()}</td>
+                        <td className="p-3 text-right font-mono font-medium">
+                          ₹{rate.toLocaleString()}{rateBasis !== 'unit' ? ` ${t(rateBasisKey(rateBasis))}` : ''}
+                          {netWeight ? <span className="block text-[10px] text-slate-400">{t('statement.netWeightKg', { kg: netWeight })}</span> : null}
+                        </td>
                         <td className="p-3 text-right font-mono font-bold">₹{gross.toLocaleString()}</td>
                         <td className="p-3 text-right font-mono text-slate-500">₹{dami.toLocaleString()} <span className="text-[10px]">({formatPct(damiRate)})</span></td>
                         <td className="p-3 text-right font-mono font-black text-emerald-700">₹{netBill.toLocaleString()}</td>
                         <td className="p-3 text-center">
                           <button
-                            onClick={() => setSelectedPurcha({ ...s, gross, damiRate, dami, loading, netBill, dateFormatted })}
+                            onClick={() => setSelectedPurcha({ ...s, gross, damiRate, dami, loading, marketFee, netBill, rateBasis, netWeight, dateFormatted })}
                             className="px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-[11px] rounded-lg transition-colors cursor-pointer border border-purple-200 flex items-center gap-1 mx-auto"
                           >
                             <Receipt className="w-3 h-3" /> {t('reports.purchaSlip')}
@@ -805,7 +880,8 @@ export default function Reports() {
                 ) : (
                   buyerBalanceData.map(b => {
                     const isOverdue = (b.overdue_days || 0) > rates.creditDays;
-                    const interest = overdueInterest(b.outstanding_udhaar, b.overdue_days, rates);
+                    // Server works interest out per unpaid bill from its date; local formula only as a fallback
+                    const interest = b.accumulatedInterest ?? overdueInterest(b.outstanding_udhaar, b.overdue_days, rates);
                     return (
                       <tr key={b.id} className="hover:bg-slate-50 transition-colors">
                         <td className="p-3 font-mono font-black text-emerald-800">{b.short_code || '—'}</td>
@@ -876,17 +952,19 @@ export default function Reports() {
                   <th className="p-3">{t('reports.originLocation')}</th>
                   <th className="p-3 text-center">{t('reports.bagsDelivered')}</th>
                   <th className="p-3 text-right">{t('reports.grossSales')}</th>
-                  <th className="p-3 text-right">{t('reports.freightAdvance')}</th>
-                  <th className="p-3 text-right">{t('reports.commissionPctHeader', { pct: formatPct(rates.commissionPct) })}</th>
-                  <th className="p-3 text-right">{t('reports.palledari')}</th>
+                  <th className="p-3 text-right">{t('reports.truckFreight')}</th>
+                  <th className="p-3 text-right">{t('reports.commission')}</th>
+                  <th className="p-3 text-right">{t('reports.palledariMandiCharges')}</th>
                   <th className="p-3 text-right">{t('reports.netFarmerProceeds')}</th>
+                  <th className="p-3 text-right">{t('reports.paidToFarmer')}</th>
+                  <th className="p-3 text-right">{t('reports.balanceDueToFarmer')}</th>
                   <th className="p-3 text-center">{t('common.status')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {growerBalanceList.length === 0 ? (
                   <tr>
-                    <td colSpan="9" className="text-center py-8 text-slate-400">
+                    <td colSpan="11" className="text-center py-8 text-slate-400">
                       {t('reports.noGrowerConsignmentsFoundSelected')}
                     </td>
                   </tr>
@@ -900,17 +978,19 @@ export default function Reports() {
                       <td className="p-3 text-slate-600">{g.location}</td>
                       <td className="p-3 text-center font-bold font-mono">{g.totalBags}</td>
                       <td className="p-3 text-right font-mono font-bold text-slate-900">₹{g.grossSales.toLocaleString()}</td>
-                      <td className="p-3 text-right font-mono text-rose-600">₹{(g.freightAdvance + g.balanceFreight).toLocaleString()}</td>
+                      <td className="p-3 text-right font-mono text-rose-600">₹{g.pattiFreight.toLocaleString()}</td>
                       <td className="p-3 text-right font-mono text-slate-600">₹{g.commission.toLocaleString()}</td>
-                      <td className="p-3 text-right font-mono text-slate-600">₹{g.palledari.toLocaleString()}</td>
+                      <td className="p-3 text-right font-mono text-slate-600">₹{g.pattiCharges.toLocaleString()}</td>
                       <td className="p-3 text-right font-mono font-black text-emerald-700 text-sm">
                         ₹{g.netPayable.toLocaleString()}
                       </td>
+                      <td className="p-3 text-right font-mono text-slate-700">₹{g.paymentsMade.toLocaleString()}</td>
+                      <td className="p-3 text-right font-mono font-bold text-rose-700">₹{g.balanceDue.toLocaleString()}</td>
                       <td className="p-3 text-center">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                           g.status === 'Settled' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
                         }`}>
-                          {g.status}
+                          {g.status === 'Settled' ? t('reports.growerSettled') : t('reports.growerPending')}
                         </span>
                       </td>
                     </tr>
@@ -1211,7 +1291,7 @@ export default function Reports() {
           {/* Metric KPI Cards */}
           {(() => {
             const totalUnits = filteredSales.reduce((sum, s) => sum + (Number(s.quantity || s.bags_sold) || 0), 0);
-            const totalSaleValue = filteredSales.reduce((sum, s) => sum + ((Number(s.quantity || s.bags_sold) || 0) * (Number(s.rate || s.sale_rate) || 0)), 0);
+            const totalSaleValue = filteredSales.reduce((sum, s) => sum + saleGross(s), 0);
             const totalInwardCost = filteredSales.reduce((sum, s) => sum + ((Number(s.quantity || s.bags_sold) || 0) * (Number(s.arrival_rate) || 0)), 0);
             const totalProfit = totalSaleValue - totalInwardCost;
             const overallMarginPct = totalInwardCost > 0 ? ((totalProfit / totalInwardCost) * 100).toFixed(1) : 0;
@@ -1284,10 +1364,11 @@ export default function Reports() {
                     const qty = Number(s.quantity || s.bags_sold) || 0;
                     const saleRate = Number(s.rate || s.sale_rate) || 0;
                     const arrivalRate = Number(s.arrival_rate) || 0;
-                    const grossSale = qty * saleRate;
+                    const grossSale = saleGross(s);
                     const inwardCost = qty * arrivalRate;
                     const margin = arrivalRate > 0 ? (grossSale - inwardCost) : 0;
-                    const unitMargin = arrivalRate > 0 ? (saleRate - arrivalRate) : 0;
+                    // Per bag: works for weight sales too (their rate is per kg / quintal)
+                    const unitMargin = arrivalRate > 0 && qty > 0 ? Math.round((margin / qty) * 100) / 100 : 0;
                     const marginPct = (inwardCost > 0 && arrivalRate > 0) ? ((margin / inwardCost) * 100).toFixed(1) : 0;
                     const dateFormatted = s.created_at ? new Date(s.created_at).toLocaleDateString('en-IN') : (s.date || 'Today');
 
@@ -1351,7 +1432,7 @@ export default function Reports() {
                   {(() => {
                     const totalQty = filteredSales.reduce((sum, s) => sum + (Number(s.quantity || s.bags_sold) || 0), 0);
                     const totalInward = filteredSales.reduce((sum, s) => sum + ((Number(s.quantity || s.bags_sold) || 0) * (Number(s.arrival_rate) || 0)), 0);
-                    const totalSale = filteredSales.reduce((sum, s) => sum + ((Number(s.quantity || s.bags_sold) || 0) * (Number(s.rate || s.sale_rate) || 0)), 0);
+                    const totalSale = filteredSales.reduce((sum, s) => sum + saleGross(s), 0);
                     const totalMargin = totalSale - totalInward;
                     const marginPercent = totalInward > 0 ? ((totalMargin / totalInward) * 100).toFixed(1) : 0;
 
@@ -1501,7 +1582,13 @@ export default function Reports() {
                 <div className="space-y-1 text-right">
                   <div><span className="font-bold text-slate-500">{t('reports.teepSlipNo')}</span> <span className="font-mono font-black text-purple-800 ml-1">{t('reports.tp')}{selectedStatutoryLot.lot_number || selectedStatutoryLot.id}</span></div>
                   <div><span className="font-bold text-slate-500">{t('reports.arrivalDate')}</span> <span className="ml-1">{new Date(selectedStatutoryLot.created_at || Date.now()).toLocaleDateString('en-IN')}</span></div>
-                  <div><span className="font-bold text-slate-500">{t('reports.settlementDate')}</span> <span className="ml-1">{new Date().toLocaleDateString('en-IN')}</span></div>
+                  <div><span className="font-bold text-slate-500">{t('reports.settlementDate')}</span> <span className="ml-1">{(() => {
+                    const st = lotSettlement(selectedStatutoryLot);
+                    return st?.settlementDate ? new Date(`${st.settlementDate}T00:00:00`).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN');
+                  })()}</span></div>
+                  {lotSettlement(selectedStatutoryLot)?.settlementNo && (
+                    <div><span className="font-bold text-slate-500">{t('reports.pattiNo')}</span> <span className="font-mono font-black text-emerald-800 ml-1">{lotSettlement(selectedStatutoryLot).settlementNo}</span></div>
+                  )}
                 </div>
               </div>
 
@@ -1518,7 +1605,7 @@ export default function Reports() {
                 <tbody>
                   {(() => {
                     const st = lotSettlement(selectedStatutoryLot);
-                    const { gross, freightAdvance, unloading, commission, marketFee: apmcFee, totalDeductions, netPayable } = st;
+                    const { gross, freightAdvance, unloading, commission, marketFee: apmcFee, totalDeductions, netPayable, otherDeductions } = st;
 
                     return (
                       <>
@@ -1530,8 +1617,11 @@ export default function Reports() {
                           <tr key={sale.id || idx} className="border-b border-slate-200">
                             <td className="p-2.5 font-bold text-slate-900">{selectedStatutoryLot.commodity_name}{sale.buyer_name && <span className="block text-[10px] font-normal text-slate-500">{sale.buyer_name}</span>}</td>
                             <td className="p-2.5 text-center font-bold font-mono">{parseInt(sale.quantity, 10) || 0}</td>
-                            <td className="p-2.5 text-right font-mono">{formatRupees(sale.rate)}</td>
-                            <td className="p-2.5 text-right font-mono font-bold">{formatRupees((parseInt(sale.quantity, 10) || 0) * (parseFloat(sale.rate) || 0))}</td>
+                            <td className="p-2.5 text-right font-mono">
+                              {formatRupees(sale.rate)}{sale.rateBasis && sale.rateBasis !== 'unit' ? ` ${t(rateBasisKey(sale.rateBasis))}` : ''}
+                              {sale.netWeight ? <span className="block text-[10px] text-slate-500">{t('statement.netWeightKg', { kg: sale.netWeight })}</span> : null}
+                            </td>
+                            <td className="p-2.5 text-right font-mono font-bold">{formatRupees(saleGross(sale))}</td>
                           </tr>
                         ))}
                         <tr className="bg-slate-50 font-bold">
@@ -1544,21 +1634,27 @@ export default function Reports() {
                           </td>
                         </tr>
                         <tr className="text-slate-600">
-                          <td colSpan="3" className="px-2.5 py-1">{t('reports.freightAdvancePaidDriver')}</td>
+                          <td colSpan="3" className="px-2.5 py-1">{t('reports.truckFreight')}</td>
                           <td className="px-2.5 py-1 text-right font-mono text-slate-900">₹{freightAdvance.toLocaleString()}</td>
                         </tr>
                         <tr className="text-slate-600">
-                          <td colSpan="3" className="px-2.5 py-1">{t('reports.palledariUnloadingAtRate', { amount: formatRupees(rates.unloadingPalledariPerUnit) })}</td>
+                          <td colSpan="3" className="px-2.5 py-1">{t('reports.palledariUnloadingAtRate', { amount: formatRupees(st.unloadingRate) })}</td>
                           <td className="px-2.5 py-1 text-right font-mono text-slate-900">₹{unloading.toLocaleString()}</td>
                         </tr>
                         <tr className="text-slate-600">
-                          <td colSpan="3" className="px-2.5 py-1">{t('reports.commissionAtPct', { pct: formatPct(rates.commissionPct) })}</td>
+                          <td colSpan="3" className="px-2.5 py-1">{t('reports.commissionAtPct', { pct: formatPct(st.commissionPct) })}</td>
                           <td className="px-2.5 py-1 text-right font-mono text-slate-900">₹{commission.toLocaleString()}</td>
                         </tr>
                         <tr className="text-slate-600">
-                          <td colSpan="3" className="px-2.5 py-1">{t('reports.marketFeeAtPct', { pct: formatPct(rates.marketFeePct) })}</td>
+                          <td colSpan="3" className="px-2.5 py-1">{t('reports.marketFeeAtPct', { pct: formatPct(st.marketFeePct) })}</td>
                           <td className="px-2.5 py-1 text-right font-mono text-slate-900">₹{apmcFee.toLocaleString()}</td>
                         </tr>
+                        {otherDeductions.map((d, i) => (
+                          <tr key={`od-${i}`} className="text-slate-600">
+                            <td colSpan="3" className="px-2.5 py-1">{d.name}</td>
+                            <td className="px-2.5 py-1 text-right font-mono text-slate-900">₹{(Number(d.amount) || 0).toLocaleString()}</td>
+                          </tr>
+                        ))}
                         <tr className="border-t border-slate-300 font-bold text-rose-700 bg-rose-50/50">
                           <td colSpan="3" className="p-2.5 text-right uppercase">{t('reports.totalDeductions')}</td>
                           <td className="p-2.5 text-right font-mono text-sm">₹{totalDeductions.toLocaleString()}</td>
@@ -1912,8 +2008,11 @@ export default function Reports() {
                 <tbody>
                   <tr className="border-b border-slate-200">
                     <td className="p-2.5 font-bold text-slate-900">{selectedPurcha.commodity_name || t('reports.produce')}</td>
-                    <td className="p-2.5 text-center font-bold font-mono">{selectedPurcha.quantity}</td>
-                    <td className="p-2.5 text-right font-mono">₹{parseFloat(selectedPurcha.rate || 0).toLocaleString()}</td>
+                    <td className="p-2.5 text-center font-bold font-mono">
+                      {selectedPurcha.quantity}
+                      {selectedPurcha.netWeight ? <span className="block text-[10px] font-normal text-slate-500">{t('statement.netWeightKg', { kg: selectedPurcha.netWeight })}</span> : null}
+                    </td>
+                    <td className="p-2.5 text-right font-mono">₹{parseFloat(selectedPurcha.rate || 0).toLocaleString()}{selectedPurcha.rateBasis && selectedPurcha.rateBasis !== 'unit' ? ` ${t(rateBasisKey(selectedPurcha.rateBasis))}` : ''}</td>
                     <td className="p-2.5 text-right font-mono font-bold text-slate-900">₹{selectedPurcha.gross?.toLocaleString()}</td>
                   </tr>
                   <tr className="text-slate-600 bg-slate-50/50">
@@ -1924,6 +2023,12 @@ export default function Reports() {
                     <td colSpan="3" className="px-2.5 py-1 text-right font-medium">{t('reports.loadingPalledariAtRate', { amount: formatRupees(rates.loadingPalledariPerUnit) })}</td>
                     <td className="px-2.5 py-1 text-right font-mono font-bold text-slate-900">₹{selectedPurcha.loading?.toLocaleString()}</td>
                   </tr>
+                  {selectedPurcha.marketFee > 0 && (
+                    <tr className="text-slate-600 bg-slate-50/50">
+                      <td colSpan="3" className="px-2.5 py-1 text-right font-medium">{t('sales.marketFeeLine')}</td>
+                      <td className="px-2.5 py-1 text-right font-mono font-bold text-slate-900">₹{selectedPurcha.marketFee.toLocaleString()}</td>
+                    </tr>
+                  )}
                   <tr className="border-t-2 border-slate-900 bg-purple-50 font-black text-purple-950 text-sm">
                     <td colSpan="3" className="p-3 text-right uppercase tracking-wide">{t('reports.totalNetPayable')}</td>
                     <td className="p-3 text-right font-mono text-base font-black text-purple-900">
@@ -2012,6 +2117,12 @@ export default function Reports() {
                   <span>{t('reports.loadingPalledariAtRate', { amount: formatRupees(rates.loadingPalledariPerUnit) })}</span>
                   <span>₹{selectedPurcha.loading?.toLocaleString()}</span>
                 </div>
+                {selectedPurcha.marketFee > 0 && (
+                  <div className="flex justify-between text-slate-600">
+                    <span>{t('sales.marketFeeLine')}</span>
+                    <span>₹{selectedPurcha.marketFee.toLocaleString()}</span>
+                  </div>
+                )}
                 <div className="flex justify-between font-black text-sm border-t border-slate-900 pt-1">
                   <span>{t('reports.totalPayable')}</span>
                   <span className="text-purple-900">₹{selectedPurcha.netBill?.toLocaleString()}</span>

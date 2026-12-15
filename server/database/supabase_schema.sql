@@ -286,3 +286,161 @@ ALTER TABLE tenants ADD COLUMN IF NOT EXISTS loading_palledari_per_unit NUMERIC 
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS interest_rate_annual NUMERIC DEFAULT 18;
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS credit_days INTEGER DEFAULT 15;
 ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS dami_pct NUMERIC;
+
+-- Buyer bill breakdown posted to the buyer's account
+ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS dami_amount NUMERIC;
+ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS loading_amount NUMERIC;
+ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS bill_amount NUMERIC;
+
+-- Kisan Patti (farmer settlement), one per lot, saved with the rates used
+CREATE TABLE IF NOT EXISTS farmer_settlements (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  settlement_no TEXT NOT NULL,
+  lot_id TEXT NOT NULL,
+  date DATE NOT NULL,
+  farmer_name TEXT NOT NULL,
+  farmer_phone TEXT,
+  commodity TEXT,
+  variety TEXT,
+  truck_no TEXT,
+  unit TEXT,
+  model TEXT DEFAULT 'commission',
+  arrival_rate NUMERIC DEFAULT 0,
+  total_qty INTEGER DEFAULT 0,
+  sold_qty INTEGER DEFAULT 0,
+  unsold_qty INTEGER DEFAULT 0,
+  sale_value NUMERIC DEFAULT 0,
+  gross NUMERIC DEFAULT 0,
+  commission_pct NUMERIC DEFAULT 0,
+  commission NUMERIC DEFAULT 0,
+  market_fee_pct NUMERIC DEFAULT 0,
+  market_fee NUMERIC DEFAULT 0,
+  unloading_rate NUMERIC DEFAULT 0,
+  unloading NUMERIC DEFAULT 0,
+  freight NUMERIC DEFAULT 0,
+  other_deductions TEXT,
+  other_total NUMERIC DEFAULT 0,
+  total_deductions NUMERIC DEFAULT 0,
+  net_payable NUMERIC DEFAULT 0,
+  amount_paid NUMERIC DEFAULT 0,
+  status TEXT DEFAULT 'Pending',
+  lot_closed INTEGER DEFAULT 0,
+  notes TEXT,
+  created_by TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  cancelled_at TIMESTAMPTZ,
+  cancelled_by TEXT,
+  cancel_reason TEXT
+);
+
+-- Money paid to farmers: against a patti, or on account (advance) with no patti
+CREATE TABLE IF NOT EXISTS farmer_payments (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  payment_no TEXT NOT NULL,
+  settlement_id TEXT,
+  farmer_name TEXT NOT NULL,
+  date DATE NOT NULL,
+  amount NUMERIC NOT NULL,
+  mode TEXT NOT NULL DEFAULT 'Cash',
+  reference TEXT,
+  narration TEXT,
+  created_by TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_farmer_settlements_lot ON farmer_settlements(tenant_id, lot_id);
+CREATE INDEX IF NOT EXISTS idx_farmer_settlements_farmer ON farmer_settlements(tenant_id, farmer_name);
+CREATE INDEX IF NOT EXISTS idx_farmer_payments_farmer ON farmer_payments(tenant_id, farmer_name);
+CREATE INDEX IF NOT EXISTS idx_farmer_payments_settlement ON farmer_payments(settlement_id);
+
+-- ---- Phase 2: dated cash & bank book, cancellation with reversal, party links ----
+-- (The server also adds these on start-up and back-fills older rows; see migratePhase2Data in db.js)
+CREATE TABLE IF NOT EXISTS buyer_receipts (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  receipt_no TEXT NOT NULL,
+  account_id TEXT NOT NULL,
+  party_id TEXT,
+  party_name TEXT NOT NULL,
+  date DATE NOT NULL,
+  amount NUMERIC NOT NULL,
+  mode TEXT,
+  money_mode TEXT DEFAULT 'cash',
+  reference TEXT,
+  narration TEXT,
+  status TEXT DEFAULT 'Active',
+  created_by TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  cancelled_at TIMESTAMPTZ,
+  cancelled_by TEXT,
+  cancel_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_buyer_receipts_account ON buyer_receipts(tenant_id, account_id);
+CREATE TABLE IF NOT EXISTS app_migrations (id TEXT PRIMARY KEY, applied_at TEXT);
+
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS opening_bank NUMERIC DEFAULT 0;
+ALTER TABLE cash_transactions ADD COLUMN IF NOT EXISTS date DATE;
+ALTER TABLE cash_transactions ADD COLUMN IF NOT EXISTS mode TEXT DEFAULT 'cash';
+ALTER TABLE cash_transactions ADD COLUMN IF NOT EXISTS ref_type TEXT;
+ALTER TABLE cash_transactions ADD COLUMN IF NOT EXISTS ref_id TEXT;
+ALTER TABLE cash_transactions ADD COLUMN IF NOT EXISTS party_id TEXT;
+ALTER TABLE cash_transactions ADD COLUMN IF NOT EXISTS account_head TEXT;
+ALTER TABLE cash_transactions ADD COLUMN IF NOT EXISTS voucher_no TEXT;
+ALTER TABLE cash_transactions ADD COLUMN IF NOT EXISTS reversal_of TEXT;
+ALTER TABLE cash_transactions ADD COLUMN IF NOT EXISTS reversed_by TEXT;
+ALTER TABLE cash_transactions ADD COLUMN IF NOT EXISTS created_by TEXT;
+ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Active';
+ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS reversal_of TEXT;
+ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS money_synced INTEGER DEFAULT 0;
+ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Active';
+ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS voucher_no TEXT;
+ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS party_id TEXT;
+ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ;
+ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS cancelled_by TEXT;
+ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS cancel_reason TEXT;
+ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS farmer_party_id TEXT;
+ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS driver_paid NUMERIC DEFAULT 0;
+ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ;
+ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS cancelled_by TEXT;
+ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS cancel_reason TEXT;
+ALTER TABLE sales_lots ADD COLUMN IF NOT EXISTS farmer_party_id TEXT;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS party_id TEXT;
+ALTER TABLE farmer_payments ADD COLUMN IF NOT EXISTS reversal_of TEXT;
+ALTER TABLE farmer_payments ADD COLUMN IF NOT EXISTS reversed INTEGER DEFAULT 0;
+CREATE INDEX IF NOT EXISTS idx_cash_tx_book ON cash_transactions(tenant_id, mode, date);
+CREATE INDEX IF NOT EXISTS idx_cash_tx_ref ON cash_transactions(tenant_id, ref_type, ref_id);
+CREATE INDEX IF NOT EXISTS idx_journal_voucher ON journal_entries(tenant_id, voucher_no);
+CREATE INDEX IF NOT EXISTS idx_split_sales_tenant_lot ON split_sales(tenant_id, lot_id);
+CREATE INDEX IF NOT EXISTS idx_crate_tx_tenant ON crate_transactions(tenant_id, entity_type);
+CREATE INDEX IF NOT EXISTS idx_farmer_payments_no ON farmer_payments(tenant_id, payment_no);
+
+-- Phase 3: weight trade, wastage / shortage, market fee payer, paged lists
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS market_fee_payer TEXT DEFAULT 'farmer';
+ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS rate_basis TEXT DEFAULT 'unit';
+ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS gross_weight NUMERIC;
+ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS tare_weight NUMERIC;
+ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS net_weight NUMERIC;
+ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS market_fee_amount NUMERIC DEFAULT 0;
+ALTER TABLE sales_lots ADD COLUMN IF NOT EXISTS wastage_qty INTEGER DEFAULT 0;
+ALTER TABLE farmer_settlements ADD COLUMN IF NOT EXISTS wastage_qty INTEGER DEFAULT 0;
+CREATE TABLE IF NOT EXISTS lot_adjustments (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  lot_id TEXT NOT NULL,
+  date DATE NOT NULL,
+  quantity INTEGER NOT NULL,
+  type TEXT DEFAULT 'wastage',
+  reason TEXT,
+  status TEXT DEFAULT 'Active',
+  created_by TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  cancelled_at TIMESTAMPTZ,
+  cancelled_by TEXT,
+  cancel_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_lot_adjustments_lot ON lot_adjustments(tenant_id, lot_id);
+CREATE INDEX IF NOT EXISTS idx_arrivals_tenant_date ON arrivals(tenant_id, date);
+CREATE INDEX IF NOT EXISTS idx_split_sales_tenant_date ON split_sales(tenant_id, date);
+CREATE INDEX IF NOT EXISTS idx_sales_lots_tenant_status ON sales_lots(tenant_id, status);
+CREATE INDEX IF NOT EXISTS idx_buyer_receipts_party ON buyer_receipts(tenant_id, party_id);
