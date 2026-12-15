@@ -17,6 +17,7 @@ import SuperAdmin from './pages/SuperAdmin';
 import OnboardingModal from './components/OnboardingModal';
 import LandingPage from './pages/LandingPage';
 import ChangePinModal from './components/ChangePinModal';
+import PlanBanner from './components/PlanBanner';
 import { Menu, Sparkles, Languages, Crown, Zap, LogOut, KeyRound } from 'lucide-react';
 
 const isAdminPath = () => {
@@ -104,6 +105,14 @@ function MandiApp() {
   }
 
   const mustChangePin = !!user?.mustChangePin && !isImpersonating;
+
+  // The plan the agency is on now (Free once a trial or a paid plan's grace days are over)
+  const currentPlan = tenant?.plan_state?.effectivePlan || tenant?.plan || 'Free';
+  const openPlans = () => {
+    sessionStorage.setItem('settings_active_subtab', 'PLANS');
+    window.dispatchEvent(new CustomEvent('settings:subtab', { detail: 'PLANS' }));
+    setActiveTab('settings');
+  };
 
   const renderActivePage = () => {
     switch (activeTab) {
@@ -246,18 +255,17 @@ function MandiApp() {
               {/* Buy Plan / Upgrade Button — shows current plan, click to upgrade */}
               {user?.role !== 'super_admin' && (
                 <button
-                  onClick={() => {
-                    sessionStorage.setItem('settings_active_subtab', 'PLANS');
-                    window.dispatchEvent(new CustomEvent('settings:subtab', { detail: 'PLANS' }));
-                    setActiveTab('settings');
-                  }}
+                  onClick={openPlans}
                   className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-black transition-all hover:shadow-sm cursor-pointer ${
-                    (PLAN_STYLES[tenant?.plan] || PLAN_STYLES.Free).badge
+                    (PLAN_STYLES[currentPlan] || PLAN_STYLES.Free).badge
                   }`}
                   title={t('app.upgradeBuyPlan')}
                 >
                   <Crown className="w-3 h-3 shrink-0" />
-                  <span className="hidden xs:inline">{t(`plans.${(tenant?.plan || 'Free').toLowerCase()}`)}</span>
+                  <span className="hidden xs:inline">
+                    {t(`plans.${currentPlan.toLowerCase()}`)}
+                    {tenant?.plan_state?.state === 'trial' ? ` · ${t('plans.trial')}` : ''}
+                  </span>
                   <span className="hidden sm:inline text-[9px] opacity-70">{t('app.upgrade')}</span>
                 </button>
               )}
@@ -316,6 +324,15 @@ function MandiApp() {
               </button>
             </div>
           </header>
+
+          {/* Trial days left, plan ending or ended (agency users; not the super admin's own console) */}
+          {tenant && (user?.role !== 'super_admin' || isImpersonating) && (
+            <PlanBanner
+              planState={tenant.plan_state}
+              canBuy={user?.role === 'shop_admin' && !isImpersonating}
+              onViewPlans={openPlans}
+            />
+          )}
 
           {/* Page Content Container (Scrolls smoothly while sidebar remains sticky; key forces clean reload on agency switch) */}
           <main key={activeTenant?.id || 'global'} className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">

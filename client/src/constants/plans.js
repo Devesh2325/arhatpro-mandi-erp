@@ -9,6 +9,17 @@ export const PLAN_PRICES = {
 
 export const GST_PCT = 18;
 
+// Mirrors PLAN_LIMITS / TRIAL_DAYS / GRACE_DAYS in server/utils/plans.js (the server enforces them).
+// null = unlimited. users counts every login of the agency, owner included.
+export const PLAN_LIMITS = {
+  Free: { users: 1, consignmentsPerMonth: 50 },
+  Starter: { users: 2, consignmentsPerMonth: 250 },
+  Pro: { users: 5, consignmentsPerMonth: null },
+  Enterprise: { users: 15, consignmentsPerMonth: null }
+};
+export const TRIAL_DAYS = 14;
+export const GRACE_DAYS = 7;
+
 // Price breakdown for a plan id ('Pro') and cycle ('monthly' | 'annual')
 export function quotePlan(planId, cycle) {
   const prices = PLAN_PRICES[planId];

@@ -4,6 +4,8 @@ const bcrypt = require('bcryptjs');
 const { queryOne, query, run, withTransaction } = require('../database/db');
 const { authenticate, signAuthToken, getJwtSecret } = require('../middleware/auth');
 const { authLimiter, signupLimiter, forgotLimiter, sendSafeError } = require('../middleware/security');
+const { TRIAL_PLAN, TRIAL_DAYS, computePlanState } = require('../utils/plans');
+const { todayIST } = require('../utils/dates');
 
 // The deployment is missing its JWT_SECRET: say so plainly instead of a generic failure.
 function serverNotConfigured(res, err) {
@@ -222,10 +224,10 @@ router.post('/signup', signupLimiter, async (req, res) => {
     const tenantId = 'tenant-' + uniq;
     const userId = 'usr-' + uniq;
 
-    // 30 days monthly plan default
-    const now = new Date();
-    now.setDate(now.getDate() + 30);
-    const validUntil = now.toISOString().split('T')[0];
+    // Every new agency starts on a free Pro trial; when it ends the agency is on the Free plan
+    const trialEnd = new Date(`${todayIST()}T00:00:00Z`);
+    trialEnd.setUTCDate(trialEnd.getUTCDate() + TRIAL_DAYS);
+    const validUntil = trialEnd.toISOString().split('T')[0];
 
     // Fail before writing anything if the server cannot issue session tokens
     getJwtSecret();
@@ -261,11 +263,11 @@ router.post('/signup', signupLimiter, async (req, res) => {
         workspaceConfigStr
       ]);
 
-      // Create Subscription
+      // Create Subscription: Pro trial (billing_cycle 'trial', nothing paid)
       await run(`
-        INSERT INTO subscriptions (id, tenant_id, plan, status, valid_until, price)
-        VALUES (?, ?, 'Monthly', 'Active', ?, 1999)
-      `, ['sub-' + uniq, tenantId, validUntil]);
+        INSERT INTO subscriptions (id, tenant_id, plan, status, valid_until, price, billing_cycle, amount_paid, payment_method)
+        VALUES (?, ?, ?, 'Active', ?, 0, 'trial', 0, 'Trial')
+      `, ['sub-' + uniq, tenantId, TRIAL_PLAN, validUntil]);
 
       // Create Tenant Admin User (shop_admin strictly, bcrypt hashed)
       await run(`
@@ -458,9 +460,11 @@ router.get('/me', authenticate, async (req, res) => {
           ...tenant,
           plan: subscription.plan || tenant.plan,
           valid_until: subscription.valid_until || tenant.valid_until,
-          sub_status: subscription.status || tenant.sub_status
+          sub_status: subscription.status || tenant.sub_status,
+          billing_cycle: subscription.billing_cycle
         };
       }
+      if (tenant) tenant.plan_state = computePlanState(subscription, todayIST());
     }
 
     const formattedUser = user ? {

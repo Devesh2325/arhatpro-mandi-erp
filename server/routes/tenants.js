@@ -8,6 +8,7 @@ const { verifyTenantAccess } = require('../utils/tenantAccess');
 const { quotePlan } = require('../utils/plans');
 const { resetUserSecret } = require('../utils/passwords');
 const { applySubscription } = require('../utils/subscription');
+const { withPlanState, getUsage, assertUserQuota, sendPlanError } = require('../utils/planAccess');
 
 // 1. List Accessible Tenants for Current User (Strict Multi-Tenant Isolation)
 router.get('/', authenticate, async (req, res) => {
@@ -16,36 +17,36 @@ router.get('/', authenticate, async (req, res) => {
 
     if (isImpersonating && tenantId) {
       const tenant = await query(
-        `SELECT t.*, s.plan, s.valid_until, s.status as sub_status FROM tenants t LEFT JOIN subscriptions s ON t.id = s.tenant_id WHERE t.id = ?`,
+        `SELECT t.*, s.plan, s.valid_until, s.status as sub_status, s.billing_cycle FROM tenants t LEFT JOIN subscriptions s ON t.id = s.tenant_id WHERE t.id = ?`,
         [tenantId]
       );
-      return res.json(tenant);
+      return res.json(tenant.map(r => withPlanState(r)));
     }
 
     if (role === 'super_admin') {
       const all = await query(
-        `SELECT t.*, s.plan, s.valid_until, s.status as sub_status FROM tenants t LEFT JOIN subscriptions s ON t.id = s.tenant_id ORDER BY t.created_at DESC`
+        `SELECT t.*, s.plan, s.valid_until, s.status as sub_status, s.billing_cycle FROM tenants t LEFT JOIN subscriptions s ON t.id = s.tenant_id ORDER BY t.created_at DESC`
       );
-      return res.json(all);
+      return res.json(all.map(r => withPlanState(r)));
     }
 
     if (role === 'shop_admin') {
       const owned = await query(
-        `SELECT t.*, s.plan, s.valid_until, s.status as sub_status 
+        `SELECT t.*, s.plan, s.valid_until, s.status as sub_status, s.billing_cycle 
          FROM tenants t 
          LEFT JOIN subscriptions s ON t.id = s.tenant_id 
          WHERE t.owner_user_id = ? OR t.id = ?
          ORDER BY t.created_at DESC`,
         [id, tenantId]
       );
-      return res.json(owned);
+      return res.json(owned.map(r => withPlanState(r)));
     }
 
     const staffShop = await query(
-      `SELECT t.*, s.plan, s.valid_until, s.status as sub_status FROM tenants t LEFT JOIN subscriptions s ON t.id = s.tenant_id WHERE t.id = ?`,
+      `SELECT t.*, s.plan, s.valid_until, s.status as sub_status, s.billing_cycle FROM tenants t LEFT JOIN subscriptions s ON t.id = s.tenant_id WHERE t.id = ?`,
       [tenantId]
     );
-    res.json(staffShop);
+    res.json(staffShop.map(r => withPlanState(r)));
   } catch (err) {
     return sendSafeError(res, err, 'Could not fetch agencies.');
   }
@@ -58,15 +59,26 @@ router.get('/:id', authenticate, async (req, res) => {
     if (!access.allowed) return res.status(access.status).json({ error: access.error });
 
     const tenant = await queryOne(
-      `SELECT t.*, s.plan, s.valid_until, s.status as sub_status 
+      `SELECT t.*, s.plan, s.valid_until, s.status as sub_status, s.billing_cycle 
        FROM tenants t 
        LEFT JOIN subscriptions s ON t.id = s.tenant_id 
        WHERE t.id = ?`,
       [req.params.id]
     );
-    res.json(tenant);
+    res.json(withPlanState(tenant));
   } catch (err) {
     return sendSafeError(res, err, 'Could not fetch agency details.');
+  }
+});
+
+// 2b. Plan and this month's usage (gaadi entries, user logins) for the Settings usage meter
+router.get('/:id/usage', authenticate, async (req, res) => {
+  try {
+    const access = await verifyTenantAccess(req, req.params.id);
+    if (!access.allowed) return res.status(access.status).json({ error: access.error });
+    res.json(await getUsage(req.params.id));
+  } catch (err) {
+    return sendSafeError(res, err, 'Could not fetch plan usage.');
   }
 });
 
@@ -217,6 +229,9 @@ router.post('/:id/team', authenticate, async (req, res) => {
     if (existing) {
       return res.status(409).json({ error: 'User with this mobile already exists.' });
     }
+
+    // User-login limit of the agency's plan
+    try { await assertUserQuota(req, tenantId); } catch (e) { if (sendPlanError(res, e)) return; throw e; }
 
     const roleMap = {
       'Shop Admin': { code: 'shop_admin', label: 'Owner / Partner', perm: 'Full Control' },

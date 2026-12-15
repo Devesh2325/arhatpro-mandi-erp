@@ -146,9 +146,10 @@ function buildCorsOptions() {
 /**
  * Rate limiters
  */
+// Requests per IP per 15 minutes; API_RATE_LIMIT_MAX can raise it (e.g. for automated test runs)
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 500,
+  max: Math.max(1, parseInt(process.env.API_RATE_LIMIT_MAX, 10) || 500),
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'Too many requests from this IP. Please try again later.' }

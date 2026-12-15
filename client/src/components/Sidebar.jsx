@@ -21,10 +21,14 @@ export default function Sidebar({ activeTab, setActiveTab }) {
   const { t } = useLanguage();
   const tenant = currentTenant || activeTenant;
 
-  const subPlan = tenant?.plan || 'Monthly';
+  // The plan the agency is on now (Free once a trial or a paid plan's grace days are over)
+  const subPlan = tenant?.plan_state?.effectivePlan || tenant?.plan || 'Free';
   const subStatus = tenant?.sub_status || 'Active';
 
   const planStyles = {
+    Free: 'bg-slate-100 text-slate-700 border-slate-200',
+    Starter: 'bg-blue-100 text-blue-900 border-blue-200',
+    Pro: 'bg-emerald-100 text-emerald-900 border-emerald-200',
     Monthly: 'bg-blue-100 text-blue-900 border-blue-200',
     Yearly: 'bg-emerald-100 text-emerald-900 border-emerald-200',
     Enterprise: 'bg-purple-100 text-purple-900 border-purple-200'

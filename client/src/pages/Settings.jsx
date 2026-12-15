@@ -47,6 +47,7 @@ import {
   KeyRound
 } from 'lucide-react';
 import ResetPinModal from '../components/ResetPinModal';
+import PlanUsageMeter from '../components/PlanUsageMeter';
 
 export default function Settings() {
   const { currentTenant, activeTenant, applyTheme, refreshTenant, workspaceConfig, workspaceTitle, setIsOnboardingModalOpen } = useTenant();
@@ -100,6 +101,10 @@ export default function Settings() {
   const [checkoutError, setCheckoutError] = useState('');
   const [paymentConfig, setPaymentConfig] = useState(null);
   const [paymentHistory, setPaymentHistory] = useState([]);
+  const [planUsage, setPlanUsage] = useState(null);
+  // Plan the agency is on now (Free once a trial or a paid plan's grace days are over)
+  const planState = planUsage || tenant?.plan_state || null;
+  const currentPlanId = planState?.effectivePlan || 'Free';
 
   // Audit Logs State
   const [auditLogs, setAuditLogs] = useState([]);
@@ -729,6 +734,8 @@ export default function Settings() {
 
   const loadPaymentData = async () => {
     if (!tenant?.id) return;
+    // Plan usage meter (independent of the payment gateway being set up)
+    api.getTenantUsage(tenant.id).then(setPlanUsage).catch(() => setPlanUsage(null));
     try {
       const [config, history] = await Promise.all([
         api.getPaymentConfig(),
@@ -772,6 +779,7 @@ export default function Settings() {
         setMessage({ type: 'success', text: t('settings.freePlanSwitched') });
         setShowBuyPlanModal(false);
         refreshTenant();
+        loadPaymentData();
       } catch (err) {
         setCheckoutError(err.message || t('errors.subscription'));
       } finally {
@@ -2264,14 +2272,19 @@ export default function Settings() {
                 <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 mb-2">
                   <Crown className="w-3.5 h-3.5" /> {t('settings.currentActivePlan')}
                 </span>
-                <h2 className="text-2xl font-black tracking-tight flex items-center gap-2">
-                  {(tenant?.plan || tenant?.subscription_plan || 'Free').toUpperCase()} {t('settings.tier')}
-                  <span className="text-xs font-bold text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
-                    {t('settings.active2')} {tenant?.sub_status || tenant?.subscription_status || t('common.active')}
+                <h2 className="text-2xl font-black tracking-tight flex items-center gap-2 flex-wrap">
+                  {t(`plans.${currentPlanId.toLowerCase()}`).toUpperCase()} {t('settings.tier')}
+                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${
+                    ['grace', 'expired', 'trial_ended'].includes(planState?.state)
+                      ? 'text-rose-300 bg-rose-500/10 border-rose-500/30'
+                      : 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
+                  }`}>
+                    {t(`planState.${planState?.state || 'active'}`)}
+                    {planState?.validUntil && planState?.state !== 'free' ? ` · ${t('planState.validTill', { date: planState.validUntil.split('-').reverse().join('-') })}` : ''}
                   </span>
                 </h2>
                 <p className="text-slate-300 text-xs mt-1 max-w-xl">
-                  {tenant?.firm_name} {t('settings.operating')} {tenant?.plan || tenant?.subscription_plan || t('settings.free')} {t('settings.tierUpgradeUnlockUnlimitedConsignments')}
+                  {tenant?.firm_name} {t('settings.operating')} {t(`plans.${currentPlanId.toLowerCase()}`)} {t('settings.tierUpgradeUnlockUnlimitedConsignments')}
                 </p>
               </div>
 
@@ -2306,11 +2319,14 @@ export default function Settings() {
             </div>
           </div>
 
+          {/* This month's gaadi entries and user logins against the plan's limits */}
+          <PlanUsageMeter usage={planUsage} />
+
           {/* 4 Tier Plan Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {SUBSCRIPTION_PLANS.map(plan => {
-              const currentPlanName = (tenant?.plan || tenant?.subscription_plan || 'Free').toLowerCase();
-              const isCurrent = currentPlanName === plan.id.toLowerCase() || (currentPlanName === 'monthly' && plan.id.toLowerCase() === 'starter');
+              // A trial is not a bought plan: every card stays buyable during the trial
+              const isCurrent = currentPlanId === plan.id && planState?.state !== 'trial';
               const price = billingCycle === 'annual' ? plan.priceAnnual : plan.priceMonthly;
               const period = billingCycle === 'annual' ? '/year' : '/month';
 

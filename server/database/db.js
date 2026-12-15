@@ -911,9 +911,17 @@ async function initSchema() {
     await run(`CREATE INDEX IF NOT EXISTS idx_password_reset_user ON password_reset_requests(user_id, status)`);
   } catch (e) { console.error('Index warning:', e.message); }
 
+  // ---- Phase 4: plans ----
+  // Plan limits count gaadi entries per month
+  try {
+    await run(`CREATE INDEX IF NOT EXISTS idx_arrivals_tenant_created ON arrivals(tenant_id, created_at)`);
+  } catch (e) { console.error('Index warning:', e.message); }
+
       await seedInitialData();
       // Break-glass: SUPER_ADMIN_RESET_PASSWORD=true sets the super admin's password from SUPER_ADMIN_PASSWORD
       await resetSuperAdminFromEnv();
+      // One-time move of every agency onto the current plans, before plan limits apply
+      await migrateLegacyPlans();
       // Upgrade any pre-existing plaintext credentials in DB to bcrypt hashes
       await migratePlaintextPasswords();
       schemaInitialized = true;
@@ -1040,6 +1048,69 @@ async function migratePhase2Data() {
   } catch (e) {
     console.error('Phase 2 data migration warning:', e.message);
   }
+}
+
+// Days every paid agency gets from the day plan limits go live
+const PLAN_MIGRATION_DAYS = 30;
+
+// One-time move to the current plans (runs once, recorded in app_migrations).
+// Before this, no plan or end date was ever checked, so many agencies have an old plan name
+// (Monthly / Yearly, now Pro) or an end date that passed unnoticed. Each paid agency gets at
+// least PLAN_MIGRATION_DAYS from today, so nobody loses features on the day limits start.
+async function migrateLegacyPlans() {
+  await run(`CREATE TABLE IF NOT EXISTS app_migrations (id TEXT PRIMARY KEY, applied_at TEXT)`);
+  const done = await queryOne(`SELECT id FROM app_migrations WHERE id = ?`, ['plans_v2']);
+  if (done) return;
+
+  const { normalizePlan, LEGACY_PLANS, PLAN_PRICES } = require('../utils/plans');
+  const { todayIST, toDateStr } = require('../utils/dates');
+  const floor = new Date(`${todayIST()}T00:00:00Z`);
+  floor.setUTCDate(floor.getUTCDate() + PLAN_MIGRATION_DAYS);
+  const minValid = floor.toISOString().slice(0, 10);
+
+  const rows = await query(
+    `SELECT t.id AS tenant_id, s.id AS sub_id, s.plan, s.valid_until, s.billing_cycle
+     FROM tenants t LEFT JOIN subscriptions s ON s.tenant_id = t.id`
+  );
+  let changed = 0;
+  for (const r of rows) {
+    if (!r.sub_id) {
+      await run(
+        `INSERT INTO subscriptions (id, tenant_id, plan, status, valid_until, price, billing_cycle, amount_paid, payment_method)
+         VALUES (?, ?, 'Pro', 'Active', ?, ?, 'monthly', 0, 'MIGRATION')`,
+        ['SUB-MIG-' + r.tenant_id, r.tenant_id, minValid, PLAN_PRICES.Pro.monthly]
+      );
+      changed++;
+      continue;
+    }
+    const raw = String(r.plan || '').trim();
+    const known = normalizePlan(raw);
+    const plan = known || LEGACY_PLANS[raw.toLowerCase()] || 'Pro';
+    if (plan === 'Free') {
+      if (raw !== 'Free') { await run(`UPDATE subscriptions SET plan = 'Free' WHERE id = ?`, [r.sub_id]); changed++; }
+      continue;
+    }
+    const oldCycle = String(r.billing_cycle || '').toLowerCase();
+    const cycle = !known
+      ? (raw.toLowerCase() === 'yearly' ? 'annual' : 'monthly')
+      : (oldCycle === 'trial' ? 'trial' : oldCycle === 'annual' || oldCycle === 'yearly' ? 'annual' : 'monthly');
+    const current = toDateStr(r.valid_until);
+    const validUntil = !current || current < minValid ? minValid : current;
+    if (!known || plan !== raw || cycle !== oldCycle || validUntil !== current) {
+      const price = cycle === 'trial' ? 0 : PLAN_PRICES[plan][cycle];
+      await run(
+        `UPDATE subscriptions SET plan = ?, billing_cycle = ?, valid_until = ?, price = ? WHERE id = ?`,
+        [plan, cycle, validUntil, price, r.sub_id]
+      );
+      changed++;
+    }
+  }
+  try {
+    await run(`INSERT INTO app_migrations (id, applied_at) VALUES (?, ?)`, ['plans_v2', new Date().toISOString()]);
+  } catch (e) {
+    // Another server instance recorded it at the same moment: the updates above are the same
+  }
+  if (changed) console.log(`✓ Plans: ${changed} agencies moved to the current plans (at least ${PLAN_MIGRATION_DAYS} days each).`);
 }
 
 // Super admin forgot the password: set SUPER_ADMIN_RESET_PASSWORD=true (with SUPER_ADMIN_EMAIL and

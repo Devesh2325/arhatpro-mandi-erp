@@ -458,3 +458,9 @@ CREATE TABLE IF NOT EXISTS password_reset_requests (
   resolved_by TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_password_reset_user ON password_reset_requests(user_id, status);
+
+-- ---- Phase 4: plans ----
+-- The server moves old Monthly/Yearly plans to Pro (at least 30 days each) on its first start
+-- and records it in app_migrations (id 'plans_v2'); nothing to run for that here.
+-- Plan limits count gaadi entries per month
+CREATE INDEX IF NOT EXISTS idx_arrivals_tenant_created ON arrivals(tenant_id, created_at);
