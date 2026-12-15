@@ -100,6 +100,15 @@ router.put('/:id', authenticate, async (req, res) => {
       rates[field] = field === 'credit_days' ? Math.round(value) : value;
     }
 
+    // Who pays the APMC market fee: 'farmer' (deducted on the Kisan Patti) or 'buyer' (added to the buyer bill)
+    let marketFeePayer;
+    if (req.body.market_fee_payer !== undefined && req.body.market_fee_payer !== null && req.body.market_fee_payer !== '') {
+      if (!['farmer', 'buyer'].includes(req.body.market_fee_payer)) {
+        return res.status(400).json({ error: 'Invalid value for market_fee_payer.', code: 'INVALID_RATE', field: 'market_fee_payer' });
+      }
+      marketFeePayer = req.body.market_fee_payer;
+    }
+
     // Validate safe logo URL if supplied
     const safeLogoUrl = logo_url !== undefined ? sanitizeSafeUrl(logo_url) : undefined;
 
@@ -134,6 +143,7 @@ router.put('/:id', authenticate, async (req, res) => {
         loading_palledari_per_unit = COALESCE(?, loading_palledari_per_unit),
         interest_rate_annual = COALESCE(?, interest_rate_annual),
         credit_days = COALESCE(?, credit_days),
+        market_fee_payer = COALESCE(?, market_fee_payer),
         bill_format = COALESCE(?, bill_format),
         bill_disclaimer = COALESCE(?, bill_disclaimer),
         logo_icon = COALESCE(?, logo_icon),
@@ -147,7 +157,7 @@ router.put('/:id', authenticate, async (req, res) => {
       firm_name, hindi_name, tagline, proprietor, shop_no, mandi_name, apmc_license_no,
       gstin, phone, bank_name, account_no, ifsc, upi_id, rates.standard_commission,
       rates.palledari_rate_per_box, rates.buyer_dami_pct, rates.market_fee_pct, rates.rdf_pct,
-      rates.loading_palledari_per_unit, rates.interest_rate_annual, rates.credit_days,
+      rates.loading_palledari_per_unit, rates.interest_rate_annual, rates.credit_days, marketFeePayer,
       bill_format, bill_disclaimer, logo_icon, safeLogoUrl, theme_color,
       targetWorkspaceConfig, targetBusinessType, onboarding_completed,
       tId

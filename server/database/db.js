@@ -18,8 +18,9 @@ function initSqlite() {
   try {
     const sqlite3 = require('sqlite3').verbose();
     // On Vercel / Lambda, /var/task is read-only; only /tmp is writable
+    // SQLITE_PATH lets tests and local tools point at a copy of the database
     const dbDir = process.env.VERCEL ? '/tmp' : __dirname;
-    const dbPath = path.resolve(dbDir, 'mandi.sqlite');
+    const dbPath = process.env.SQLITE_PATH ? path.resolve(process.env.SQLITE_PATH) : path.resolve(dbDir, 'mandi.sqlite');
     sqliteDb = new sqlite3.Database(dbPath);
     isPostgres = false;
     console.log(`📦 Connected to Local SQLite Database (${dbPath})`);
@@ -638,6 +639,101 @@ async function initSchema() {
     );
   `);
 
+  // Kisan Patti: one saved settlement per lot, with the rates actually used,
+  // so later rate changes never rewrite an old patti
+  await run(`
+    CREATE TABLE IF NOT EXISTS farmer_settlements (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL,
+      settlement_no TEXT NOT NULL,
+      lot_id TEXT NOT NULL,
+      date DATE NOT NULL,
+      farmer_name TEXT NOT NULL,
+      farmer_phone TEXT,
+      commodity TEXT,
+      variety TEXT,
+      truck_no TEXT,
+      unit TEXT,
+      model TEXT DEFAULT 'commission',
+      arrival_rate REAL DEFAULT 0,
+      total_qty INTEGER DEFAULT 0,
+      sold_qty INTEGER DEFAULT 0,
+      unsold_qty INTEGER DEFAULT 0,
+      sale_value REAL DEFAULT 0,
+      gross REAL DEFAULT 0,
+      commission_pct REAL DEFAULT 0,
+      commission REAL DEFAULT 0,
+      market_fee_pct REAL DEFAULT 0,
+      market_fee REAL DEFAULT 0,
+      unloading_rate REAL DEFAULT 0,
+      unloading REAL DEFAULT 0,
+      freight REAL DEFAULT 0,
+      other_deductions TEXT,
+      other_total REAL DEFAULT 0,
+      total_deductions REAL DEFAULT 0,
+      net_payable REAL DEFAULT 0,
+      amount_paid REAL DEFAULT 0,
+      status TEXT DEFAULT 'Pending', -- Pending, Partial, Paid, Cancelled
+      lot_closed INTEGER DEFAULT 0,
+      notes TEXT,
+      created_by TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      cancelled_at DATETIME,
+      cancelled_by TEXT,
+      cancel_reason TEXT,
+      FOREIGN KEY(tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+    );
+  `);
+
+  // Money paid to farmers: against a patti, or on account (advance / dadani) with no patti
+  await run(`
+    CREATE TABLE IF NOT EXISTS farmer_payments (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL,
+      payment_no TEXT NOT NULL,
+      settlement_id TEXT,
+      farmer_name TEXT NOT NULL,
+      date DATE NOT NULL,
+      amount REAL NOT NULL,
+      mode TEXT NOT NULL DEFAULT 'Cash', -- Cash, Bank, UPI, Cheque, Advance Adjust
+      reference TEXT,
+      narration TEXT,
+      created_by TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+    );
+  `);
+  await run(`CREATE INDEX IF NOT EXISTS idx_farmer_settlements_lot ON farmer_settlements(tenant_id, lot_id)`);
+  await run(`CREATE INDEX IF NOT EXISTS idx_farmer_settlements_farmer ON farmer_settlements(tenant_id, farmer_name)`);
+  await run(`CREATE INDEX IF NOT EXISTS idx_farmer_payments_farmer ON farmer_payments(tenant_id, farmer_name)`);
+  await run(`CREATE INDEX IF NOT EXISTS idx_farmer_payments_settlement ON farmer_payments(settlement_id)`);
+
+  // Money received from buyers: one row per receipt, so a receipt can be cancelled later
+  await run(`
+    CREATE TABLE IF NOT EXISTS buyer_receipts (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL,
+      receipt_no TEXT NOT NULL,
+      account_id TEXT NOT NULL,
+      party_id TEXT,
+      party_name TEXT NOT NULL,
+      date DATE NOT NULL,
+      amount REAL NOT NULL,
+      mode TEXT,
+      money_mode TEXT DEFAULT 'cash', -- cash, bank
+      reference TEXT,
+      narration TEXT,
+      status TEXT DEFAULT 'Active', -- Active, Cancelled
+      created_by TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      cancelled_at DATETIME,
+      cancelled_by TEXT,
+      cancel_reason TEXT,
+      FOREIGN KEY(tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+    );
+  `);
+  await run(`CREATE INDEX IF NOT EXISTS idx_buyer_receipts_account ON buyer_receipts(tenant_id, account_id)`);
+
   // Safe migrations for table extensions
   const safeAlter = async (table, columnDef) => {
     try {
@@ -666,6 +762,10 @@ async function initSchema() {
   await safeAlter('tenants', 'credit_days INTEGER DEFAULT 15');
   // Dami % actually charged on each sale (so later rate changes do not rewrite old bills)
   await safeAlter('split_sales', 'dami_pct REAL');
+  // Buyer bill breakdown posted to the buyer's account (NULL on sales saved before this was added)
+  await safeAlter('split_sales', 'dami_amount REAL');
+  await safeAlter('split_sales', 'loading_amount REAL');
+  await safeAlter('split_sales', 'bill_amount REAL');
   await safeAlter('parties', 'bank_name TEXT');
   await safeAlter('parties', 'account_no TEXT');
   await safeAlter('parties', 'ifsc TEXT');
@@ -713,6 +813,84 @@ async function initSchema() {
   await safeAlter('subscriptions', 'amount_paid REAL DEFAULT 0');
   await safeAlter('subscriptions', "payment_method TEXT DEFAULT 'UPI'");
 
+  // ---- Phase 2: dated cash & bank book, cancellation with reversal, party links ----
+  await safeAlter('tenants', 'opening_bank REAL DEFAULT 0');
+  // Every money movement: business date, cash or bank, and what it belongs to
+  await safeAlter('cash_transactions', 'date DATE');
+  await safeAlter('cash_transactions', "mode TEXT DEFAULT 'cash'");
+  await safeAlter('cash_transactions', 'ref_type TEXT');
+  await safeAlter('cash_transactions', 'ref_id TEXT');
+  await safeAlter('cash_transactions', 'party_id TEXT');
+  await safeAlter('cash_transactions', 'account_head TEXT');
+  await safeAlter('cash_transactions', 'voucher_no TEXT');
+  await safeAlter('cash_transactions', 'reversal_of TEXT');
+  await safeAlter('cash_transactions', 'reversed_by TEXT');
+  await safeAlter('cash_transactions', 'created_by TEXT');
+  // Journal lines: reversed vouchers stay visible; money_synced = its cash/bank side is already in the money book
+  await safeAlter('journal_entries', "status TEXT DEFAULT 'Active'");
+  await safeAlter('journal_entries', 'reversal_of TEXT');
+  await safeAlter('journal_entries', 'money_synced INTEGER DEFAULT 0');
+  // Cancelled sales stay on record (never deleted)
+  await safeAlter('split_sales', "status TEXT DEFAULT 'Active'");
+  await safeAlter('split_sales', 'voucher_no TEXT');
+  await safeAlter('split_sales', 'party_id TEXT');
+  await safeAlter('split_sales', 'cancelled_at DATETIME');
+  await safeAlter('split_sales', 'cancelled_by TEXT');
+  await safeAlter('split_sales', 'cancel_reason TEXT');
+  await safeAlter('arrivals', 'farmer_party_id TEXT');
+  await safeAlter('arrivals', 'driver_paid REAL DEFAULT 0');
+  await safeAlter('arrivals', 'cancelled_at DATETIME');
+  await safeAlter('arrivals', 'cancelled_by TEXT');
+  await safeAlter('arrivals', 'cancel_reason TEXT');
+  await safeAlter('sales_lots', 'farmer_party_id TEXT');
+  await safeAlter('accounts', 'party_id TEXT');
+  // Farmer payment reversals are stored as negative rows pointing at the original
+  await safeAlter('farmer_payments', 'reversal_of TEXT');
+  await safeAlter('farmer_payments', 'reversed INTEGER DEFAULT 0');
+  await migratePhase2Data();
+
+  // ---- Phase 3: weight trade, wastage, market fee payer, statements, paged lists ----
+  // Who pays the APMC market fee: 'farmer' (deducted on the Kisan Patti) or 'buyer' (added to the buyer bill)
+  await safeAlter('tenants', "market_fee_payer TEXT DEFAULT 'farmer'");
+  // A sale can be priced per unit (bag/crate) or by net weight: rate_basis 'unit' | 'kg' | 'quintal'.
+  // gross_amount always holds the sale value, whatever the basis.
+  await safeAlter('split_sales', "rate_basis TEXT DEFAULT 'unit'");
+  await safeAlter('split_sales', 'gross_weight REAL');
+  await safeAlter('split_sales', 'tare_weight REAL');
+  await safeAlter('split_sales', 'net_weight REAL');
+  // Market fee charged to the buyer on this sale (0 when the farmer pays it)
+  await safeAlter('split_sales', 'market_fee_amount REAL DEFAULT 0');
+  // Units written off a lot as wastage / shortage (kharab maal)
+  await safeAlter('sales_lots', 'wastage_qty INTEGER DEFAULT 0');
+  await safeAlter('farmer_settlements', 'wastage_qty INTEGER DEFAULT 0');
+  await run(`
+    CREATE TABLE IF NOT EXISTS lot_adjustments (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL,
+      lot_id TEXT NOT NULL,
+      date DATE NOT NULL,
+      quantity INTEGER NOT NULL,
+      type TEXT DEFAULT 'wastage', -- wastage, shortage, returned
+      reason TEXT,
+      status TEXT DEFAULT 'Active', -- Active, Cancelled
+      created_by TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      cancelled_at DATETIME,
+      cancelled_by TEXT,
+      cancel_reason TEXT,
+      FOREIGN KEY(tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+    );
+  `);
+  for (const sql of [
+    `CREATE INDEX IF NOT EXISTS idx_lot_adjustments_lot ON lot_adjustments(tenant_id, lot_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_arrivals_tenant_date ON arrivals(tenant_id, date)`,
+    `CREATE INDEX IF NOT EXISTS idx_split_sales_tenant_date ON split_sales(tenant_id, date)`,
+    `CREATE INDEX IF NOT EXISTS idx_sales_lots_tenant_status ON sales_lots(tenant_id, status)`,
+    `CREATE INDEX IF NOT EXISTS idx_buyer_receipts_party ON buyer_receipts(tenant_id, party_id)`
+  ]) {
+    try { await run(sql); } catch (e) { console.error('Index warning:', e.message); }
+  }
+
       await seedInitialData();
       // Upgrade any pre-existing plaintext credentials in DB to bcrypt hashes
       await migratePlaintextPasswords();
@@ -748,6 +926,97 @@ async function migratePlaintextPasswords() {
     }
   } catch (err) {
     console.error('Password migration check warning:', err.message);
+  }
+}
+
+// Phase 2 data upgrade. Safe to run on every start: each step only touches rows not done yet.
+async function migratePhase2Data() {
+  const { BANK_ACCOUNT, CASH_ACCOUNT } = require('../utils/accounts');
+  const { toDateStr } = require('../utils/dates');
+  const istDate = (col) => (isPostgres
+    ? `CAST((${col} AT TIME ZONE 'Asia/Kolkata') AS DATE)`
+    : `DATE(${col}, '+330 minutes')`);
+  const istToday = isPostgres ? `CAST((NOW() AT TIME ZONE 'Asia/Kolkata') AS DATE)` : `DATE('now', '+330 minutes')`;
+
+  const indexes = [
+    `CREATE INDEX IF NOT EXISTS idx_cash_tx_book ON cash_transactions(tenant_id, mode, date)`,
+    `CREATE INDEX IF NOT EXISTS idx_cash_tx_ref ON cash_transactions(tenant_id, ref_type, ref_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_journal_voucher ON journal_entries(tenant_id, voucher_no)`,
+    `CREATE INDEX IF NOT EXISTS idx_split_sales_tenant_lot ON split_sales(tenant_id, lot_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_crate_tx_tenant ON crate_transactions(tenant_id, entity_type)`,
+    `CREATE INDEX IF NOT EXISTS idx_farmer_payments_no ON farmer_payments(tenant_id, payment_no)`
+  ];
+  for (const sql of indexes) {
+    try { await run(sql); } catch (e) { console.error('Index warning:', e.message); }
+  }
+
+  try {
+    // Older cash entries had only a timestamp: their business date is the IST day they were made
+    await run(`UPDATE cash_transactions SET date = COALESCE(${istDate('created_at')}, ${istToday}) WHERE date IS NULL`);
+    await run(`UPDATE cash_transactions SET mode = 'cash' WHERE mode IS NULL OR mode = ''`);
+  } catch (e) {
+    console.error('Cash book date backfill warning:', e.message);
+  }
+
+  await run(`CREATE TABLE IF NOT EXISTS app_migrations (id TEXT PRIMARY KEY, applied_at TEXT)`);
+  const done = await queryOne(`SELECT id FROM app_migrations WHERE id = 'phase2_books'`);
+  if (done) return;
+
+  try {
+    await withTransaction(async () => {
+      // 1. Bank side of older vouchers (driver/farmer bank payments, manual bank JVs) had no bank book row
+      const bankLines = await query(`
+        SELECT id, tenant_id, voucher_no, date, debit_account, credit_account, amount, narration, created_by
+        FROM journal_entries
+        WHERE COALESCE(money_synced, 0) = 0 AND (debit_account = ? OR credit_account = ?)
+      `, [BANK_ACCOUNT, BANK_ACCOUNT]);
+      for (const jv of bankLines) {
+        const isIn = jv.debit_account === BANK_ACCOUNT;
+        const other = isIn ? jv.credit_account : jv.debit_account;
+        const jvDate = toDateStr(jv.date);
+        await run(`
+          INSERT INTO cash_transactions (id, tenant_id, type, title, amount, time, date, mode, ref_type, ref_id, voucher_no, created_by)
+          VALUES (?, ?, ?, ?, ?, '', ?, 'bank', 'jv_line', ?, ?, ?)
+        `, [`TX-MIG-${jv.id}`, jv.tenant_id, isIn ? 'JAMA' : 'KHARCH', String(jv.narration || other || jv.voucher_no).slice(0, 250),
+          parseFloat(jv.amount) || 0, jvDate || null, jv.id, jv.voucher_no, jv.created_by || null]);
+        // A bank-to-cash voucher also moved cash, which the older code already put in the cash book
+        await run(`UPDATE journal_entries SET money_synced = 1 WHERE id = ?`, [jv.id]);
+      }
+      await run(`UPDATE journal_entries SET money_synced = 1 WHERE COALESCE(money_synced, 0) = 0 AND (debit_account = ? OR credit_account = ?)`, [CASH_ACCOUNT, CASH_ACCOUNT]);
+
+      // 2. Link buyer accounts and sales to the party master (exact name; buyers first)
+      await run(`
+        UPDATE accounts SET party_id = (
+          SELECT p.id FROM parties p
+          WHERE p.tenant_id = accounts.tenant_id AND LOWER(TRIM(p.name)) = LOWER(TRIM(accounts.party_name))
+          ORDER BY CASE WHEN p.type = 'Buyer' THEN 0 ELSE 1 END, p.created_at ASC LIMIT 1
+        ) WHERE party_id IS NULL
+      `);
+      await run(`
+        UPDATE split_sales SET party_id = (
+          SELECT p.id FROM parties p
+          WHERE p.tenant_id = split_sales.tenant_id AND LOWER(TRIM(p.name)) = LOWER(TRIM(split_sales.buyer_name))
+          ORDER BY CASE WHEN p.type = 'Buyer' THEN 0 ELSE 1 END, p.created_at ASC LIMIT 1
+        ) WHERE party_id IS NULL
+      `);
+      await run(`
+        UPDATE arrivals SET farmer_party_id = (
+          SELECT p.id FROM parties p
+          WHERE p.tenant_id = arrivals.tenant_id AND LOWER(TRIM(p.name)) = LOWER(TRIM(arrivals.farmer_name))
+          ORDER BY CASE WHEN p.type = 'Farmer' THEN 0 ELSE 1 END, p.created_at ASC LIMIT 1
+        ) WHERE farmer_party_id IS NULL
+      `);
+      await run(`
+        UPDATE sales_lots SET farmer_party_id = (
+          SELECT p.id FROM parties p
+          WHERE p.tenant_id = sales_lots.tenant_id AND LOWER(TRIM(p.name)) = LOWER(TRIM(sales_lots.farmer_name))
+          ORDER BY CASE WHEN p.type = 'Farmer' THEN 0 ELSE 1 END, p.created_at ASC LIMIT 1
+        ) WHERE farmer_party_id IS NULL
+      `);
+      await run(`INSERT INTO app_migrations (id, applied_at) VALUES ('phase2_books', ?)`, [new Date().toISOString()]);
+    });
+  } catch (e) {
+    console.error('Phase 2 data migration warning:', e.message);
   }
 }
 

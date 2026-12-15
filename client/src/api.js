@@ -132,9 +132,13 @@ export const API = {
     const q = new URLSearchParams(params).toString();
     return apiRequest(`/trade/audit-logs${q ? '?' + q : ''}`);
   },
-  getArrivals: async () => {
-    const data = await apiRequest('/trade/arrivals');
-    const list = Array.isArray(data) ? data : (data?.arrivals || []);
+  // params (optional): { paged: 1, limit, offset, fromDate, toDate, q, status: 'open' | 'done' }.
+  // Without `paged` the whole list comes back as before; with it, { items, total, hasMore } and
+  // the mapped items are also on the returned array (arr.total, arr.hasMore).
+  getArrivals: async (params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v !== null && v !== undefined)).toString();
+    const data = await apiRequest(`/trade/arrivals${qs ? '?' + qs : ''}`);
+    const list = Array.isArray(data) ? data : (data?.items || data?.arrivals || []);
     const mapped = list.map(a => ({
       ...a,
       truck_no: a.truck_no,
@@ -145,7 +149,9 @@ export const API = {
       commodity_name: a.commodity,
       variety: a.variety,
       bags: a.quantity,
-      remaining_bags: a.quantity,
+      // What is left of the arrival's lot after sales and wastage
+      remaining_bags: a.lot_remaining !== undefined && a.lot_remaining !== null ? Number(a.lot_remaining) : a.quantity,
+      wastage_qty: Number(a.lot_wastage) || 0,
       arrival_rate: a.arrival_rate || 0,
       total_arrival_amount: a.total_arrival_amount || 0,
       freight_amount: a.total_freight,
@@ -161,6 +167,9 @@ export const API = {
       driver_crates_balance: a.driver_crates_balance || 0
     }));
     mapped.arrivals = mapped;
+    mapped.total = Array.isArray(data) ? mapped.length : (Number(data?.total) || mapped.length);
+    mapped.hasMore = !Array.isArray(data) && !!data?.hasMore;
+    mapped.summary = Array.isArray(data) ? null : (data?.summary || null);
     return mapped;
   },
   createArrival: async (data) => {
@@ -182,6 +191,7 @@ export const API = {
       manualLotNo: data.manual_lot_no || data.manualLotNo || data.lot_number,
       customExpenses: data.custom_expenses || data.customExpenses,
       entryDate: data.entry_date || data.entryDate || data.arrival_date || data.date,
+      farmerPartyId: data.farmer_party_id || data.farmerPartyId || null,
       inwardType: data.inward_type || data.inwardType || 'direct',
       storageLocation: data.storage_location || data.storageLocation || '',
       driverCratesIn: data.driver_crates_in || data.driverCratesIn || 0,
@@ -198,9 +208,11 @@ export const API = {
     arr.lots = arr;
     return arr;
   },
-  getSalesLots: async () => {
-    const data = await apiRequest('/trade/lots');
-    const list = Array.isArray(data) ? data : (data?.lots || []);
+  // params (optional): { status: 'live' | 'sold', paged: 1, limit, offset, fromDate, toDate, q }
+  getSalesLots: async (params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v !== null && v !== undefined)).toString();
+    const data = await apiRequest(`/trade/lots${qs ? '?' + qs : ''}`);
+    const list = Array.isArray(data) ? data : (data?.items || data?.lots || []);
     const mapped = list.map(l => ({
       ...l,
       lot_number: l.id,
@@ -216,7 +228,11 @@ export const API = {
       inward_type: l.inward_type || 'direct',
       storage_location: l.storage_location || '',
       crates_balance: l.crates_balance !== undefined ? l.crates_balance : l.remaining_quantity,
+      wastage_qty: Number(l.wastage_qty) || 0,
       splits: (l.splitSales || []).map(s => ({
+        ...s,
+        id: s.id,
+        sale_date: s.date,
         buyer_name: s.buyer_name,
         bags_sold: s.quantity,
         sale_rate: s.rate,
@@ -228,11 +244,18 @@ export const API = {
       }))
     }));
     mapped.lots = mapped;
+    mapped.total = Array.isArray(data) ? mapped.length : (Number(data?.total) || mapped.length);
+    mapped.hasMore = !Array.isArray(data) && !!data?.hasMore;
     return mapped;
   },
+  // Wastage / shortage written off a lot, and undoing it (admin, with a reason)
+  getLotAdjustments: (lotId) => apiRequest(`/trade/lots/${encodeURIComponent(lotId)}/adjustments`),
+  recordLotWastage: (lotId, data) => apiRequest(`/trade/lots/${encodeURIComponent(lotId)}/wastage`, 'POST', data),
+  cancelLotAdjustment: (id, reason) => apiRequest(`/trade/lot-adjustments/${encodeURIComponent(id)}/cancel`, 'POST', { reason }),
   splitSale: (lotId, data) => apiRequest(`/trade/lots/${lotId}/split`, 'POST', data),
   splitSaleLot: (lotId, data) => apiRequest(`/trade/lots/${lotId}/split`, 'POST', {
     buyerName: data.buyer_name || data.buyerName,
+    buyerPartyId: data.buyer_party_id || data.buyerPartyId || null,
     quantity: data.bags_sold || data.quantity,
     rate: data.sale_rate || data.rate,
     paymentMode: data.payment_terms || data.paymentMode,
@@ -241,9 +264,16 @@ export const API = {
     buyerCratesIssued: data.buyer_crates_issued || data.buyerCratesIssued || 0,
     buyerCratesReturned: data.buyer_crates_returned || data.buyerCratesReturned || 0,
     storageLocation: data.storage_location || data.storageLocation || '',
-    damiPct: data.brokerage_rate ?? data.damiPct
+    damiPct: data.brokerage_rate ?? data.damiPct,
+    // 'unit' (per bag/crate), 'kg' or 'quintal' (on net weight = gross weight - katauti)
+    rateBasis: data.rate_basis || data.rateBasis || 'unit',
+    grossWeight: data.gross_weight ?? data.grossWeight,
+    tareWeight: data.tare_weight ?? data.tareWeight
   }),
   quickTrade: (data) => apiRequest('/trade/quick-trade', 'POST', data),
+  // Cancel with reversal (admin; a reason is required)
+  cancelSale: (saleId, reason) => apiRequest(`/trade/sales/${encodeURIComponent(saleId)}/cancel`, 'POST', { reason }),
+  cancelArrival: (arrivalId, reason) => apiRequest(`/trade/arrivals/${encodeURIComponent(arrivalId)}/cancel`, 'POST', { reason }),
 
   // Ledger
   getAccounts: async () => {
@@ -265,27 +295,50 @@ export const API = {
   getCratesLedger: () => apiRequest('/ledger/crates'),
   recordCrateMovement: (data) => apiRequest('/ledger/crates/movement', 'POST', data),
   recordPayment: (data) => apiRequest('/ledger/payment', 'POST', data),
-  getCashbook: async () => {
-    const data = await apiRequest('/ledger/cashbook');
+  getReceipts: (accountId) => apiRequest(`/ledger/receipts${accountId ? '?accountId=' + encodeURIComponent(accountId) : ''}`),
+  cancelReceipt: (receiptId, reason) => apiRequest(`/ledger/receipts/${encodeURIComponent(receiptId)}/cancel`, 'POST', { reason }),
+  // params: { mode: 'cash' | 'bank', date } or { mode, fromDate, toDate }
+  getCashbook: async (params = {}) => {
+    const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+    const data = await apiRequest(`/ledger/cashbook${q ? '?' + q : ''}`);
     const txs = data?.transactions || [];
     const mapped = txs.map(t => ({
       ...t,
-      transaction_date: t.created_at || new Date().toISOString(),
+      transaction_date: t.date || t.created_at,
       entry_type: t.type === 'JAMA' ? 'cash_in' : 'cash_out',
-      account_name: t.title,
+      account_name: t.account_head || t.title,
       description: t.title,
       amount: t.amount
     }));
     return { ...data, entries: mapped };
   },
   addCashbookEntry: (data) => apiRequest('/ledger/cashbook', 'POST', data),
-  setOpeningCash: (amount) => apiRequest('/ledger/opening-cash', 'POST', { amount }),
+  setOpeningCash: (amount, mode = 'cash') => apiRequest('/ledger/opening-cash', 'POST', { amount, mode }),
   createCashEntry: (data) => apiRequest('/ledger/cashbook', 'POST', {
     type: data.entry_type === 'cash_in' ? 'JAMA' : 'KHARCH',
     title: data.description || 'Counter Cash Entry', // i18n-ignore — default ledger narration saved to the DB
-    amount: data.amount
+    amount: data.amount,
+    date: data.date,
+    mode: data.mode,
+    head: data.head
   }),
-  getJournal: () => apiRequest('/ledger/journal'),
+  recordContra: (data) => apiRequest('/ledger/contra', 'POST', data),
+  cancelCashEntry: (id, reason) => apiRequest(`/ledger/cashbook/${encodeURIComponent(id)}/cancel`, 'POST', { reason }),
+  cancelJournalVoucher: (voucherNo, reason) => apiRequest(`/ledger/journal/${encodeURIComponent(voucherNo)}/cancel`, 'POST', { reason }),
+  // params (optional): { paged: 1, limit, offset, fromDate, toDate, q } -> { items, total, totalAmount, hasMore }
+  getJournal: (params = {}) => {
+    const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v !== null && v !== undefined)).toString();
+    return apiRequest(`/ledger/journal${q ? '?' + q : ''}`);
+  },
+  // Party statements (khata) with a running balance
+  getBuyerStatement: (accountId, params = {}) => {
+    const q = new URLSearchParams(Object.entries({ accountId, ...params }).filter(([, v]) => v)).toString();
+    return apiRequest(`/ledger/statement?${q}`);
+  },
+  getFarmerStatement: (farmer, params = {}) => {
+    const q = new URLSearchParams(Object.entries({ farmer, ...params }).filter(([, v]) => v)).toString();
+    return apiRequest(`/settlements/farmers/statement?${q}`);
+  },
   postJournal: (data) => apiRequest('/ledger/journal', 'POST', data),
   createJournalEntry: (data) => {
     const dr = (data.entries || []).find(e => e.debit_amount > 0);
@@ -299,14 +352,39 @@ export const API = {
       date: data.voucher_date || data.date
     });
   },
+  // Kisan Patti (farmer settlement) & farmer payments
+  getSettlementLots: (status = 'all') => apiRequest(`/settlements/lots?status=${encodeURIComponent(status)}`),
+  getSettlementPreview: (lotId, overrides = {}) => {
+    const params = new URLSearchParams();
+    Object.entries(overrides).forEach(([k, v]) => {
+      if (v === undefined || v === null || v === '') return;
+      params.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
+    });
+    const q = params.toString();
+    return apiRequest(`/settlements/preview/${encodeURIComponent(lotId)}${q ? '?' + q : ''}`);
+  },
+  createSettlement: (data) => apiRequest('/settlements', 'POST', data),
+  getSettlements: (params = {}) => {
+    const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v !== null && v !== undefined)).toString();
+    return apiRequest(`/settlements${q ? '?' + q : ''}`);
+  },
+  getSettlement: (id) => apiRequest(`/settlements/${encodeURIComponent(id)}`),
+  cancelSettlement: (id, reason) => apiRequest(`/settlements/${encodeURIComponent(id)}/cancel`, 'POST', { reason }),
+  getFarmerBalances: () => apiRequest('/settlements/farmers'),
+  getFarmerPayments: (farmer) => apiRequest(`/settlements/payments${farmer ? '?farmer=' + encodeURIComponent(farmer) : ''}`),
+  payFarmer: (data) => apiRequest('/settlements/payments', 'POST', data),
+  cancelFarmerPayment: (paymentNo, reason) => apiRequest(`/settlements/payments/${encodeURIComponent(paymentNo)}/cancel`, 'POST', { reason }),
+
   getTrialBalance: () => apiRequest('/ledger/trial-balance'),
   getBalanceSheet: () => apiRequest('/ledger/balance-sheet'),
   getDebtorAging: async () => {
     const data = await apiRequest('/ledger/accounts');
     const list = Array.isArray(data) ? data : [];
     const debtors = list.map(a => ({
+      id: a.id,
       name: a.party_name,
       phone: a.contact,
+      overdue_days: a.overdue_days || 0,
       city: a.address,
       bucket_0_15: a.overdue_days <= 15 ? a.outstanding_udhaar : 0,
       bucket_16_30: (a.overdue_days > 15 && a.overdue_days <= 30) ? a.outstanding_udhaar : 0,

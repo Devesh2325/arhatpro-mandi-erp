@@ -10,6 +10,7 @@ import QuickTrade from './pages/QuickTrade';
 import Arrivals from './pages/Arrivals';
 import Sales from './pages/Sales';
 import BahiKhata from './pages/BahiKhata';
+import KisanPatti from './pages/KisanPatti';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 import SuperAdmin from './pages/SuperAdmin';
@@ -59,6 +60,7 @@ function MandiApp() {
         F3: 'arrivals',
         F4: 'sales',
         F6: 'reports',
+        F7: 'kisan-patti',
         F9: 'settings'
       };
       if (keyMap[e.key]) {
@@ -97,6 +99,8 @@ function MandiApp() {
         return <Sales />;
       case 'bahi-khata':
         return <BahiKhata />;
+      case 'kisan-patti':
+        return <KisanPatti />;
       case 'reports':
         return <Reports />;
       case 'settings':

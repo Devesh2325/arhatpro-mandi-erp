@@ -26,7 +26,9 @@ export function getTenantRates(tenant) {
     unloadingPalledariPerUnit: num(t.palledari_rate_per_box, DEFAULT_RATES.unloadingPalledariPerUnit),
     loadingPalledariPerUnit: num(t.loading_palledari_per_unit, DEFAULT_RATES.loadingPalledariPerUnit),
     interestAnnualPct: num(t.interest_rate_annual, DEFAULT_RATES.interestAnnualPct),
-    creditDays: Math.round(num(t.credit_days, DEFAULT_RATES.creditDays))
+    creditDays: Math.round(num(t.credit_days, DEFAULT_RATES.creditDays)),
+    // Who pays the APMC market fee: the farmer (deducted on the patti) or the buyer (added to the bill)
+    marketFeePayer: t.market_fee_payer === 'buyer' ? 'buyer' : 'farmer'
   };
 }
 

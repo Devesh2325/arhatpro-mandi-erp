@@ -9,6 +9,7 @@ import { HINDI_NAME_EXAMPLES } from '../constants/examples';
 import { PLAN_PRICES, ANNUAL_SAVING_PCT, GST_PCT, quotePlan } from '../constants/plans';
 import { openRazorpayCheckout } from '../utils/razorpay';
 import { getTenantRates } from '../utils/rates';
+import { todayIST } from '../utils/format';
 import Modal from '../components/Modal';
 
 const PRIMARY_FLOW_KEYS = {
@@ -133,6 +134,7 @@ export default function Settings() {
       standard_commission: String(r.commissionPct),
       buyer_dami_pct: String(r.damiPct),
       market_fee_pct: String(r.marketFeePct),
+      market_fee_payer: r.marketFeePayer === 'buyer' ? 'buyer' : 'farmer',
       rdf_pct: String(r.rdfPct),
       palledari_rate_per_box: String(r.unloadingPalledariPerUnit),
       loading_palledari_per_unit: String(r.loadingPalledariPerUnit),
@@ -377,7 +379,7 @@ export default function Settings() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `mandi_parties_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `mandi_parties_${todayIST()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -877,6 +879,7 @@ export default function Settings() {
         standard_commission: parseFloat(ratesForm.standard_commission),
         buyer_dami_pct: parseFloat(ratesForm.buyer_dami_pct),
         market_fee_pct: parseFloat(ratesForm.market_fee_pct),
+        market_fee_payer: ratesForm.market_fee_payer === 'buyer' ? 'buyer' : 'farmer',
         rdf_pct: parseFloat(ratesForm.rdf_pct),
         palledari_rate_per_box: parseFloat(ratesForm.palledari_rate_per_box),
         loading_palledari_per_unit: parseFloat(ratesForm.loading_palledari_per_unit),
@@ -1550,6 +1553,19 @@ export default function Settings() {
                 className="w-full p-2.5 border border-slate-300 rounded-xl font-bold font-mono"
               />
               <span className="text-[10px] text-slate-400">{t('settings.remittedMonthlyViaFormM')}</span>
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">{t('settings.marketFeePayer')}</label>
+              <select
+                value={ratesForm.market_fee_payer}
+                onChange={(e) => setRatesForm({ ...ratesForm, market_fee_payer: e.target.value })}
+                className="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white"
+              >
+                <option value="farmer">{t('settings.marketFeePayerFarmer')}</option>
+                <option value="buyer">{t('settings.marketFeePayerBuyer')}</option>
+              </select>
+              <span className="text-[10px] text-slate-400">{t('settings.marketFeePayerHint')}</span>
             </div>
 
             <div>

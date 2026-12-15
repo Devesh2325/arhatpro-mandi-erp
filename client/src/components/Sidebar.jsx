@@ -7,8 +7,9 @@ import {
   Zap, 
   Truck, 
   Tag, 
-  BookOpen, 
-  FileText, 
+  BookOpen,
+  ClipboardCheck,
+  FileText,
   Settings, 
   ShieldAlert, 
   LogOut 
@@ -35,6 +36,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
     { id: 'arrivals', label: t('common.arrivals'), icon: Truck, shortcut: 'F3' },
     { id: 'sales', label: t('common.sales'), icon: Tag, shortcut: 'F4' },
     { id: 'bahi-khata', label: t('common.bahi_khata'), icon: BookOpen, shortcut: 'F5' },
+    { id: 'kisan-patti', label: t('common.kisan_patti'), icon: ClipboardCheck, shortcut: 'F7' },
     { id: 'reports', label: t('common.reports'), icon: FileText, shortcut: 'F6' },
     { id: 'settings', label: t('common.settings'), icon: Settings, shortcut: 'F9' }
   ];
