@@ -36,7 +36,10 @@ export async function apiRequest(endpoint, method = 'GET', body = null) {
 
   if (!res.ok) {
     const errorMsg = data.error || (rawText && rawText.length < 200 ? rawText : `HTTP ${res.status}: ${res.statusText || 'Server Error'}`);
-    throw new Error(errorMsg);
+    const err = new Error(errorMsg);
+    err.status = res.status; // lets callers tell "signed out" (401/403) from "server busy" (5xx)
+    if (data.code) err.code = data.code;
+    throw err;
   }
 
   return data;

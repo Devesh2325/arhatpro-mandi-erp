@@ -49,7 +49,7 @@ const PLAN_STYLES = {
 };
 
 function MandiApp() {
-  const { user, isAuthenticated, loading, logout, isImpersonating } = useAuth();
+  const { user, isAuthenticated, loading, logout, isImpersonating, sessionError, retrySession } = useAuth();
   const { currentTenant, activeTenant, workspaceConfig, workspaceTitle, isOnboardingModalOpen, setIsOnboardingModalOpen } = useTenant();
   const { language, setLanguage, t } = useLanguage();
   const tenant = currentTenant || activeTenant;
@@ -103,6 +103,34 @@ function MandiApp() {
         <div className="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-4" />
         <div className="text-base font-bold tracking-wider uppercase">{t('app.loadingArhatproMandiErp')}</div>
         <div className="text-xs text-emerald-400 mt-1">{t('app.connectingRelationalSqlDatabaseExpress')}</div>
+      </div>
+    );
+  }
+
+  // Signed in before, but the server could not be reached to check it: keep the sign-in and offer a retry
+  if (!isAuthenticated && sessionError) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4 text-white">
+        <div className="max-w-sm w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-4">
+          <div className="text-base font-black">{t('app.sessionCheckFailed')}</div>
+          <p className="text-sm text-slate-400">{t('app.sessionCheckHelp')}</p>
+          <div className="flex gap-2 justify-center">
+            <button
+              type="button"
+              onClick={retrySession}
+              className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-black cursor-pointer"
+            >
+              {t('app.tryAgain')}
+            </button>
+            <button
+              type="button"
+              onClick={logout}
+              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-bold cursor-pointer"
+            >
+              {t('app.logout')}
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
