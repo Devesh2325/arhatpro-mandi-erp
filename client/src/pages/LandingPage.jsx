@@ -5,6 +5,7 @@ import AuthModal from './AuthModal';
 import { api } from '../api';
 import { sanitizeText, isValidPhone } from '../utils/sanitize';
 import { SITE_CONTACT, whatsappLink } from '../config/site';
+import { useSite } from '../context/SiteContext';
 import { PLAN_PRICES, TRIAL_DAYS, formatRupees } from '../constants/plans';
 import {
   Sparkles,
@@ -41,6 +42,16 @@ const SAMPLE_MARGIN_PCT = (SAMPLE_MARGIN / SAMPLE_GROSS * 100).toFixed(1);
 
 export default function LandingPage() {
   const { language, setLanguage, t } = useLanguage();
+  // Sections, text, contact details and prices the super admin set (re-renders when they load)
+  const { isSectionOn, blogCount } = useSite();
+  const showBlog = blogCount > 0 && isSectionOn('blog');
+  const navLinks = [
+    ['solutions', 'landing.mandiModels', '#solutions'],
+    ['features', 'landing.features', '#features'],
+    ['pricing', 'landing.pricing', '#pricing'],
+    ['blog', 'landing.blog', '/blog'],
+    ['contact', 'landing.contactUs', '#contact']
+  ].filter(([id]) => (id === 'blog' ? showBlog : isSectionOn(id)));
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState('login');
@@ -52,6 +63,7 @@ export default function LandingPage() {
     name: '',
     phone: '',
     mandiName: '',
+    email: '',
     businessType: 'banana_store',
     message: ''
   });
@@ -80,17 +92,23 @@ export default function LandingPage() {
       setContactError(t('landing.pleaseEnterValidMobileNumber'));
       return;
     }
+    const cleanEmail = sanitizeText(contactForm.email, 254).trim();
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      setContactError(t('landing.pleaseEnterValidEmail'));
+      return;
+    }
     setContactSending(true);
     try {
       await api.submitDemoRequest({
         name: cleanName,
         phone: cleanPhone,
+        email: cleanEmail,
         mandiName: sanitizeText(contactForm.mandiName, 120),
         businessType: contactForm.businessType,
         message: sanitizeText(contactForm.message, 500),
         language
       });
-      setContactForm({ name: '', phone: '', mandiName: '', businessType: contactForm.businessType, message: '' });
+      setContactForm({ name: '', phone: '', mandiName: '', email: '', businessType: contactForm.businessType, message: '' });
       setContactSubmitted(true);
     } catch {
       setContactError(t('errors.demoRequest'));
@@ -125,18 +143,11 @@ export default function LandingPage() {
 
           {/* Desktop Nav Links */}
           <nav className="hidden lg:flex items-center gap-8 text-sm font-bold text-slate-300">
-            <a href="#solutions" className="hover:text-emerald-400 transition-colors">
-              {t('landing.mandiModels')}
-            </a>
-            <a href="#features" className="hover:text-emerald-400 transition-colors">
-              {t('landing.features')}
-            </a>
-            <a href="#pricing" className="hover:text-emerald-400 transition-colors">
-              {t('landing.pricing')}
-            </a>
-            <a href="#contact" className="hover:text-emerald-400 transition-colors">
-              {t('landing.contactUs')}
-            </a>
+            {navLinks.map(([id, label, href]) => (
+              <a key={id} href={href} className="hover:text-emerald-400 transition-colors">
+                {t(label)}
+              </a>
+            ))}
           </nav>
 
           {/* Right Header Actions */}
@@ -206,34 +217,16 @@ export default function LandingPage() {
         {/* Mobile Slide-down Drawer */}
         {mobileMenuOpen && (
           <div className="lg:hidden border-t border-slate-800 bg-slate-900/95 p-4 space-y-3 animate-fade-in text-sm font-bold">
-            <a 
-              href="#solutions" 
-              onClick={() => setMobileMenuOpen(false)}
-              className="block p-2 hover:text-emerald-400"
-            >
-              {t('landing.mandiModels')}
-            </a>
-            <a 
-              href="#features" 
-              onClick={() => setMobileMenuOpen(false)}
-              className="block p-2 hover:text-emerald-400"
-            >
-              {t('landing.features')}
-            </a>
-            <a 
-              href="#pricing" 
-              onClick={() => setMobileMenuOpen(false)}
-              className="block p-2 hover:text-emerald-400"
-            >
-              {t('landing.pricing')}
-            </a>
-            <a 
-              href="#contact" 
-              onClick={() => setMobileMenuOpen(false)}
-              className="block p-2 hover:text-emerald-400"
-            >
-              {t('landing.contactUs')}
-            </a>
+            {navLinks.map(([id, label, href]) => (
+              <a
+                key={id}
+                href={href}
+                onClick={() => setMobileMenuOpen(false)}
+                className="block p-2 hover:text-emerald-400"
+              >
+                {t(label)}
+              </a>
+            ))}
 
             <div className="pt-3 border-t border-slate-800 flex flex-col gap-2">
               <button
@@ -258,6 +251,7 @@ export default function LandingPage() {
       {/* ──────────────────────────────────────────────────────────────────────────
           2. HERO SECTION
       ────────────────────────────────────────────────────────────────────────── */}
+      {isSectionOn('hero') && (
       <section className="relative overflow-hidden pt-12 pb-20 lg:pt-20 lg:pb-28 bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950">
         
         {/* Glow backdrop shapes */}
@@ -455,11 +449,13 @@ export default function LandingPage() {
 
         </div>
       </section>
+      )}
 
 
       {/* ──────────────────────────────────────────────────────────────────────────
           3. TAILORED MANDI SOLUTIONS (THE 5 CORE MODELS)
       ────────────────────────────────────────────────────────────────────────── */}
+      {isSectionOn('solutions') && (
       <section id="solutions" className="py-20 bg-slate-950 border-t border-slate-800 relative">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
@@ -680,11 +676,13 @@ export default function LandingPage() {
 
         </div>
       </section>
+      )}
 
 
       {/* ──────────────────────────────────────────────────────────────────────────
           4. CORE HIGHLIGHTED FEATURES
       ────────────────────────────────────────────────────────────────────────── */}
+      {isSectionOn('features') && (
       <section id="features" className="py-20 bg-slate-900 border-t border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
@@ -772,11 +770,13 @@ export default function LandingPage() {
 
         </div>
       </section>
+      )}
 
 
       {/* ──────────────────────────────────────────────────────────────────────────
           5. PRICING PLANS
       ────────────────────────────────────────────────────────────────────────── */}
+      {isSectionOn('pricing') && (
       <section id="pricing" className="py-20 bg-slate-900 border-t border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
@@ -926,11 +926,13 @@ export default function LandingPage() {
 
         </div>
       </section>
+      )}
 
 
       {/* ──────────────────────────────────────────────────────────────────────────
           7. CONTACT & SUPPORT SECTION
       ────────────────────────────────────────────────────────────────────────── */}
+      {isSectionOn('contact') && (
       <section id="contact" className="py-20 bg-slate-950 border-t border-slate-800 relative">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
@@ -1053,6 +1055,18 @@ export default function LandingPage() {
                   </div>
 
                   <div>
+                    <label className="block text-slate-300 font-bold mb-1">{t('landing.emailOptional')}</label>
+                    <input
+                      type="email"
+                      autoComplete="email"
+                      placeholder={t('landing.emailPlaceholder')}
+                      value={contactForm.email}
+                      onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
+                      className="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+
+                  <div>
                     <label className="block text-slate-300 font-bold mb-1">{t('landing.businessModel')}</label>
                     <select
                       value={contactForm.businessType}
@@ -1099,6 +1113,7 @@ export default function LandingPage() {
 
         </div>
       </section>
+      )}
 
 
       {/* ──────────────────────────────────────────────────────────────────────────
@@ -1122,35 +1137,40 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <div>
-              <h4 className="font-bold text-white mb-3 text-xs uppercase tracking-wider">{t('landing.mandiModels')}</h4>
-              <ul className="space-y-2 text-[11px]">
-                <li><a href="#solutions" className="hover:text-white">{t('landing.bananaStoreRipeningChamber')}</a></li>
-                <li><a href="#solutions" className="hover:text-white">{t('landing.potatoAppleColdStorage2')}</a></li>
-                <li><a href="#solutions" className="hover:text-white">{t('landing.grainAnajMandiAgency')}</a></li>
-                <li><a href="#solutions" className="hover:text-white">{t('landing.fruitVegetableApmcMandi')}</a></li>
-                <li><a href="#solutions" className="hover:text-white">{t('landing.generalWholesaleTrading2')}</a></li>
-              </ul>
-            </div>
+            {isSectionOn('solutions') && (
+              <div>
+                <h4 className="font-bold text-white mb-3 text-xs uppercase tracking-wider">{t('landing.mandiModels')}</h4>
+                <ul className="space-y-2 text-[11px]">
+                  <li><a href="#solutions" className="hover:text-white">{t('landing.bananaStoreRipeningChamber')}</a></li>
+                  <li><a href="#solutions" className="hover:text-white">{t('landing.potatoAppleColdStorage2')}</a></li>
+                  <li><a href="#solutions" className="hover:text-white">{t('landing.grainAnajMandiAgency')}</a></li>
+                  <li><a href="#solutions" className="hover:text-white">{t('landing.fruitVegetableApmcMandi')}</a></li>
+                  <li><a href="#solutions" className="hover:text-white">{t('landing.generalWholesaleTrading2')}</a></li>
+                </ul>
+              </div>
+            )}
 
-            <div>
-              <h4 className="font-bold text-white mb-3 text-xs uppercase tracking-wider">{t('landing.coreFeatures')}</h4>
-              <ul className="space-y-2 text-[11px]">
-                <li><a href="#features" className="hover:text-white">{t('landing.n1MinuteQuickTrade')}</a></li>
-                <li><a href="#features" className="hover:text-white">{t('landing.plasticCrateCirculation')}</a></li>
-                <li><a href="#features" className="hover:text-white">{t('landing.driverFreightHeadLedger')}</a></li>
-                <li><a href="#features" className="hover:text-white">{t('landing.doubleEntryRokadBahiKhata')}</a></li>
-                <li><a href="#features" className="hover:text-white">{t('landing.shiftWiseAuditLogs')}</a></li>
-              </ul>
-            </div>
+            {isSectionOn('features') && (
+              <div>
+                <h4 className="font-bold text-white mb-3 text-xs uppercase tracking-wider">{t('landing.coreFeatures')}</h4>
+                <ul className="space-y-2 text-[11px]">
+                  <li><a href="#features" className="hover:text-white">{t('landing.n1MinuteQuickTrade')}</a></li>
+                  <li><a href="#features" className="hover:text-white">{t('landing.plasticCrateCirculation')}</a></li>
+                  <li><a href="#features" className="hover:text-white">{t('landing.driverFreightHeadLedger')}</a></li>
+                  <li><a href="#features" className="hover:text-white">{t('landing.doubleEntryRokadBahiKhata')}</a></li>
+                  <li><a href="#features" className="hover:text-white">{t('landing.shiftWiseAuditLogs')}</a></li>
+                </ul>
+              </div>
+            )}
 
             <div>
               <h4 className="font-bold text-white mb-3 text-xs uppercase tracking-wider">{t('landing.quickLinks')}</h4>
               <ul className="space-y-2 text-[11px]">
                 <li><button onClick={() => openAuth('login')} className="hover:text-white text-left cursor-pointer">🔐 {t('landing.merchantLogin')}</button></li>
                 <li><button onClick={() => openAuth('signup')} className="hover:text-white text-left cursor-pointer">🚀 {t('landing.createFreeAccount')}</button></li>
-                <li><a href="#pricing" className="hover:text-white">💰 {t('landing.subscriptionPlans')}</a></li>
-                <li><a href="#contact" className="hover:text-white">📞 {t('landing.helpSupport')}</a></li>
+                {isSectionOn('pricing') && <li><a href="#pricing" className="hover:text-white">💰 {t('landing.subscriptionPlans')}</a></li>}
+                {isSectionOn('contact') && <li><a href="#contact" className="hover:text-white">📞 {t('landing.helpSupport')}</a></li>}
+                {showBlog && <li><a href="/blog" className="hover:text-white">📰 {t('landing.blog')}</a></li>}
               </ul>
             </div>
 
@@ -1176,7 +1196,7 @@ export default function LandingPage() {
       {/* ──────────────────────────────────────────────────────────────────────────
           9. FLOATING WHATSAPP / CONTACT ACTION BUTTON
       ────────────────────────────────────────────────────────────────────────── */}
-      {helpdeskLink && (
+      {helpdeskLink && isSectionOn('whatsappButton') && (
         <a
           href={helpdeskLink}
           target="_blank"

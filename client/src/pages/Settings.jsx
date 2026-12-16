@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { unitLabel } from '../i18n/units';
 import { HINDI_NAME_EXAMPLES } from '../constants/examples';
-import { PLAN_PRICES, ANNUAL_SAVING_PCT, GST_PCT, quotePlan } from '../constants/plans';
+import { PLAN_PRICES, annualSavingPct, GST_PCT, quotePlan } from '../constants/plans';
 import { openRazorpayCheckout } from '../utils/razorpay';
 import { getTenantRates } from '../utils/rates';
 import { todayIST } from '../utils/format';
@@ -2312,7 +2312,7 @@ export default function Settings() {
                 >
                   {t('settings.annual')}
                   <span className="bg-amber-400 text-slate-900 text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase">
-                    {t('settings.savePct', { pct: ANNUAL_SAVING_PCT })}
+                    {t('settings.savePct', { pct: annualSavingPct() })}
                   </span>
                 </button>
               </div>
@@ -4103,7 +4103,7 @@ export default function Settings() {
                         billingCycle === 'annual' ? 'bg-emerald-600 text-white' : 'text-slate-600'
                       }`}
                   >
-                    {t('settings.annualSavePct', { pct: ANNUAL_SAVING_PCT })}
+                    {t('settings.annualSavePct', { pct: annualSavingPct() })}
                   </button>
                 </div>
               </div>

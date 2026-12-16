@@ -449,10 +449,38 @@ export const API = {
     return { requests: Array.isArray(data) ? data : [] };
   },
   getRequests: () => apiRequest('/admin/requests'),
-  getAdminLeads: async () => {
-    const data = await apiRequest('/admin/leads');
+  getAdminLeads: async (filters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.status) params.set('status', filters.status);
+    if (filters.q) params.set('q', filters.q);
+    const qs = params.toString();
+    const data = await apiRequest(`/admin/leads${qs ? `?${qs}` : ''}`);
     return Array.isArray(data) ? data : [];
   },
+  // Website enquiries: full history, email replies, notes
+  getAdminLead: (id) => apiRequest(`/admin/leads/${encodeURIComponent(id)}`),
+  updateLead: (id, data) => apiRequest(`/admin/leads/${encodeURIComponent(id)}`, 'PUT', data),
+  replyToLead: (id, subject, body) => apiRequest(`/admin/leads/${encodeURIComponent(id)}/reply`, 'POST', { subject, body }),
+  addLeadNote: (id, body) => apiRequest(`/admin/leads/${encodeURIComponent(id)}/notes`, 'POST', { body }),
+  deleteLead: (id) => apiRequest(`/admin/leads/${encodeURIComponent(id)}`, 'DELETE'),
+  getEmailStatus: () => apiRequest('/admin/email-status'),
+  // Website settings: public read, super admin edit
+  getSite: () => apiRequest('/site'),
+  getAdminSite: () => apiRequest('/admin/site'),
+  saveSiteSetting: (key, value) => apiRequest(`/admin/site/${encodeURIComponent(key)}`, 'PUT', { value }),
+  resetSiteSetting: (key) => apiRequest(`/admin/site/${encodeURIComponent(key)}`, 'DELETE'),
+  // Blog: public read, super admin write. A post: { title, slug, excerpt, postBody, coverImage, language, status, seoTitle, seoDescription }
+  getBlogPosts: ({ limit = 12, offset = 0 } = {}) => apiRequest(`/blog?limit=${limit}&offset=${offset}`),
+  getBlogPost: (slug) => apiRequest(`/blog/${encodeURIComponent(slug)}`),
+  getAdminPosts: () => apiRequest('/admin/blog'),
+  getAdminPost: (id) => apiRequest(`/admin/blog/${encodeURIComponent(id)}`),
+  createPost: (post) => apiRequest('/admin/blog', 'POST', post),
+  updatePost: (id, post) => apiRequest(`/admin/blog/${encodeURIComponent(id)}`, 'PUT', post),
+  deletePost: (id) => apiRequest(`/admin/blog/${encodeURIComponent(id)}`, 'DELETE'),
+  // Plan expiry follow-ups
+  getFollowups: () => apiRequest('/admin/followups'),
+  getFollowupNotes: (tenantId) => apiRequest(`/admin/followups/${encodeURIComponent(tenantId)}/notes`),
+  addFollowupNote: (tenantId, note) => apiRequest(`/admin/followups/${encodeURIComponent(tenantId)}`, 'POST', { note }),
   // Super admin: users & passwords
   getAdminUsers: (q = '') => apiRequest(`/admin/users${q ? `?q=${encodeURIComponent(q)}` : ''}`),
   adminResetPassword: (userId, data = {}) => apiRequest(`/admin/users/${encodeURIComponent(userId)}/reset-password`, 'POST', data),
@@ -465,7 +493,7 @@ export const API = {
     if (status === 'approved') {
       return apiRequest(`/admin/requests/${id}/approve`, 'POST');
     }
-    return Promise.resolve({ status });
+    return apiRequest(`/admin/requests/${encodeURIComponent(id)}/reject`, 'POST');
   }
 };
 
