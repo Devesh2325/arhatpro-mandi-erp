@@ -1272,7 +1272,7 @@ export default function Settings() {
                             ? 'bg-slate-900 text-white ring-2 ring-slate-900/30 shadow-xs'
                             : 'bg-white border border-slate-200 hover:bg-slate-100'
                         }`}
-                        title={`Select ${emoji}`}
+                        title={t('settings.selectIcon', { icon: emoji })}
                       >
                         {emoji}
                       </button>
@@ -3733,7 +3733,7 @@ export default function Settings() {
                 <input
                   type="number"
                   step="0.01"
-                  placeholder="e.g. 1200"
+                  placeholder={t('common.example', { value: '1200' })}
                   value={varietyForm.defaultRate}
                   onChange={(e) => setVarietyForm({ ...varietyForm, defaultRate: e.target.value })}
                   className="w-full p-2 border border-slate-300 rounded-xl font-mono"
@@ -3919,7 +3919,7 @@ export default function Settings() {
                 type="number"
                 step="0.01"
                 required
-                placeholder={expenseForm.type === 'percentage' ? 'e.g. 1.5' : 'e.g. 10'}
+                placeholder={t('common.example', { value: expenseForm.type === 'percentage' ? '1.5' : '10' })}
                 value={expenseForm.defaultAmount}
                 onChange={(e) => setExpenseForm({ ...expenseForm, defaultAmount: e.target.value })}
                 className="w-full p-2 border border-slate-300 rounded-xl font-mono font-bold"

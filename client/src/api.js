@@ -1,4 +1,5 @@
 import { CASH_ACCOUNT } from './constants/accounts';
+import { translateServerText } from './utils/serverText';
 
 const BASE_URL = '/api';
 
@@ -36,12 +37,16 @@ export async function apiRequest(endpoint, method = 'GET', body = null) {
 
   if (!res.ok) {
     const errorMsg = data.error || (rawText && rawText.length < 200 ? rawText : `HTTP ${res.status}: ${res.statusText || 'Server Error'}`);
-    const err = new Error(errorMsg);
+    // The server answers in English: show its message in the user's language
+    const err = new Error(translateServerText(errorMsg));
     err.status = res.status; // lets callers tell "signed out" (401/403) from "server busy" (5xx)
     if (data.code) err.code = data.code;
     throw err;
   }
 
+  if (data && !Array.isArray(data) && typeof data.message === 'string') {
+    data.message = translateServerText(data.message);
+  }
   return data;
 }
 

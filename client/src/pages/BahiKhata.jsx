@@ -2844,7 +2844,7 @@ export default function BahiKhata() {
               <input
                 type="text"
                 required
-                placeholder={crateForm.entityType === 'driver' ? "e.g. Gurmel Singh" : "e.g. Azad Fruits or Ramesh Grower"}
+                placeholder={crateForm.entityType === 'driver' ? t('bahiKhata.crateDriverExample') : t('bahiKhata.cratePartyExample')}
                 value={crateForm.entityName}
                 onChange={(e) => setCrateForm({ ...crateForm, entityName: e.target.value })}
                 className="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold focus:ring-2 focus:ring-amber-500 outline-none"
@@ -2896,7 +2896,7 @@ export default function BahiKhata() {
                   type="number"
                   required
                   min="1"
-                  placeholder="e.g. 50"
+                  placeholder={t('common.example', { value: '50' })}
                   value={crateForm.cratesCount}
                   onChange={(e) => setCrateForm({ ...crateForm, cratesCount: e.target.value })}
                   className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono font-black text-amber-900 focus:ring-2 focus:ring-amber-500 outline-none text-base"

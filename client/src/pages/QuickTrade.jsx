@@ -613,7 +613,7 @@ export default function QuickTrade() {
                     </label>
                     <input
                       type="number"
-                      placeholder="e.g. 300"
+                      placeholder={t('common.example', { value: '300' })}
                       value={driverCratesIn}
                       onChange={(e) => setDriverCratesIn(e.target.value)}
                       className="w-full p-1.5 border border-slate-300 rounded-lg font-mono font-bold focus:ring-1 focus:ring-amber-500 outline-none bg-white text-xs"
@@ -625,7 +625,7 @@ export default function QuickTrade() {
                     </label>
                     <input
                       type="number"
-                      placeholder="e.g. 50"
+                      placeholder={t('common.example', { value: '50' })}
                       value={driverCratesOut}
                       onChange={(e) => setDriverCratesOut(e.target.value)}
                       className="w-full p-1.5 border border-slate-300 rounded-lg font-mono font-bold focus:ring-1 focus:ring-amber-500 outline-none bg-white text-emerald-800 text-xs"
@@ -673,7 +673,7 @@ export default function QuickTrade() {
                   type="text"
                   value={farmerPhone}
                   onChange={(e) => setFarmerPhone(e.target.value)}
-                  placeholder="e.g. 98160 44321"
+                  placeholder={t('common.example', { value: '98160 44321' })}
                   className="w-full p-2 border border-slate-300 rounded-xl font-mono focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none bg-white"
                 />
               </div>
@@ -700,7 +700,7 @@ export default function QuickTrade() {
                     type="text"
                     value={agentPhone}
                     onChange={(e) => setAgentPhone(e.target.value)}
-                    placeholder="e.g. 98765..."
+                    placeholder={t('common.example', { value: '98765...' })}
                     className="w-full p-2 border border-slate-300 rounded-xl font-mono focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none bg-white"
                   />
                 </div>
@@ -758,7 +758,7 @@ export default function QuickTrade() {
                   </label>
                   <input
                     type="number"
-                    placeholder="e.g. 300"
+                    placeholder={t('common.example', { value: '300' })}
                     value={farmerCratesIn}
                     onChange={(e) => setFarmerCratesIn(e.target.value)}
                     className="w-full p-1.5 border border-slate-300 rounded-lg font-mono font-bold focus:ring-1 focus:ring-emerald-500 outline-none bg-white text-xs"
@@ -770,7 +770,7 @@ export default function QuickTrade() {
                   </label>
                   <input
                     type="number"
-                    placeholder="e.g. 50"
+                    placeholder={t('common.example', { value: '50' })}
                     value={farmerCratesReturned}
                     onChange={(e) => setFarmerCratesReturned(e.target.value)}
                     className="w-full p-1.5 border border-slate-300 rounded-lg font-mono font-bold focus:ring-1 focus:ring-emerald-500 outline-none bg-white text-emerald-800 text-xs"
@@ -1094,7 +1094,7 @@ export default function QuickTrade() {
                       <input
                         type="text"
                         value={row.buyerContact}
-                        placeholder="e.g. 98110 55432"
+                        placeholder={t('common.example', { value: '98110 55432' })}
                         onChange={(e) => {
                           const updated = [...buyerRows];
                           updated[idx].buyerContact = e.target.value;
