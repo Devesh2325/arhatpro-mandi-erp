@@ -37,7 +37,8 @@ router.get('/blog/:id', async (req, res) => {
   }
 });
 
-// Body: { title, slug?, excerpt, postBody, coverImage, language, status, seoTitle, seoDescription }
+// Body: { title, slug?, excerpt, postBody, coverImage, language, status, seoTitle, seoDescription, publishAt? }
+// status 'published' with a future publishAt = scheduled: hidden until then, then live by itself
 router.post('/blog', async (req, res) => {
   try {
     const p = await cleanPost(req.body || {});
@@ -48,7 +49,7 @@ router.post('/blog', async (req, res) => {
       [id, p.slug, p.title, p.excerpt, p.body, p.cover_image, p.language, p.status, p.seo_title, p.seo_description,
         actorName(req), p.published_at, p.updated_at, p.updated_at]
     );
-    res.status(201).json({ ok: true, id, slug: p.slug, status: p.status });
+    res.status(201).json({ ok: true, id, slug: p.slug, status: p.status, published_at: p.published_at });
   } catch (err) {
     if (err instanceof PostError) return sendPostError(res, err);
     return sendSafeError(res, err, 'Could not save the post.');
@@ -67,7 +68,7 @@ router.put('/blog/:id', async (req, res) => {
       [p.slug, p.title, p.excerpt, p.body, p.cover_image, p.language, p.status, p.seo_title, p.seo_description,
         p.published_at, p.updated_at, existing.id]
     );
-    res.json({ ok: true, id: existing.id, slug: p.slug, status: p.status });
+    res.json({ ok: true, id: existing.id, slug: p.slug, status: p.status, published_at: p.published_at });
   } catch (err) {
     if (err instanceof PostError) return sendPostError(res, err);
     return sendSafeError(res, err, 'Could not save the post.');

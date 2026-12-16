@@ -133,6 +133,50 @@ await test('Unpublishing hides it again but keeps the first publish date', async
   assert(after.body.published_at === before.body.published_at && after.body.body === 'Updated', 'publish date / body');
 });
 
+const daysFromNow = (d) => new Date(Date.now() + d * 86400000).toISOString();
+
+await test('A scheduled post stays hidden until its time; "publish now" makes it live', async () => {
+  const site0 = (await api('GET', '/site')).body.blogCount;
+  const at = daysFromNow(2);
+  const r = await adm('POST', '/admin/blog', { title: `Scheduled ${tag}`, postBody: 'Tomorrow morning', status: 'published', publishAt: at });
+  assert(r.status === 201 && r.body.status === 'published' && r.body.published_at === at, `schedule ${r.status} ${JSON.stringify(r.body)}`);
+  created.push(r.body.id);
+  assert((await api('GET', `/blog/${r.body.slug}`)).status === 404, 'scheduled post is public');
+  const list = await api('GET', '/blog?limit=50');
+  assert(!list.body.posts.some(p => p.slug === r.body.slug), 'scheduled post in the public list');
+  assert((await api('GET', '/site')).body.blogCount === site0, 'scheduled post counted');
+  const saved = await adm('GET', `/admin/blog/${r.body.id}`);
+  assert(saved.body.published_at === at, 'admin sees the schedule');
+
+  // Editing it with the same time keeps it scheduled
+  const keep = await adm('PUT', `/admin/blog/${r.body.id}`, { title: `Scheduled ${tag}`, postBody: 'Edited', status: 'published', publishAt: at });
+  assert(keep.status === 200 && keep.body.published_at === at, 'schedule kept on edit');
+  assert((await api('GET', `/blog/${r.body.slug}`)).status === 404, 'became public on edit');
+
+  // Publish now (no time): live at once
+  const now = await adm('PUT', `/admin/blog/${r.body.id}`, { title: `Scheduled ${tag}`, postBody: 'Edited', status: 'published', publishAt: '' });
+  assert(now.status === 200 && now.body.published_at <= new Date().toISOString(), `publish now ${now.body.published_at}`);
+  assert((await api('GET', `/blog/${r.body.slug}`)).status === 200, 'not live after publish now');
+  assert((await api('GET', '/site')).body.blogCount === site0 + 1, 'live post not counted');
+});
+
+await test('Schedule dates: a back-dated post is live at once; bad or far-off dates are refused', async () => {
+  const past = '2025-01-15T04:30:00.000Z';
+  const r = await adm('POST', '/admin/blog', { title: `Backdated ${tag}`, postBody: 'Old news', status: 'published', publishAt: past });
+  assert(r.status === 201 && r.body.published_at === past, `backdate ${r.status}`);
+  created.push(r.body.id);
+  const pub = await api('GET', `/blog/${r.body.slug}`);
+  assert(pub.status === 200 && pub.body.publishedAt === past, `backdated not live ${pub.status}`);
+  const bad = await adm('POST', '/admin/blog', { title: 'x', postBody: 'y', status: 'published', publishAt: 'next tuesday' });
+  assert(bad.status === 400 && bad.body.code === 'BAD_DATE', `bad date ${bad.status} ${bad.body.code}`);
+  const far = await adm('POST', '/admin/blog', { title: 'x', postBody: 'y', status: 'published', publishAt: daysFromNow(400) });
+  assert(far.status === 400 && far.body.code === 'BAD_DATE', `far date ${far.status}`);
+  // A draft ignores the schedule box
+  const draft = await adm('POST', '/admin/blog', { title: `Draft sched ${tag}`, postBody: 'z', status: 'draft', publishAt: daysFromNow(1) });
+  assert(draft.status === 201 && draft.body.status === 'draft' && !draft.body.published_at, `draft ${JSON.stringify(draft.body)}`);
+  created.push(draft.body.id);
+});
+
 await test('Agency users and visitors cannot reach the blog admin (404)', async () => {
   for (const [m, p] of [['GET', '/admin/blog'], ['POST', '/admin/blog'], ['PUT', `/admin/blog/${draftId}`], ['DELETE', `/admin/blog/${draftId}`]]) {
     const r = await api(m, p, m === 'GET' ? null : { title: 'x', postBody: 'y' }, { token: ownerToken });

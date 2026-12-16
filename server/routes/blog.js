@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { queryOne } = require('../database/db');
-const { listPublished, publicPost } = require('../utils/blog');
+const { listPublished, publicPost, findLivePost } = require('../utils/blog');
 const { sendSafeError } = require('../middleware/security');
 
 // Public: published posts, newest first. ?limit= (max 50) &offset= &lang=en|hi
@@ -16,11 +15,11 @@ router.get('/', async (req, res) => {
   }
 });
 
-// Public: one published post. Drafts are not found.
+// Public: one published post. Drafts and posts scheduled for later are not found.
 router.get('/:slug', async (req, res) => {
   try {
     const slug = String(req.params.slug || '').toLowerCase().slice(0, 100);
-    const row = await queryOne(`SELECT * FROM blog_posts WHERE slug = ? AND status = 'published'`, [slug]);
+    const row = await findLivePost(slug);
     if (!row) return res.status(404).json({ error: 'Post not found.' });
     res.set('Cache-Control', 'no-cache');
     res.json(publicPost(row, true));

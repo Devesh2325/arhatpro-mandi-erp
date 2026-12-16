@@ -70,7 +70,19 @@ async function cleanPost(input, existing = null) {
     for (let n = 2; await slugTaken(slug, id); n++) slug = `${base.slice(0, SLUG_MAX - 4)}-${n}`;
   }
 
+  // When it goes live. publishAt (from the editor's schedule box) sets it, also in the future: the
+  // post then stays hidden until that moment (a scheduled post). Empty: now, or the first publish
+  // date if it was already live.
   const now = new Date().toISOString();
+  let publishedAt;
+  if (status === 'published') {
+    const scheduled = parsePublishAt(input.publishAt);
+    const earlier = existing?.published_at && existing.published_at <= now ? existing.published_at : null;
+    publishedAt = scheduled || earlier || now;
+  } else {
+    publishedAt = existing?.published_at || null;
+  }
+
   return {
     slug,
     title,
@@ -81,11 +93,28 @@ async function cleanPost(input, existing = null) {
     status,
     seo_title: str(input.seoTitle, 120) || null,
     seo_description: str(input.seoDescription, 300) || null,
-    // First time it goes live; kept if it is taken down and published again
-    published_at: status === 'published' ? (existing?.published_at || now) : (existing?.published_at || null),
+    // Kept if it is taken down and published again
+    published_at: publishedAt,
     updated_at: now
   };
 }
+
+// Schedule box value → ISO time, or null when empty. Up to a year ahead; past dates are allowed
+// (back-dating an older article).
+const MAX_SCHEDULE_DAYS = 366;
+function parsePublishAt(value) {
+  const raw = String(value === undefined || value === null ? '' : value).trim();
+  if (!raw) return null;
+  const d = new Date(raw);
+  const max = Date.now() + MAX_SCHEDULE_DAYS * 86400000;
+  if (isNaN(d.getTime()) || d.getUTCFullYear() < 2000 || d.getTime() > max) {
+    throw new PostError('The publish date is not valid (up to one year ahead).', 'BAD_DATE');
+  }
+  return d.toISOString();
+}
+
+// A published post is visible once its publish time has come
+const LIVE_WHERE = `status = 'published' AND published_at IS NOT NULL AND published_at <= ?`;
 
 const toIso = (v) => (v instanceof Date ? v.toISOString() : v || null);
 
@@ -110,13 +139,18 @@ function publicPost(row, withBody = false) {
 }
 
 async function countPublished() {
-  const row = await queryOne(`SELECT COUNT(*) AS n FROM blog_posts WHERE status = 'published'`);
+  const row = await queryOne(`SELECT COUNT(*) AS n FROM blog_posts WHERE ${LIVE_WHERE}`, [new Date().toISOString()]);
   return Number(row?.n) || 0;
 }
 
+// One live post by its web address (drafts and posts scheduled for later are not found)
+async function findLivePost(slug) {
+  return queryOne(`SELECT * FROM blog_posts WHERE slug = ? AND ${LIVE_WHERE}`, [slug, new Date().toISOString()]);
+}
+
 async function listPublished({ limit = 12, offset = 0, language = null } = {}) {
-  const params = [];
-  let where = `status = 'published'`;
+  const params = [new Date().toISOString()];
+  let where = LIVE_WHERE;
   if (LANGS.includes(language)) {
     where += ' AND language = ?';
     params.push(language);
@@ -130,4 +164,4 @@ async function listPublished({ limit = 12, offset = 0, language = null } = {}) {
   return { posts: rows.map(r => publicPost(r)), total: Number(totalRow?.n) || 0 };
 }
 
-module.exports = { cleanPost, slugify, publicPost, listPublished, countPublished, PostError, LANGS, STATUSES };
+module.exports = { cleanPost, slugify, publicPost, listPublished, countPublished, findLivePost, PostError, LANGS, STATUSES };

@@ -6,6 +6,7 @@ import { api } from '../api';
 import { sanitizeText, isValidPhone } from '../utils/sanitize';
 import { SITE_CONTACT, whatsappLink } from '../config/site';
 import { useSite } from '../context/SiteContext';
+import LatestPosts from '../components/LatestPosts';
 import { PLAN_PRICES, TRIAL_DAYS, formatRupees } from '../constants/plans';
 import {
   Sparkles,
@@ -44,7 +45,9 @@ export default function LandingPage() {
   const { language, setLanguage, t } = useLanguage();
   // Sections, text, contact details and prices the super admin set (re-renders when they load)
   const { isSectionOn, blogCount } = useSite();
-  const showBlog = blogCount > 0 && isSectionOn('blog');
+  // The Blog link shows whenever the super admin has the Blog section on (Website → Sections);
+  // the "latest posts" block on this page only once a post is live.
+  const showBlog = isSectionOn('blog');
   const navLinks = [
     ['solutions', 'landing.mandiModels', '#solutions'],
     ['features', 'landing.features', '#features'],
@@ -928,6 +931,9 @@ export default function LandingPage() {
       </section>
       )}
 
+
+      {/* Latest blog posts (Super Admin → Blog) */}
+      {showBlog && blogCount > 0 && <LatestPosts />}
 
       {/* ──────────────────────────────────────────────────────────────────────────
           7. CONTACT & SUPPORT SECTION

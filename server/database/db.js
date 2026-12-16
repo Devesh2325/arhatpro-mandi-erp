@@ -273,6 +273,42 @@ async function run(sql, params = []) {
   });
 }
 
+// The full setup below is about 190 statements. On Vercel every cold start ran all of them against
+// Supabase (often in another region), which took long enough for the first requests to fail, and the
+// app then signed people out. Now the setup records a fingerprint of its own code when it finishes;
+// a later start whose code has the same fingerprint skips it with a single query. Any change to the
+// setup or seed / migration code changes the fingerprint, so the full setup runs again by itself.
+// SCHEMA_FULL_INIT=1 forces the full setup on every start.
+const crypto = require('crypto');
+let schemaFingerprintCache = null;
+function schemaFingerprint() {
+  if (!schemaFingerprintCache) {
+    const source = [initSchema, seedInitialData, migrateLegacyPlans, migratePlaintextPasswords, migratePhase2Data, normalizeDdl]
+      .map(fn => fn.toString()).join('\n');
+    schemaFingerprintCache = 'schema:' + crypto.createHash('sha256').update(source).digest('hex').slice(0, 24);
+  }
+  return schemaFingerprintCache;
+}
+
+async function schemaUpToDate() {
+  if (['1', 'true', 'yes'].includes(String(process.env.SCHEMA_FULL_INIT || '').trim().toLowerCase())) return false;
+  try {
+    const row = await queryOne(`SELECT id FROM app_migrations WHERE id = ?`, [schemaFingerprint()]);
+    return !!row;
+  } catch {
+    return false; // no app_migrations table yet: a new database
+  }
+}
+
+async function recordSchemaFingerprint() {
+  try {
+    await run(`DELETE FROM app_migrations WHERE id LIKE 'schema:%' AND id <> ?`, [schemaFingerprint()]);
+    await run(`INSERT INTO app_migrations (id, applied_at) VALUES (?, ?)`, [schemaFingerprint(), new Date().toISOString()]);
+  } catch {
+    // Another instance recorded it at the same moment
+  }
+}
+
 // Initialize Relational SQL Schema
 async function initSchema() {
   if (schemaInitialized || initStorage.getStore()) return;
@@ -280,6 +316,12 @@ async function initSchema() {
   if (schemaInitPromise) return schemaInitPromise;
   schemaInitPromise = initStorage.run(true, async () => {
     try {
+      if (await schemaUpToDate()) {
+        // Same code as the last full setup: nothing to create or migrate
+        await resetSuperAdminFromEnv();
+        schemaInitialized = true;
+        return;
+      }
       await run(`PRAGMA foreign_keys = ON;`);
 
   // 1. Tenants (Agencies)
@@ -997,6 +1039,8 @@ async function initSchema() {
       await migrateLegacyPlans();
       // Upgrade any pre-existing plaintext credentials in DB to bcrypt hashes
       await migratePlaintextPasswords();
+      await run(`CREATE TABLE IF NOT EXISTS app_migrations (id TEXT PRIMARY KEY, applied_at TEXT)`);
+      await recordSchemaFingerprint();
       schemaInitialized = true;
     } finally {
       schemaInitPromise = null;

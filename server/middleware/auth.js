@@ -40,12 +40,20 @@ async function authenticate(req, res, next) {
     return res.status(401).json({ error: 'Malformed authorization token.' });
   }
 
+  let decoded;
   try {
-    const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
-    if (!decoded || !decoded.id || !decoded.role) {
-      return res.status(403).json({ error: 'Invalid session token.' });
+    decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
+  } catch (err) {
+    if (err && err.code === 'JWT_SECRET_MISSING') {
+      return res.status(503).json({ error: 'The server is not configured. Please try again later.', code: 'SERVER_BUSY' });
     }
+    return res.status(403).json({ error: 'Invalid or expired session token. Please login again.' });
+  }
+  if (!decoded || !decoded.id || !decoded.role) {
+    return res.status(403).json({ error: 'Invalid session token.' });
+  }
 
+  try {
     // Verify user still exists in DB (revokes deleted staff sessions immediately)
     const dbUser = await queryOne(`SELECT id, tenant_id, role, email FROM users WHERE id = ?`, [decoded.id]);
     if (!dbUser) {
@@ -99,11 +107,12 @@ async function authenticate(req, res, next) {
         return res.status(403).json({ error: 'Agency workspace is suspended. Contact support.' });
       }
     }
-
-    next();
   } catch (err) {
-    return res.status(403).json({ error: 'Invalid or expired session token. Please login again.' });
+    // The token is valid; the database did not answer (e.g. a slow cold start). Not a sign-out reason.
+    console.error('Session check failed:', err && err.message);
+    return res.status(503).json({ error: 'The server is busy. Please try again in a moment.', code: 'SERVER_BUSY' });
   }
+  next();
 }
 
 function requireRole(...allowedRoles) {

@@ -8,9 +8,9 @@ import SuperAdminEnquiries, { formatDateTime } from '../components/SuperAdminEnq
 import {
   ShieldAlert, Users, CreditCard, Eye, CheckCircle, AlertTriangle, RefreshCw, Clock, ArrowUpRight, Search,
   LayoutDashboard, Building2, UserPlus, Mail, KeyRound, LogOut, Menu, X, Languages, ChevronRight, Globe,
-  BellRing, Newspaper
+  BellRing, Newspaper, ExternalLink
 } from 'lucide-react';
-import SuperAdminWebsite from '../components/SuperAdminWebsite';
+import SuperAdminWebsite, { publicSiteUrl } from '../components/SuperAdminWebsite';
 import SuperAdminBlog from '../components/SuperAdminBlog';
 import SuperAdminFollowups from '../components/SuperAdminFollowups';
 
@@ -159,6 +159,21 @@ export default function SuperAdmin({ onChangePin }) {
       </div>
       <div className="p-3 flex-1 overflow-y-auto">
         <NavList />
+        {/* The public site and blog (on www, not this admin address) */}
+        <div className="mt-4 pt-3 border-t border-white/10 space-y-1">
+          {[['', 'superConsole.openWebsite'], ['blog', 'superConsole.openBlog']].map(([path, label]) => (
+            <a
+              key={label}
+              href={`${publicSiteUrl()}${path}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-400 hover:bg-white/10 hover:text-white"
+            >
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              <span className="flex-1">{t(label)}</span>
+            </a>
+          ))}
+        </div>
       </div>
       <div className="p-3 border-t border-white/10 space-y-2">
         <div className="px-2">

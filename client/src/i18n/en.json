@@ -109,7 +109,10 @@
     "upgradeBuyPlan": "Upgrade — Buy Plan",
     "upgrade": "↑ Upgrade",
     "quickTradeF2": "Quick Trade (F2)",
-    "logout": "Logout"
+    "logout": "Logout",
+    "sessionCheckFailed": "Could not check your sign-in",
+    "sessionCheckHelp": "The server did not answer. You are still signed in: check your internet and try again.",
+    "tryAgain": "Try again"
   },
   "onboarding": {
     "selectMandiBusinessType": "Select Your Mandi Business Type",
@@ -2472,7 +2475,9 @@
     "navFollowups": "Plan Follow-ups",
     "navBlog": "Blog",
     "followupsDue": "Follow-ups Due",
-    "followupsNote": "{total} agencies with plans ending or ended"
+    "followupsNote": "{total} agencies with plans ending or ended",
+    "openWebsite": "Open website",
+    "openBlog": "Open blog"
   },
   "enquiries": {
     "status_New": "New",
@@ -2586,7 +2591,7 @@
     "seoTitle": "Page title",
     "seoDescription": "Description",
     "section_blog": "Blog link",
-    "sectionHelp_blog": "The Blog link in the menu and footer (shown only when a post is published)."
+    "sectionHelp_blog": "The Blog link in the menu and footer, and the latest posts on the home page (shown once a post is live)."
   },
   "blog": {
     "title": "Blog",
@@ -2602,10 +2607,12 @@
     "allPosts": "All posts",
     "notFound": "This post was not found. It may have been moved or removed.",
     "ctaTitle": "Run your mandi agency on ArhatPro",
-    "ctaText": "Gaadi entry, kisan patti, bahi khata and reports in one place. Free trial, no card needed."
+    "ctaText": "Gaadi entry, kisan patti, bahi khata and reports in one place. Free trial, no card needed.",
+    "latestTitle": "Latest from our blog",
+    "viewAll": "View all posts"
   },
   "blogAdmin": {
-    "intro": "Write posts for the public blog at /blog. {published} published, {drafts} drafts. Drafts are visible only here.",
+    "intro": "Write posts for the public blog at /blog. {live} live, {scheduled} scheduled, {drafts} drafts. Drafts and scheduled posts are visible only here until they go live.",
     "openBlog": "Open blog",
     "newPost": "New post",
     "empty": "No posts yet. Click \"New post\" to write the first one.",
@@ -2657,7 +2664,55 @@
     "seo": "Search engine settings (optional)",
     "seoTitle": "Search title",
     "seoDescription": "Search description",
-    "seoHelp": "If empty, the title and the short summary are used."
+    "seoHelp": "If empty, the title and the short summary are used.",
+    "emptyFilter": "No posts here.",
+    "filter_all": "All",
+    "filter_live": "Live",
+    "filter_scheduled": "Scheduled",
+    "filter_draft": "Drafts",
+    "state_draft": "Draft",
+    "state_scheduled": "Scheduled",
+    "state_live": "Live",
+    "duplicate": "Duplicate (use as a template)",
+    "copyTitle": "{title} (copy)",
+    "schedule": "Schedule",
+    "scheduledMsg": "Scheduled. It goes live by itself on {date}.",
+    "scheduledFor": "Scheduled for {date}",
+    "liveSince": "Live since {date}",
+    "publishing": "Publishing",
+    "publishNow": "Publish now",
+    "publishLater": "Schedule for later",
+    "publishAt": "Publish date and time",
+    "scheduleHelp": "The post stays hidden until this time, then appears on the blog by itself.",
+    "scheduleRequired": "Please pick a date and time for the schedule.",
+    "settings": "Post settings",
+    "write": "Write",
+    "split": "Side by side",
+    "previewEmpty": "The preview appears here as you write.",
+    "tbBold": "Bold (Ctrl+B)",
+    "tbItalic": "Italic (Ctrl+I)",
+    "tbH2": "Heading",
+    "tbH3": "Small heading",
+    "tbBullet": "Bullet list",
+    "tbNumbered": "Numbered list",
+    "tbQuote": "Quote",
+    "tbLink": "Link (Ctrl+K)",
+    "tbImage": "Picture from a link",
+    "tbDivider": "Divider line",
+    "linkPrompt": "Web address for the link (https://...)",
+    "imagePrompt": "Link to the picture (https://...)",
+    "badLink": "Please enter a full web address starting with https://",
+    "linkText": "link text",
+    "boldText": "bold text",
+    "italicText": "italic text",
+    "words": "{words} words · {minutes} min read",
+    "shortcutHelp": "Ctrl+B bold · Ctrl+I italic · Ctrl+K link · Ctrl+S save",
+    "unsaved": "Unsaved changes",
+    "allSaved": "All changes saved",
+    "unsavedLeave": "You have unsaved changes. Leave without saving?",
+    "restoreFound": "Unsaved text from {date} was found for this post (kept in this browser).",
+    "restore": "Restore",
+    "discard": "Discard"
   },
   "followups": {
     "intro": "Agencies whose trial or plan ends in the next 7 days, is in its grace days, or ended in the last 30 days. Remind them by call, WhatsApp or email and note what was said. An agency contacted in the last 3 days moves out of \"To do\".",
