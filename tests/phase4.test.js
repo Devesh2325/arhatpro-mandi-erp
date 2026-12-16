@@ -30,10 +30,10 @@ async function test(name, fn) {
 }
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion failed'); }
 
-async function api(method, path, body, token) {
+async function api(method, path, body, token, extraHeaders = {}) {
   const r = await fetch(`${BASE}${path}`, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extraHeaders },
     ...(body ? { body: JSON.stringify(body) } : {})
   });
   const text = await r.text();
@@ -88,7 +88,8 @@ await test('Sign up a fresh agency; super admin logs in', async () => {
   assert(status === 201, `signup ${status}: ${body.error || ''}`);
   token = body.token;
   tenantId = body.tenantId;
-  const sup = await api('POST', '/auth/login', { identifier: SUPER_EMAIL, pinOrPassword: SUPER_PASSWORD });
+  const sup = await api('POST', '/auth/login', { identifier: SUPER_EMAIL, pinOrPassword: SUPER_PASSWORD, adminLogin: true }, null,
+    { 'x-forwarded-host': process.env.TEST_ADMIN_HOST || 'admin.test.local' });
   assert(sup.status === 200 && sup.body.token, `super admin login ${sup.status}: ${sup.body.error || ''}`);
   superToken = sup.body.token;
 });

@@ -20,10 +20,21 @@ import ChangePinModal from './components/ChangePinModal';
 import PlanBanner from './components/PlanBanner';
 import { Menu, Sparkles, Languages, Crown, Zap, LogOut, KeyRound } from 'lucide-react';
 
+// The separate admin sign-in page is shown only on:
+//   - an admin.* domain (e.g. admin.arhatpro.in), at any path
+//   - the secret path in VITE_ADMIN_PATH, if set (e.g. /hq-7f3k9)
+//   - /admin on this computer (localhost), for development
+// Everywhere else /admin is just the public site. The server also refuses the super admin on any
+// other sign-in (and outside ADMIN_HOSTS), so hiding the page is not the only protection.
 const isAdminPath = () => {
   if (typeof window === 'undefined') return false;
-  const path = window.location.pathname.toLowerCase();
-  return path === '/admin' || path.startsWith('/admin/') || path.startsWith('/super-admin');
+  const host = window.location.hostname.toLowerCase();
+  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+  if (host.startsWith('admin.')) return true;
+  const secretPath = String(import.meta.env.VITE_ADMIN_PATH || '').trim().replace(/\/+$/, '').toLowerCase();
+  if (secretPath && path === (secretPath.startsWith('/') ? secretPath : `/${secretPath}`)) return true;
+  const isLocal = host === 'localhost' || host === '127.0.0.1';
+  return isLocal && path === '/admin';
 };
 
 const PLAN_STYLES = {

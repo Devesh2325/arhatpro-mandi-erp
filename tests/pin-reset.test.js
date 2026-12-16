@@ -24,10 +24,10 @@ async function test(name, fn) {
 }
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion failed'); }
 
-async function api(method, path, body, token) {
+async function api(method, path, body, token, extraHeaders = {}) {
   const r = await fetch(`${BASE}${path}`, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extraHeaders },
     ...(body ? { body: JSON.stringify(body) } : {})
   });
   const text = await r.text();
@@ -36,6 +36,9 @@ async function api(method, path, body, token) {
   return { status: r.status, body: json };
 }
 const login = (identifier, pinOrPassword) => api('POST', '/auth/login', { identifier, pinOrPassword });
+// The super admin signs in only from the admin sign-in page, on ADMIN_HOSTS when the server sets it
+const adminLogin = (identifier, pinOrPassword) => api('POST', '/auth/login', { identifier, pinOrPassword, adminLogin: true }, null,
+  { 'x-forwarded-host': process.env.TEST_ADMIN_HOST || 'admin.test.local' });
 
 const ownerPhone = `7${String(Date.now()).slice(-9)}`;
 const munshiPhone = `6${String(Date.now()).slice(-9)}`;
@@ -50,7 +53,7 @@ await test('Sign up an agency with a munshi; super admin can log in', async () =
   const add = await api('POST', `/tenants/${tenantId}/team`, { name: 'Reset Munshi', role: 'Munshi (Data Entry)', phone: munshiPhone, pin: munshiPin }, ownerToken);
   assert(add.status === 201, `add munshi ${add.status}`);
   munshiId = add.body.member.id;
-  const sup = await login(SUPER_EMAIL, SUPER_PASSWORD);
+  const sup = await adminLogin(SUPER_EMAIL, SUPER_PASSWORD);
   assert(sup.status === 200 && sup.body.user.role === 'super_admin', `super login ${sup.status}: ${sup.body.error || ''}`);
   superToken = sup.body.token;
 });

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { sanitizeText, isValidPhone } from '../utils/sanitize';
-import { KeyRound, Rocket, AlertTriangle, X, Crown, ArrowLeft, CheckCircle, MessageCircle } from 'lucide-react';
+import { KeyRound, Rocket, AlertTriangle, X, Lock, ArrowLeft, CheckCircle, MessageCircle } from 'lucide-react';
 import Modal from '../components/Modal';
 import { api } from '../api';
 import { whatsappLink } from '../config/site';
@@ -94,7 +94,7 @@ export default function AuthModal({
 
     setLoading(true);
     try {
-      await login(loginIdentifier.trim(), loginPassword.trim());
+      await login(loginIdentifier.trim(), loginPassword.trim(), adminLogin);
     } catch (err) {
       setError(err.message || t('auth.loginFailedPleaseVerifyCredentials'));
     } finally {
@@ -204,8 +204,8 @@ export default function AuthModal({
       <div className="text-center space-y-1.5">
         {adminLogin ? (
           <>
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-600 to-slate-900 flex items-center justify-center mx-auto shadow-md text-white">
-              <Crown className="w-7 h-7" />
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center mx-auto shadow-md text-white">
+              <Lock className="w-7 h-7" />
             </div>
             <h2 className="text-2xl font-black text-slate-900 tracking-tight">{t('auth.adminLoginTitle')}</h2>
             <p className="text-xs text-slate-500 font-medium">{t('auth.adminLoginHelp')}</p>
@@ -357,15 +357,17 @@ export default function AuthModal({
               placeholder="••••••••"
               className="w-full p-3 border border-slate-300 rounded-xl font-mono text-sm font-bold focus:ring-2 focus:ring-emerald-600 focus:outline-none"
             />
-            <div className="text-right mt-1.5">
-              <button
-                type="button"
-                onClick={openForgot}
-                className="text-[11px] font-bold text-emerald-700 hover:text-emerald-900 hover:underline cursor-pointer"
-              >
-                {t('auth.forgotLink')}
-              </button>
-            </div>
+            {!adminLogin && (
+              <div className="text-right mt-1.5">
+                <button
+                  type="button"
+                  onClick={openForgot}
+                  className="text-[11px] font-bold text-emerald-700 hover:text-emerald-900 hover:underline cursor-pointer"
+                >
+                  {t('auth.forgotLink')}
+                </button>
+              </div>
+            )}
           </div>
           <button
             type="submit"

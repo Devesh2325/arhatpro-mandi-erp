@@ -37,6 +37,21 @@ async function verifySecretAndUpgrade(user, plainSecret) {
   return false;
 }
 
+const INVALID_CREDENTIALS = 'Invalid credentials. Please check your Email / Mobile Number and PIN / Password.';
+
+// Host the request came to (Vercel passes the custom domain in x-forwarded-host)
+function requestHost(req) {
+  const raw = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+  return raw.split(',')[0].trim().toLowerCase().replace(/:\d+$/, '');
+}
+
+// ADMIN_HOSTS (comma-separated, e.g. "admin.arhatpro.in"): the only domains where the super admin
+// can sign in. Not set: any domain, still only through the admin sign-in page.
+function adminHostAllowed(req) {
+  const hosts = String(process.env.ADMIN_HOSTS || '').split(',').map(h => h.trim().toLowerCase()).filter(Boolean);
+  return hosts.length === 0 || hosts.includes(requestHost(req));
+}
+
 function normalizePhoneDigits(val = '') {
   const digits = String(val).replace(/[^0-9]/g, '');
   if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
@@ -136,19 +151,24 @@ router.post('/login', authLimiter, async (req, res) => {
       loginMatchParams(identifier)
     );
 
-    if (!user) {
-      return res.status(401).json({ error: 'Invalid credentials. Please check your Email / Mobile Number and PIN / Password.' });
-    }
+    const invalid = () => res.status(401).json({ error: INVALID_CREDENTIALS });
+    if (!user) return invalid();
 
     const isValidSecret = await verifySecretAndUpgrade(user, cleanSecret);
-    if (!isValidSecret) {
-      return res.status(401).json({ error: 'Invalid credentials. Please check your Email / Mobile Number and PIN / Password.' });
-    }
+    if (!isValidSecret) return invalid();
 
     // Strict Super Admin Check
     const configuredSuperEmail = (process.env.SUPER_ADMIN_EMAIL || 'dmchaturvedi@gmail.com').toLowerCase();
     if (user.role === 'super_admin' && (user.email || '').toLowerCase() !== configuredSuperEmail && user.id !== 'usr-superadmin') {
-      return res.status(403).json({ error: 'Security Exception: Unauthorized role.' });
+      return invalid();
+    }
+
+    // Separate sign-ins: the super admin signs in only from the admin sign-in page (on ADMIN_HOSTS when set),
+    // and agency users never there. Any mismatch gets the same answer as a wrong password, so neither
+    // page reveals that a super admin account exists.
+    const adminLogin = req.body.adminLogin === true;
+    if (user.role === 'super_admin' ? !(adminLogin && adminHostAllowed(req)) : adminLogin) {
+      return invalid();
     }
 
     if (user.role !== 'super_admin' && user.tenant_status === 'Suspended') {
@@ -528,8 +548,9 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
       return res.status(400).json({ error: 'Enter your registered mobile number or email.' });
     }
     const note = String(req.body?.note || '').trim().slice(0, 250) || null;
-    const user = await queryOne(`SELECT u.id, u.tenant_id FROM users u ${LOGIN_MATCH}`, loginMatchParams(identifier));
-    if (!user) return reply();
+    const user = await queryOne(`SELECT u.id, u.tenant_id, u.role FROM users u ${LOGIN_MATCH}`, loginMatchParams(identifier));
+    // The super admin never appears here (same reply as an unknown account); it is reset from the server environment
+    if (!user || user.role === 'super_admin') return reply();
 
     // One open request per user is enough
     const open = await queryOne(`SELECT id FROM password_reset_requests WHERE user_id = ? AND status = 'Pending'`, [user.id]);

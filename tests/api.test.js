@@ -48,6 +48,8 @@ try {
 const BASE = 'http://localhost:5000/api';
 const SUPER_ADMIN_EMAIL = process.env.SUPER_ADMIN_EMAIL || '';
 const SUPER_ADMIN_PASSWORD = process.env.SUPER_ADMIN_PASSWORD || '';
+// The super admin signs in only from the admin sign-in page, on ADMIN_HOSTS when the server sets it
+const ADMIN_HOST_HEADER = { 'x-forwarded-host': process.env.TEST_ADMIN_HOST || 'admin.test.local' };
 
 // ── Colour helpers ──────────────────────────────────────────────────────────
 const GREEN  = (s) => `\x1b[32m✓ ${s}\x1b[0m`;
@@ -84,12 +86,13 @@ function assert(condition, msg) {
 }
 
 // ── HTTP helpers ────────────────────────────────────────────────────────────
-async function apiCall(method, path, body, token) {
+async function apiCall(method, path, body, token, extraHeaders = {}) {
   const r = await fetch(`${BASE}${path}`, {
     method,
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {})
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...extraHeaders
     },
     ...(body ? { body: JSON.stringify(body) } : {})
   });
@@ -156,10 +159,11 @@ await test('POST /auth/login — valid super admin (email + password)', async ()
   if (!SUPER_ADMIN_EMAIL || !SUPER_ADMIN_PASSWORD) {
     throw new Error('SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD env vars must be configured in server/.env');
   }
-  const { status, body } = await post('/auth/login', {
+  const { status, body } = await apiCall('POST', '/auth/login', {
     identifier: SUPER_ADMIN_EMAIL,
-    pinOrPassword: SUPER_ADMIN_PASSWORD
-  });
+    pinOrPassword: SUPER_ADMIN_PASSWORD,
+    adminLogin: true
+  }, null, ADMIN_HOST_HEADER);
   assert(status === 200, `Expected 200 got ${status}: ${body.error || ''}`);
   assert(body.token, 'No super admin token');
   assert(body.user?.role === 'super_admin', `Expected super_admin, got ${body.user?.role}`);
