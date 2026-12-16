@@ -11,7 +11,8 @@
  *   - Hindi (Devanagari) text is written anywhere in source code
  *   - English UI text is written directly in a component: JSX text, text attributes
  *     (placeholder, title, alt, aria-label, label), strings rendered from {cond ? 'a' : 'b'},
- *     alert()/confirm() messages, and UI-ish object fields (text, label, title, desc, ...)
+ *     alert()/confirm() messages, and UI-ish object fields (text, label, title, desc, ...),
+ *     also short examples like placeholder="e.g. 10" and placeholder={c ? 'e.g. A' : 'e.g. B'}
  *
  * Literal text that is intentionally not translated (brand name, sample data shown as a
  * placeholder, a code) is allowed on a line ending with  // i18n-ignore  or containing
@@ -27,6 +28,8 @@ const I18N = path.join(ROOT, 'i18n');
 const LANGS = ['en', 'hi'];
 const DEVANAGARI = /[ऀ-ॿ]/;
 const WORDY = /[A-Za-z]{2,}/;
+// Text a user reads: a word, or a short example such as "e.g. 10" (no 2-letter word in it)
+const isText = s => WORDY.test(s) || /\be\.g\./i.test(s);
 
 const errors = [];
 const warnings = [];
@@ -71,7 +74,8 @@ const TEXT_ATTRS = new Set(['placeholder', 'title', 'alt', 'aria-label', 'label'
 const UI_PROPS = new Set(['text', 'label', 'title', 'desc', 'description', 'message', 'tag', 'labelEn', 'labelHi', 'nameHi', 'hindi', 'businessTitleHi', 'subtitle', 'status', 'hint', 'features']);
 const DIALOG_FNS = new Set(['alert', 'confirm', 'prompt', 'setError', 'setSuccess']);
 const usedKeys = new Set();
-const dynamicPrefixes = new Set();
+// serverMsg.* is looked up by matching the server's English text (utils/serverText.js), never by key
+const dynamicPrefixes = new Set(['serverMsg.']);
 
 function visit(node, parent, fn) {
   if (!node || typeof node.type !== 'string') return;
@@ -88,7 +92,11 @@ const insideJsxChild = node => {
   // true when a string is rendered as content (not a className / key / value attr)
   for (let n = node._parent; n; n = n._parent) {
     if (n.type === 'JSXAttribute') return TEXT_ATTRS.has(n.name?.name);
-    if (n.type === 'JSXExpressionContainer') return n._parent?.type === 'JSXElement' || n._parent?.type === 'JSXFragment';
+    if (n.type === 'JSXExpressionContainer') {
+      // placeholder={cond ? 'a' : 'b'} is shown to the user just like a child is
+      if (n._parent?.type === 'JSXAttribute') return TEXT_ATTRS.has(n._parent.name?.name);
+      return n._parent?.type === 'JSXElement' || n._parent?.type === 'JSXFragment';
+    }
     if (n.type === 'CallExpression' || n.type === 'ObjectExpression' || n.type === 'ArrayExpression' || n.type === 'BinaryExpression' && n.operator !== '+') return false;
     if (/Function|Statement|Declaration/.test(n.type)) return false;
   }
@@ -165,11 +173,11 @@ for (const file of walkFiles(ROOT)) {
       else if (DEVANAGARI.test(text)) report(node, `hardcoded Hindi JSX text: "${text.slice(0, 70)}"`);
       return;
     }
-    if (node.type === 'JSXAttribute' && TEXT_ATTRS.has(node.name?.name) && node.value?.type === 'StringLiteral' && WORDY.test(node.value.value)) {
+    if (node.type === 'JSXAttribute' && TEXT_ATTRS.has(node.name?.name) && node.value?.type === 'StringLiteral' && isText(node.value.value)) {
       report(node, `hardcoded ${node.name.name}="${node.value.value.slice(0, 70)}"`);
       return;
     }
-    if (value !== null && WORDY.test(value) && /\s|[A-Z]/.test(value) && insideJsxChild(node)) {
+    if (value !== null && isText(value) && /\s|[A-Z]/.test(value) && insideJsxChild(node)) {
       report(node, `hardcoded rendered string: "${value.slice(0, 70)}"`);
       return;
     }

@@ -620,7 +620,7 @@ export default function Arrivals() {
                       </label>
                       <input
                         type="number"
-                        placeholder="e.g. 350"
+                        placeholder={t('common.example', { value: '350' })}
                         value={formData.driver_crates_in}
                         onChange={(e) => setFormData({ ...formData, driver_crates_in: e.target.value })}
                         className="w-full px-3 py-1.5 border border-slate-300 rounded-xl text-xs font-mono font-bold focus:ring-2 focus:ring-amber-500 outline-none bg-white"
@@ -632,7 +632,7 @@ export default function Arrivals() {
                       </label>
                       <input
                         type="number"
-                        placeholder="e.g. 50"
+                        placeholder={t('common.example', { value: '50' })}
                         value={formData.driver_crates_out}
                         onChange={(e) => setFormData({ ...formData, driver_crates_out: e.target.value })}
                         className="w-full px-3 py-1.5 border border-slate-300 rounded-xl text-xs font-mono font-bold focus:ring-2 focus:ring-amber-500 outline-none bg-white text-emerald-800"
@@ -685,7 +685,7 @@ export default function Arrivals() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">{t('arrivals.farmerPhone')}</label>
                   <input
                     type="text"
-                    placeholder="e.g. 98160..."
+                    placeholder={t('common.example', { value: '98160...' })}
                     value={formData.farmer_phone}
                     onChange={(e) => setFormData({ ...formData, farmer_phone: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-emerald-600 outline-none"
@@ -725,7 +725,7 @@ export default function Arrivals() {
                     <label className="block text-xs font-bold text-slate-700 mb-1">{t('arrivals.agentMobile')}</label>
                     <input
                       type="text"
-                      placeholder="e.g. 98765..."
+                      placeholder={t('common.example', { value: '98765...' })}
                       value={formData.agent_phone}
                       onChange={(e) => setFormData({ ...formData, agent_phone: e.target.value })}
                       className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-emerald-600 outline-none"
@@ -752,7 +752,7 @@ export default function Arrivals() {
                       </label>
                       <input
                         type="number"
-                        placeholder="e.g. 350"
+                        placeholder={t('common.example', { value: '350' })}
                         value={formData.farmer_crates_in}
                         onChange={(e) => setFormData({ ...formData, farmer_crates_in: e.target.value })}
                         className="w-full px-3 py-1.5 border border-slate-300 rounded-xl text-xs font-mono font-bold focus:ring-2 focus:ring-emerald-500 outline-none bg-white"
@@ -764,7 +764,7 @@ export default function Arrivals() {
                       </label>
                       <input
                         type="number"
-                        placeholder="e.g. 50"
+                        placeholder={t('common.example', { value: '50' })}
                         value={formData.farmer_crates_returned}
                         onChange={(e) => setFormData({ ...formData, farmer_crates_returned: e.target.value })}
                         className="w-full px-3 py-1.5 border border-slate-300 rounded-xl text-xs font-mono font-bold focus:ring-2 focus:ring-emerald-500 outline-none bg-white text-emerald-800"
@@ -829,7 +829,7 @@ export default function Arrivals() {
                     type="number"
                     min="1"
                     required
-                    placeholder="e.g. 500"
+                    placeholder={t('common.example', { value: '500' })}
                     value={formData.bags}
                     onChange={(e) => setFormData({ ...formData, bags: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold focus:ring-2 focus:ring-emerald-600 outline-none"
@@ -855,7 +855,7 @@ export default function Arrivals() {
                   <input
                     type="number"
                     step="0.01"
-                    placeholder="e.g. 100.5"
+                    placeholder={t('common.example', { value: '100.5' })}
                     value={formData.gross_weight}
                     onChange={(e) => setFormData({ ...formData, gross_weight: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-600 outline-none"

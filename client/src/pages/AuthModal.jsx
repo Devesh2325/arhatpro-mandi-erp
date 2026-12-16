@@ -414,7 +414,7 @@ export default function AuthModal({
               required
               value={signupForm.firmName}
               onChange={(e) => setSignupForm({ ...signupForm, firmName: e.target.value })}
-              placeholder={signupForm.businessType === 'banana_store' ? 'e.g. Golden Banana Ripening Store' : 'e.g. Kisan Kripa Fruit Trading Co.'}
+              placeholder={signupForm.businessType === 'banana_store' ? t('auth.firmExampleBanana') : t('auth.firmExampleOther')}
               className="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:ring-2 focus:ring-emerald-600 outline-none"
             />
           </div>
@@ -453,7 +453,7 @@ export default function AuthModal({
                 maxLength={6}
                 value={signupForm.pin}
                 onChange={(e) => setSignupForm({ ...signupForm, pin: e.target.value })}
-                placeholder="e.g. 1234"
+                placeholder={t('common.example', { value: '1234' })}
                 className="w-full p-2.5 border border-slate-300 rounded-xl font-mono font-bold tracking-widest focus:ring-2 focus:ring-emerald-600 outline-none"
               />
             </div>
@@ -463,7 +463,7 @@ export default function AuthModal({
                 type="text"
                 value={signupForm.shopNo}
                 onChange={(e) => setSignupForm({ ...signupForm, shopNo: e.target.value })}
-                placeholder={signupForm.businessType === 'banana_store' ? 'e.g. Chamber 4 & 5' : 'e.g. Shop C-42'}
+                placeholder={signupForm.businessType === 'banana_store' ? t('auth.shopExampleBanana') : t('auth.shopExampleOther')}
                 className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-600 outline-none"
               />
             </div>

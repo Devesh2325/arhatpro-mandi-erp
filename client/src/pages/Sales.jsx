@@ -815,7 +815,7 @@ export default function Sales() {
                     value={saleForm.crates_issued}
                     onChange={(e) => setSaleForm({ ...saleForm, crates_issued: e.target.value })}
                     className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold bg-white"
-                    placeholder="e.g. 50"
+                    placeholder={t('common.example', { value: '50' })}
                   />
                 </div>
                 <div>
@@ -827,7 +827,7 @@ export default function Sales() {
                     value={saleForm.crates_returned}
                     onChange={(e) => setSaleForm({ ...saleForm, crates_returned: e.target.value })}
                     className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold bg-white text-emerald-700"
-                    placeholder="e.g. 0"
+                    placeholder={t('common.example', { value: '0' })}
                   />
                 </div>
               </div>
