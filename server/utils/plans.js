@@ -3,12 +3,31 @@
 // The server is the authority: the amount charged is always computed here,
 // never taken from the browser.
 
+const DEFAULT_PLAN_PRICES = Object.freeze({
+  Free: Object.freeze({ monthly: 0, annual: 0 }),
+  Starter: Object.freeze({ monthly: 999, annual: 9999 }),
+  Pro: Object.freeze({ monthly: 2499, annual: 24999 }),
+  Enterprise: Object.freeze({ monthly: 4999, annual: 49999 })
+});
+
+// The prices in use: the defaults above, or the ones the super admin set (Website → Pricing).
+// Changed in place by applyPriceOverrides, so every module that imported PLAN_PRICES sees them.
 const PLAN_PRICES = {
-  Free: { monthly: 0, annual: 0 },
-  Starter: { monthly: 999, annual: 9999 },
-  Pro: { monthly: 2499, annual: 24999 },
-  Enterprise: { monthly: 4999, annual: 49999 }
+  Free: { ...DEFAULT_PLAN_PRICES.Free },
+  Starter: { ...DEFAULT_PLAN_PRICES.Starter },
+  Pro: { ...DEFAULT_PLAN_PRICES.Pro },
+  Enterprise: { ...DEFAULT_PLAN_PRICES.Enterprise }
 };
+const PAID_PLANS = ['Starter', 'Pro', 'Enterprise'];
+
+// overrides: { Starter: { monthly, annual }, ... } (already checked). Missing plans get the defaults.
+function applyPriceOverrides(overrides) {
+  for (const plan of PAID_PLANS) {
+    const o = overrides && overrides[plan];
+    PLAN_PRICES[plan].monthly = o ? o.monthly : DEFAULT_PLAN_PRICES[plan].monthly;
+    PLAN_PRICES[plan].annual = o ? o.annual : DEFAULT_PLAN_PRICES[plan].annual;
+  }
+}
 
 const GST_PCT = 18;
 
@@ -112,6 +131,6 @@ function quotePlan(plan, cycle) {
 }
 
 module.exports = {
-  PLAN_PRICES, GST_PCT, CYCLE_DAYS, PLAN_LIMITS, PLAN_FEATURES, TRIAL_PLAN, TRIAL_DAYS, GRACE_DAYS, LEGACY_PLANS,
+  PLAN_PRICES, DEFAULT_PLAN_PRICES, PAID_PLANS, applyPriceOverrides, GST_PCT, CYCLE_DAYS, PLAN_LIMITS, PLAN_FEATURES, TRIAL_PLAN, TRIAL_DAYS, GRACE_DAYS, LEGACY_PLANS,
   normalizeCycle, normalizePlan, quotePlan, computePlanState, hasFeature, monthlyValue
 };

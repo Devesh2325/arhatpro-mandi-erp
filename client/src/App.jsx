@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { TenantProvider, useTenant } from './context/TenantContext';
 import { LanguageProvider, useLanguage, SUPPORTED_LANGUAGES } from './context/LanguageContext';
+import { SiteProvider } from './context/SiteContext';
 import Sidebar from './components/Sidebar';
 import ImpersonationBanner from './components/ImpersonationBanner';
 import AuthModal from './pages/AuthModal';
@@ -16,6 +17,7 @@ import Settings from './pages/Settings';
 import SuperAdmin from './pages/SuperAdmin';
 import OnboardingModal from './components/OnboardingModal';
 import LandingPage from './pages/LandingPage';
+import BlogPage, { isBlogPath } from './pages/BlogPage';
 import ChangePinModal from './components/ChangePinModal';
 import PlanBanner from './components/PlanBanner';
 import { Menu, Sparkles, Languages, Crown, Zap, LogOut, KeyRound } from 'lucide-react';
@@ -57,9 +59,7 @@ function MandiApp() {
   const [changePinOpen, setChangePinOpen] = useState(false);
 
   useEffect(() => {
-    if (user?.role === 'super_admin' && !isImpersonating) {
-      setActiveTab('super-admin');
-    } else if (isImpersonating) {
+    if (isImpersonating) {
       setActiveTab('dashboard');
     } else if (workspaceConfig?.primaryFlow) {
       setActiveTab(workspaceConfig.primaryFlow);
@@ -92,6 +92,11 @@ function MandiApp() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isAuthenticated]);
 
+  // The public blog (/blog, /blog/<post>) is open to everyone, signed in or not; not on the admin domain
+  if (isBlogPath() && !isAdminPath()) {
+    return <BlogPage />;
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-white">
@@ -116,6 +121,19 @@ function MandiApp() {
   }
 
   const mustChangePin = !!user?.mustChangePin && !isImpersonating;
+
+  // The platform owner gets their own console (no agency screens). "Audit view" of an agency
+  // switches to the normal screens, read-only, with a banner to exit.
+  if (user?.role === 'super_admin' && !isImpersonating) {
+    return (
+      <>
+        <SuperAdmin onChangePin={() => setChangePinOpen(true)} />
+        {(mustChangePin || changePinOpen) && (
+          <ChangePinModal forced={mustChangePin} onClose={() => setChangePinOpen(false)} />
+        )}
+      </>
+    );
+  }
 
   // The plan the agency is on now (Free once a trial or a paid plan's grace days are over)
   const currentPlan = tenant?.plan_state?.effectivePlan || tenant?.plan || 'Free';
@@ -143,8 +161,6 @@ function MandiApp() {
         return <Reports />;
       case 'settings':
         return <Settings />;
-      case 'super-admin':
-        return user?.role === 'super_admin' ? <SuperAdmin /> : <Dashboard setActiveTab={setActiveTab} />;
       default:
         return <Dashboard setActiveTab={setActiveTab} />;
     }
@@ -291,17 +307,6 @@ function MandiApp() {
                 <span className="hidden sm:inline">{t('common.quick_trade')}</span>
               </button>
 
-              {/* Super Admin button */}
-              {user?.role === 'super_admin' && (
-                <button
-                  onClick={() => setActiveTab('super-admin')}
-                  className="flex items-center gap-1 px-3 py-1.5 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-xl text-xs font-bold transition-all cursor-pointer"
-                >
-                  <Crown className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">{t('common.role_super_admin')}</span>
-                </button>
-              )}
-
               {/* User name + role chip */}
               <div className="hidden md:flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
                 <span className="text-sm">
@@ -370,11 +375,13 @@ function MandiApp() {
 export default function App() {
   return (
     <LanguageProvider>
-      <AuthProvider>
-        <TenantProvider>
-          <MandiApp />
-        </TenantProvider>
-      </AuthProvider>
+      <SiteProvider>
+        <AuthProvider>
+          <TenantProvider>
+            <MandiApp />
+          </TenantProvider>
+        </AuthProvider>
+      </SiteProvider>
     </LanguageProvider>
   );
 }

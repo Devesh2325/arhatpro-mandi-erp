@@ -10,9 +10,8 @@ import {
   BookOpen,
   ClipboardCheck,
   FileText,
-  Settings, 
-  ShieldAlert, 
-  LogOut 
+  Settings,
+  LogOut
 } from 'lucide-react';
 
 export default function Sidebar({ activeTab, setActiveTab }) {
@@ -197,26 +196,6 @@ export default function Sidebar({ activeTab, setActiveTab }) {
               </button>
             );
           })}
-
-          {/* Super Admin Console Button (Only for Platform Owner) */}
-          {user?.role === 'super_admin' && (
-            <div className="pt-3">
-              <div className="text-[10px] font-black text-purple-400 uppercase tracking-wider px-3 py-1">
-                {t('common.super_admin')}
-              </div>
-              <button
-                onClick={() => setActiveTab('super-admin')}
-                className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer ${
-                  activeTab === 'super-admin'
-                    ? 'bg-purple-900 text-white shadow-md'
-                    : 'bg-purple-100 text-purple-900 hover:bg-purple-200'
-                }`}
-              >
-                <ShieldAlert className="w-4 h-4 text-purple-600" />
-                <span>{t('common.super_admin')}</span>
-              </button>
-            </div>
-          )}
         </nav>
       </div>
 

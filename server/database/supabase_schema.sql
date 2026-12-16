@@ -464,3 +464,62 @@ CREATE INDEX IF NOT EXISTS idx_password_reset_user ON password_reset_requests(us
 -- and records it in app_migrations (id 'plans_v2'); nothing to run for that here.
 -- Plan limits count gaadi entries per month
 CREATE INDEX IF NOT EXISTS idx_arrivals_tenant_created ON arrivals(tenant_id, created_at);
+
+-- ---- Super admin console: website enquiries ----
+-- Email given on the website form (optional), so the super admin can reply by email
+ALTER TABLE demo_leads ADD COLUMN IF NOT EXISTS email TEXT;
+ALTER TABLE demo_leads ADD COLUMN IF NOT EXISTS updated_at TEXT;
+-- Every email reply and internal note on an enquiry, oldest first
+CREATE TABLE IF NOT EXISTS lead_replies (
+  id TEXT PRIMARY KEY,
+  lead_id TEXT NOT NULL,
+  channel TEXT NOT NULL,
+  to_address TEXT,
+  subject TEXT,
+  body TEXT NOT NULL,
+  status TEXT NOT NULL,
+  error TEXT,
+  provider_id TEXT,
+  created_by TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_lead_replies_lead ON lead_replies(lead_id, created_at);
+
+-- ---- Super admin console: website settings (text, contact, sections, SEO, prices) ----
+-- One row per setting; value is JSON. No row = the built-in default.
+CREATE TABLE IF NOT EXISTS site_settings (
+  setting_key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT,
+  updated_by TEXT
+);
+
+-- ---- Super admin console: blog (public at /blog) ----
+-- body is simple Markdown (## headings, **bold**, lists, links); times are ISO text
+CREATE TABLE IF NOT EXISTS blog_posts (
+  id TEXT PRIMARY KEY,
+  slug TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  excerpt TEXT,
+  body TEXT NOT NULL,
+  cover_image TEXT,
+  language TEXT DEFAULT 'en',
+  status TEXT DEFAULT 'draft',
+  seo_title TEXT,
+  seo_description TEXT,
+  author_name TEXT,
+  published_at TEXT,
+  created_at TEXT,
+  updated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_blog_posts_status ON blog_posts(status, published_at);
+
+-- ---- Super admin console: plan expiry follow-ups (calls / WhatsApp reminders noted) ----
+CREATE TABLE IF NOT EXISTS tenant_followups (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  note TEXT NOT NULL,
+  created_by TEXT,
+  created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_tenant_followups_tenant ON tenant_followups(tenant_id, created_at);

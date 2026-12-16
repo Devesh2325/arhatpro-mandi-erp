@@ -1,30 +1,65 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useTenant, BUSINESS_PRESETS } from '../context/TenantContext';
-import { useLanguage } from '../context/LanguageContext';
+import { useLanguage, SUPPORTED_LANGUAGES } from '../context/LanguageContext';
 import SuperAdminUsers from '../components/SuperAdminUsers';
-import { ShieldAlert, Users, CreditCard, Calendar, Eye, CheckCircle, AlertTriangle, RefreshCw, Clock, ArrowUpRight, Search, Zap, Lock } from 'lucide-react';
+import SuperAdminEnquiries, { formatDateTime } from '../components/SuperAdminEnquiries';
+import {
+  ShieldAlert, Users, CreditCard, Eye, CheckCircle, AlertTriangle, RefreshCw, Clock, ArrowUpRight, Search,
+  LayoutDashboard, Building2, UserPlus, Mail, KeyRound, LogOut, Menu, X, Languages, ChevronRight, Globe,
+  BellRing, Newspaper
+} from 'lucide-react';
+import SuperAdminWebsite from '../components/SuperAdminWebsite';
+import SuperAdminBlog from '../components/SuperAdminBlog';
+import SuperAdminFollowups from '../components/SuperAdminFollowups';
 
-export default function SuperAdmin() {
-  const { user } = useAuth();
-  const { startImpersonation } = useTenant();
-  const { t } = useLanguage();
+const SECTIONS = [
+  { id: 'overview', icon: LayoutDashboard, label: 'superConsole.navOverview' },
+  { id: 'agencies', icon: Building2, label: 'superConsole.navAgencies' },
+  { id: 'followups', icon: BellRing, label: 'superConsole.navFollowups', badge: 'followupCount' },
+  { id: 'requests', icon: UserPlus, label: 'superConsole.navRequests', badge: 'pendingCount' },
+  { id: 'enquiries', icon: Mail, label: 'superConsole.navEnquiries', badge: 'newLeadsCount' },
+  { id: 'website', icon: Globe, label: 'superConsole.navWebsite' },
+  { id: 'blog', icon: Newspaper, label: 'superConsole.navBlog' },
+  { id: 'users', icon: KeyRound, label: 'superConsole.navUsers', badge: 'pinRequestCount' }
+];
+const SECTION_KEY = 'super_admin_section';
+
+// The platform owner's console: only platform work (agencies, plans, sign-up requests, website
+// enquiries, logins). The agency screens (entries, sales, books...) are not shown here; "Audit view"
+// opens an agency's screens read-only.
+export default function SuperAdmin({ onChangePin }) {
+  const { user, logout } = useAuth();
+  const { t, language, setLanguage } = useLanguage();
+  const [section, setSectionState] = useState(() => {
+    const saved = sessionStorage.getItem(SECTION_KEY);
+    return SECTIONS.some(s => s.id === saved) ? saved : 'overview';
+  });
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const [metrics, setMetrics] = useState(null);
   const [tenants, setTenants] = useState([]);
   const [requests, setRequests] = useState([]);
-  const [leads, setLeads] = useState([]);
+  const [recentLeads, setRecentLeads] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [message, setMessage] = useState(null);
-  const [actionLoading, setActionLoading] = useState(false);
 
-  useEffect(() => {
-    loadAll();
+  const setSection = (id) => {
+    setSectionState(id);
+    sessionStorage.setItem(SECTION_KEY, id);
+    setMenuOpen(false);
+  };
+
+  const loadMetrics = useCallback(async () => {
+    try {
+      const mRes = await api.getAdminMetrics();
+      setMetrics(mRes.metrics || {});
+    } catch (err) {
+      console.error('Failed to load metrics:', err);
+    }
   }, []);
 
-  const loadAll = async () => {
+  const loadAll = useCallback(async () => {
     setLoading(true);
     try {
       const [mRes, tRes, rRes, lRes] = await Promise.all([
@@ -36,226 +71,375 @@ export default function SuperAdmin() {
       setMetrics(mRes.metrics || {});
       setTenants(tRes.tenants || []);
       setRequests(rRes.requests || []);
-      setLeads(lRes);
+      setRecentLeads(lRes.slice(0, 5));
     } catch (err) {
       console.error('Failed to load super admin data:', err);
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => { loadAll(); }, [loadAll]);
+
+  const current = SECTIONS.find(s => s.id === section) || SECTIONS[0];
+
+  const renderSection = () => {
+    switch (section) {
+      case 'agencies':
+        return <AgenciesSection tenants={tenants} loading={loading} reload={loadAll} />;
+      case 'requests':
+        return <RequestsSection requests={requests} reload={loadAll} />;
+      case 'enquiries':
+        return <SuperAdminEnquiries onChanged={loadMetrics} />;
+      case 'users':
+        return <SuperAdminUsers />;
+      case 'website':
+        return <SuperAdminWebsite />;
+      case 'blog':
+        return <SuperAdminBlog />;
+      case 'followups':
+        return <SuperAdminFollowups onChanged={() => { loadMetrics(); }} />;
+      default:
+        return (
+          <OverviewSection
+            metrics={metrics}
+            tenants={tenants}
+            requests={requests}
+            recentLeads={recentLeads}
+            goTo={setSection}
+          />
+        );
+    }
   };
 
-  const handleUpdateBusinessType = async (tenantId, newType) => {
+  const NavList = () => (
+    <nav className="space-y-1">
+      {SECTIONS.map(s => {
+        const Icon = s.icon;
+        const active = s.id === section;
+        const count = s.badge ? Number(metrics?.[s.badge]) || 0 : 0;
+        return (
+          <button
+            key={s.id}
+            type="button"
+            data-section={s.id}
+            onClick={() => setSection(s.id)}
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold transition-colors text-left ${
+              active ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-300 hover:bg-white/10 hover:text-white'
+            }`}
+          >
+            <Icon className="w-4 h-4 shrink-0" />
+            <span className="flex-1">{t(s.label)}</span>
+            {count > 0 && (
+              <span className={`min-w-[20px] text-center px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                active ? 'bg-white text-indigo-700' : 'bg-amber-400 text-slate-950'
+              }`}>
+                {count}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </nav>
+  );
+
+  const sidebar = (
+    <aside className="w-64 h-full bg-slate-950 text-white flex flex-col">
+      <div className="p-5 border-b border-white/10 flex items-center gap-2.5">
+        <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center">
+          <ShieldAlert className="w-5 h-5" />
+        </div>
+        <div className="min-w-0">
+          <div className="font-black text-sm leading-tight">{t('superConsole.brand')}</div>
+          <div className="text-[10px] text-indigo-300 font-semibold uppercase tracking-wider">{t('superConsole.brandSub')}</div>
+        </div>
+        <button type="button" onClick={() => setMenuOpen(false)} className="ml-auto md:hidden p-1.5 rounded-lg hover:bg-white/10" aria-label={t('superConsole.closeMenu')}>
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+      <div className="p-3 flex-1 overflow-y-auto">
+        <NavList />
+      </div>
+      <div className="p-3 border-t border-white/10 space-y-2">
+        <div className="px-2">
+          <div className="text-xs font-bold truncate">{user?.name}</div>
+          <div className="text-[10px] text-slate-400 truncate">{user?.email}</div>
+        </div>
+        <div className="flex gap-1.5">
+          <button
+            type="button"
+            onClick={onChangePin}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-bold text-slate-200"
+          >
+            <KeyRound className="w-3.5 h-3.5" /> {t('superConsole.changePassword')}
+          </button>
+          <button
+            type="button"
+            onClick={logout}
+            className="px-3 py-2 rounded-lg bg-white/5 hover:bg-rose-600 text-slate-200 hover:text-white"
+            title={t('superConsole.logout')}
+            aria-label={t('superConsole.logout')}
+          >
+            <LogOut className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-100 flex antialiased">
+      {/* Sidebar: fixed on desktop, drawer on mobile */}
+      <div className={`fixed inset-y-0 left-0 z-40 md:sticky md:top-0 md:h-screen transition-transform duration-200 ${
+        menuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+      }`}>
+        {sidebar}
+      </div>
+      {menuOpen && <div className="fixed inset-0 z-30 bg-black/60 md:hidden" onClick={() => setMenuOpen(false)} />}
+
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="sticky top-0 z-20 h-16 bg-white border-b border-slate-200 flex items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex items-center gap-2 min-w-0">
+            <button type="button" onClick={() => setMenuOpen(true)} className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100" aria-label={t('superConsole.openMenu')}>
+              <Menu className="w-5 h-5" />
+            </button>
+            <h1 className="font-black text-slate-900 text-base sm:text-lg truncate">{t(current.label)}</h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center bg-slate-100 px-2 py-1.5 rounded-xl border border-slate-200">
+              <Languages className="w-3.5 h-3.5 text-slate-500 mr-1" />
+              <select
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+                className="bg-transparent text-xs font-bold text-slate-700 focus:outline-none cursor-pointer"
+                aria-label={t('app.selectLanguage')}
+              >
+                {SUPPORTED_LANGUAGES.map(lang => (
+                  <option key={lang.code} value={lang.code}>{lang.nativeName}</option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="button"
+              onClick={loadAll}
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">{t('superConsole.refresh')}</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          {renderSection()}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function Notice({ message }) {
+  if (!message) return null;
+  return (
+    <div className={`p-4 rounded-lg flex items-center gap-3 text-sm font-medium ${
+      message.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
+    }`}>
+      {message.type === 'success' ? <CheckCircle className="w-5 h-5 flex-shrink-0" /> : <AlertTriangle className="w-5 h-5 flex-shrink-0" />}
+      <span>{message.text}</span>
+    </div>
+  );
+}
+
+function KpiCard({ label, value, note, icon: Icon, tone = 'text-slate-900', onClick }) {
+  const Tag = onClick ? 'button' : 'div';
+  return (
+    <Tag
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      className={`text-left bg-white p-5 rounded-xl border border-slate-200 shadow-sm ${onClick ? 'hover:border-indigo-300 hover:shadow-md transition-all' : ''}`}
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">{label}</span>
+        <Icon className="w-5 h-5 text-indigo-600" />
+      </div>
+      <div className={`text-2xl font-black mt-2 ${tone}`}>{value}</div>
+      {note && <div className="text-xs text-slate-500 mt-1">{note}</div>}
+    </Tag>
+  );
+}
+
+function OverviewSection({ metrics, tenants, requests, recentLeads, goTo }) {
+  const { t } = useLanguage();
+  const activeSubs = metrics?.stateCounts
+    ? (metrics.stateCounts.active || 0) + (metrics.stateCounts.grace || 0)
+    : tenants.filter(tn => tn.status === 'active').length;
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <KpiCard label={t('superAdmin.totalAgencies')} value={metrics?.totalAgencies ?? tenants.length} icon={Users} onClick={() => goTo('agencies')} />
+        <KpiCard label={t('superAdmin.activeSubscriptions')} value={activeSubs} icon={CreditCard} tone="text-emerald-600" note={t('superConsole.paidPlansNote')} />
+        <KpiCard
+          label={t('superAdmin.estimatedArr')}
+          value={`₹${Math.round((Number(metrics?.estimatedMrr) || 0) * 12).toLocaleString('en-IN')}`}
+          icon={ArrowUpRight}
+          note={metrics ? t('superAdmin.planMix', {
+            trial: metrics.trialCount || 0,
+            grace: metrics.expiringCount || 0,
+            free: metrics.planCounts?.Free || 0
+          }) : null}
+        />
+        <KpiCard label={t('superAdmin.pendingRequests')} value={metrics?.pendingCount ?? requests.length} icon={Clock} tone="text-amber-600" onClick={() => goTo('requests')} />
+        <KpiCard label={t('superConsole.newEnquiries')} value={metrics?.newLeadsCount ?? 0} icon={Mail} tone="text-sky-600" onClick={() => goTo('enquiries')} />
+        <KpiCard label={t('superConsole.pinRequests')} value={metrics?.pinRequestCount ?? 0} icon={KeyRound} tone="text-rose-600" onClick={() => goTo('users')} />
+        <KpiCard
+          label={t('superConsole.followupsDue')}
+          value={metrics?.followupCount ?? 0}
+          icon={BellRing}
+          tone="text-amber-600"
+          note={t('superConsole.followupsNote', { total: metrics?.followupTotal ?? 0 })}
+          onClick={() => goTo('followups')}
+        />
+      </div>
+
+      {metrics?.planCounts && (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h2 className="text-sm font-black text-slate-900 mb-3">{t('superConsole.agenciesByPlan')}</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {['Free', 'Starter', 'Pro', 'Enterprise'].map(p => (
+              <div key={p} className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="text-[11px] font-bold text-slate-500">{t(`plans.${p.toLowerCase()}`)}</div>
+                <div className="text-xl font-black text-slate-900">{metrics.planCounts[p] || 0}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="p-5 border-b border-slate-200 flex items-center justify-between">
+          <h2 className="text-sm font-black text-slate-900">{t('superConsole.latestEnquiries')}</h2>
+          <button type="button" onClick={() => goTo('enquiries')} className="text-xs font-bold text-indigo-600 hover:underline inline-flex items-center gap-0.5">
+            {t('superConsole.viewAll')} <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+        {recentLeads.length === 0 ? (
+          <div className="p-6 text-center text-slate-400 text-sm">{t('enquiries.empty')}</div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {recentLeads.map(l => (
+              <button key={l.id} type="button" onClick={() => goTo('enquiries')} className="w-full text-left px-5 py-3 hover:bg-slate-50 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-slate-900 truncate">{l.name}</div>
+                  <div className="text-xs text-slate-500 truncate">{l.message || l.mandi_name || l.phone}</div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="text-[10px] font-bold text-slate-600">{t(`enquiries.status_${l.status || 'New'}`)}</div>
+                  <div className="text-[10px] text-slate-400">{formatDateTime(l.created_at)}</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AgenciesSection({ tenants, loading, reload }) {
+  const { t } = useLanguage();
+  const { startImpersonation } = useTenant();
+  const [searchTerm, setSearchTerm] = useState('');
+  const [message, setMessage] = useState(null);
+  const [actionLoading, setActionLoading] = useState(false);
+
+  const act = async (fn, successText, errorKey) => {
     setActionLoading(true);
     setMessage(null);
     try {
-      const preset = BUSINESS_PRESETS.find(p => p.id === newType);
-      await api.updateTenant(tenantId, {
+      await fn();
+      setMessage({ type: 'success', text: successText });
+      reload();
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message || t(errorKey) });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleUpdateBusinessType = (tenantId, newType) => {
+    const preset = BUSINESS_PRESETS.find(p => p.id === newType);
+    return act(
+      () => api.updateTenant(tenantId, {
         business_type: newType,
         workspace_config: preset ? JSON.stringify(preset.config) : undefined,
         onboarding_completed: 1
-      });
-      setMessage({ type: 'success', text: t('superAdmin.updatedMandiBusinessType', { value: preset ? t(`business.${preset.id}.name`) : newType }) });
-      loadAll();
-    } catch (err) {
-      setMessage({ type: 'error', text: err.message || t('errors.updateBusinessType') });
-    } finally {
-      setActionLoading(false);
-    }
+      }),
+      t('superAdmin.updatedMandiBusinessType', { value: preset ? t(`business.${preset.id}.name`) : newType }),
+      'errors.updateBusinessType'
+    );
   };
 
-  const handleUpdatePlan = async (tenantId, newPlan) => {
-    setActionLoading(true);
-    setMessage(null);
-    try {
-      await api.updateTenantSubscription(tenantId, { plan: newPlan });
-      setMessage({ type: 'success', text: t('superAdmin.updatedSubscriptionPlan', { newPlan: newPlan.toUpperCase() }) });
-      loadAll();
-    } catch (err) {
-      setMessage({ type: 'error', text: err.message || t('errors.updatePlan') });
-    } finally {
-      setActionLoading(false);
-    }
-  };
+  const handleUpdatePlan = (tenantId, newPlan) => act(
+    () => api.updateTenantSubscription(tenantId, { plan: newPlan }),
+    t('superAdmin.updatedSubscriptionPlan', { newPlan: newPlan.toUpperCase() }),
+    'errors.updatePlan'
+  );
 
-  const handleExtendValidity = async (tenantId, days) => {
-    setActionLoading(true);
-    setMessage(null);
-    try {
-      await api.extendSubscription(tenantId, days);
-      setMessage({ type: 'success', text: t('superAdmin.extendedSubscriptionValidityDays', { days: days }) });
-      loadAll();
-    } catch (err) {
-      setMessage({ type: 'error', text: err.message || t('errors.extendSubscription') });
-    } finally {
-      setActionLoading(false);
-    }
-  };
+  const handleExtendValidity = (tenantId, days) => act(
+    () => api.extendSubscription(tenantId, days),
+    t('superAdmin.extendedSubscriptionValidityDays', { days }),
+    'errors.extendSubscription'
+  );
 
-  const handleToggleStatus = async (tenantId, currentStatus) => {
+  const handleToggleStatus = (tenantId, currentStatus) => {
     const newStatus = currentStatus === 'active' ? 'suspended' : 'active';
-    setActionLoading(true);
-    setMessage(null);
-    try {
-      await api.toggleTenantStatus(tenantId, newStatus);
-      setMessage({ type: 'success', text: t('superAdmin.tenantStatusSet', { newStatus: newStatus.toUpperCase() }) });
-      loadAll();
-    } catch (err) {
-      setMessage({ type: 'error', text: err.message || t('errors.updateStatus') });
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleRequestAction = async (requestId, status) => {
-    setActionLoading(true);
-    setMessage(null);
-    try {
-      await api.resolveAdminRequest(requestId, status);
-      setMessage({ type: 'success', text: t('superAdmin.accessRequest', { status: status }) });
-      loadAll();
-    } catch (err) {
-      setMessage({ type: 'error', text: err.message || t('errors.resolveRequest') });
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleLeadStatus = async (leadId, status) => {
-    setMessage(null);
-    try {
-      await api.updateLeadStatus(leadId, status);
-      setLeads(prev => prev.map(l => (l.id === leadId ? { ...l, status } : l)));
-    } catch (err) {
-      setMessage({ type: 'error', text: err.message || t('errors.updateLead') });
-    }
+    return act(
+      () => api.toggleTenantStatus(tenantId, newStatus),
+      t('superAdmin.tenantStatusSet', { newStatus: newStatus.toUpperCase() }),
+      'errors.updateStatus'
+    );
   };
 
   const handleAuditImpersonate = async (tenant) => {
     try {
       await startImpersonation(tenant.id);
-      setMessage({ type: 'success', text: t('superAdmin.enteredViewOnlyAuditImpersonation', { name: tenant.name }) });
     } catch (err) {
       setMessage({ type: 'error', text: err.message || t('errors.impersonate') });
     }
   };
 
-  const filteredTenants = tenants.filter(tn => 
-    tn.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    tn.apmc_license?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    tn.subdomain?.toLowerCase().includes(searchTerm.toLowerCase())
+  const term = searchTerm.toLowerCase();
+  const filteredTenants = tenants.filter(tn =>
+    tn.name?.toLowerCase().includes(term) ||
+    tn.apmc_license?.toLowerCase().includes(term) ||
+    tn.subdomain?.toLowerCase().includes(term)
   );
 
   return (
-    <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-6 text-white shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-4 border border-indigo-900/50">
-        <div>
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-semibold uppercase tracking-wider mb-2">
-            <ShieldAlert className="w-3.5 h-3.5 text-indigo-400" /> {t('superAdmin.platformOwnerHq')}
-          </div>
-          <h1 className="text-2xl font-black tracking-tight text-white flex items-center gap-2">
-            {t('superAdmin.superAdminControlCenter')}
-          </h1>
-          <p className="text-xs text-indigo-200 mt-1 max-w-xl">
-            {t('superAdmin.logged')} <span className="font-bold text-white underline">{user?.email}</span>{t('superAdmin.manageSaasSubscriptionTiersMonthly')}
-          </p>
-        </div>
-        <button
-          onClick={loadAll}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition-all shadow-md"
-        >
-          <RefreshCw className="w-4 h-4" /> {t('superAdmin.refreshTelemetry')}
-        </button>
-      </div>
-
-      {message && (
-        <div className={`p-4 rounded-lg flex items-center gap-3 text-sm font-medium ${
-          message.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
-        }`}>
-          {message.type === 'success' ? <CheckCircle className="w-5 h-5 flex-shrink-0" /> : <AlertTriangle className="w-5 h-5 flex-shrink-0" />}
-          <span>{message.text}</span>
-        </div>
-      )}
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('superAdmin.totalAgencies')}</span>
-            <Users className="w-5 h-5 text-indigo-600" />
-          </div>
-          <div className="text-2xl font-black text-gray-900 mt-2">{metrics?.total_tenants || tenants.length}</div>
-          <div className="text-xs text-indigo-600 font-semibold mt-1">{t('superAdmin.multiTenantIsolated')}</div>
-        </div>
-
-        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('superAdmin.activeSubscriptions')}</span>
-            <CreditCard className="w-5 h-5 text-emerald-600" />
-          </div>
-          <div className="text-2xl font-black text-emerald-600 mt-2">
-            {metrics?.stateCounts
-              ? (metrics.stateCounts.active || 0) + (metrics.stateCounts.grace || 0)
-              : tenants.filter(tn => tn.status === 'active').length}
-          </div>
-          <div className="text-xs text-gray-400 mt-1">{t('superAdmin.monthlyYearlyEnterprise')}</div>
-        </div>
-
-        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('superAdmin.estimatedArr')}</span>
-            <ArrowUpRight className="w-5 h-5 text-indigo-600" />
-          </div>
-          <div className="text-2xl font-black text-gray-900 mt-2">
-            ₹{Math.round((Number(metrics?.estimatedMrr) || 0) * 12).toLocaleString('en-IN')}
-          </div>
-          <div className="text-xs text-emerald-600 font-semibold mt-1">{t('superAdmin.basedOnCurrentPlans')}</div>
-          {metrics && (
-            <div className="text-[11px] text-gray-500 mt-1">
-              {t('superAdmin.planMix', {
-                trial: metrics.trialCount || 0,
-                grace: metrics.expiringCount || 0,
-                free: metrics.planCounts?.Free || 0
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('superAdmin.pendingRequests')}</span>
-            <Clock className="w-5 h-5 text-amber-600" />
-          </div>
-          <div className="text-2xl font-black text-amber-600 mt-2">{requests.length}</div>
-          <div className="text-xs text-amber-700 font-semibold mt-1">{t('superAdmin.awaitingApmcVerification')}</div>
-        </div>
-      </div>
-
-      {/* Users & passwords: forgot-PIN requests and PIN reset for any login */}
-      <SuperAdminUsers />
-
-      {/* Tenant Subscriptions Management Table */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden space-y-4">
-        <div className="p-5 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-50">
+    <div className="space-y-4">
+      <Notice message={message} />
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50">
           <div>
-            <h2 className="text-base font-bold text-gray-900">{t('superAdmin.tenantAgenciesSubscriptionTiers')}</h2>
-            <p className="text-xs text-gray-500">{t('superAdmin.configureTierAccessExtendLicensing')}</p>
+            <h2 className="text-base font-bold text-slate-900">{t('superAdmin.tenantAgenciesSubscriptionTiers')}</h2>
+            <p className="text-xs text-slate-500">{t('superAdmin.configureTierAccessExtendLicensing')}</p>
           </div>
           <div className="relative w-full sm:w-64">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder={t('superAdmin.searchAgencyNameLicense')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 outline-none"
+              className="w-full pl-9 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 outline-none"
             />
           </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-gray-600">
-            <thead className="bg-gray-50 text-xs font-semibold text-gray-700 uppercase tracking-wider border-b border-gray-200">
+          <table className="w-full text-left text-sm text-slate-600">
+            <thead className="bg-slate-50 text-xs font-semibold text-slate-700 uppercase tracking-wider border-b border-slate-200">
               <tr>
                 <th className="py-3 px-4">{t('superAdmin.agencyFirmName')}</th>
                 <th className="py-3 px-4">{t('superAdmin.apmcLicense')}</th>
@@ -266,21 +450,20 @@ export default function SuperAdmin() {
                 <th className="py-3 px-4 text-right">{t('superAdmin.adminActions')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr><td colSpan="7" className="text-center py-8 text-gray-400">{t('superAdmin.loadingTenants')}</td></tr>
+                <tr><td colSpan="7" className="text-center py-8 text-slate-400">{t('superAdmin.loadingTenants')}</td></tr>
               ) : filteredTenants.length === 0 ? (
-                <tr><td colSpan="7" className="text-center py-8 text-gray-400">{t('superAdmin.noTenantsFound')}</td></tr>
+                <tr><td colSpan="7" className="text-center py-8 text-slate-400">{t('superAdmin.noTenantsFound')}</td></tr>
               ) : (
                 filteredTenants.map((tenant) => {
                   const isActive = tenant.status === 'active';
                   const expiryDate = tenant.valid_until ? new Date(tenant.valid_until).toLocaleDateString('en-IN') : t('superAdmin.lifetime');
-
                   return (
-                    <tr key={tenant.id} className="hover:bg-gray-50 transition-colors">
+                    <tr key={tenant.id} className="hover:bg-slate-50 transition-colors">
                       <td className="py-3 px-4">
-                        <div className="font-bold text-gray-900">{tenant.name || tenant.firm_name}</div>
-                        <div className="text-xs text-gray-400">{t('superAdmin.id')} {tenant.id} {t('superAdmin.subdomain')} {tenant.subdomain}</div>
+                        <div className="font-bold text-slate-900">{tenant.name || tenant.firm_name}</div>
+                        <div className="text-xs text-slate-400">{t('superAdmin.id')} {tenant.id}</div>
                       </td>
                       <td className="py-3 px-4 font-mono text-xs">{tenant.apmc_license || tenant.apmc_license_no || '—'}</td>
                       <td className="py-3 px-4">
@@ -292,9 +475,7 @@ export default function SuperAdmin() {
                           title={t('superAdmin.superAdminChangeMandiBusiness')}
                         >
                           {BUSINESS_PRESETS.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.icon} {t(`business.${p.id}.name`)}
-                            </option>
+                            <option key={p.id} value={p.id}>{p.icon} {t(`business.${p.id}.name`)}</option>
                           ))}
                         </select>
                       </td>
@@ -318,12 +499,12 @@ export default function SuperAdmin() {
                         )}
                       </td>
                       <td className="py-3 px-4">
-                        <div className="text-xs font-medium text-gray-800">{expiryDate}</div>
+                        <div className="text-xs font-medium text-slate-800">{expiryDate}</div>
                         <div className="flex gap-1 mt-1">
                           <button
                             onClick={() => handleExtendValidity(tenant.id, 30)}
                             disabled={actionLoading}
-                            className="px-1.5 py-0.5 bg-gray-100 hover:bg-indigo-50 hover:text-indigo-600 text-gray-600 rounded text-[10px] font-bold transition-colors"
+                            className="px-1.5 py-0.5 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-600 rounded text-[10px] font-bold transition-colors"
                             title={t('superAdmin.add30Days')}
                           >
                             {t('superAdmin.plus30Days')}
@@ -331,7 +512,7 @@ export default function SuperAdmin() {
                           <button
                             onClick={() => handleExtendValidity(tenant.id, 365)}
                             disabled={actionLoading}
-                            className="px-1.5 py-0.5 bg-gray-100 hover:bg-emerald-50 hover:text-emerald-600 text-gray-600 rounded text-[10px] font-bold transition-colors"
+                            className="px-1.5 py-0.5 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-600 text-slate-600 rounded text-[10px] font-bold transition-colors"
                             title={t('superAdmin.add1Year')}
                           >
                             {t('superAdmin.plus1Year')}
@@ -371,117 +552,87 @@ export default function SuperAdmin() {
           </table>
         </div>
       </div>
+    </div>
+  );
+}
 
-      {/* Pending Access Requests */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-        <div className="p-5 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
+function RequestsSection({ requests, reload }) {
+  const { t } = useLanguage();
+  const [message, setMessage] = useState(null);
+  const [actionLoading, setActionLoading] = useState(false);
+
+  const handleRequestAction = async (requestId, status) => {
+    setActionLoading(true);
+    setMessage(null);
+    try {
+      const res = await api.resolveAdminRequest(requestId, status);
+      // Approval returns the new agency's temporary PIN: show it once
+      setMessage({ type: 'success', text: res?.message || t('superAdmin.accessRequest', { status }) });
+      reload();
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message || t('errors.resolveRequest') });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <Notice message={message} />
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="p-5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-gray-900">{t('superAdmin.pendingAgencyRegistrationRequests')}</h2>
-            <p className="text-xs text-gray-500">{t('superAdmin.selfServeCommissionAgentOnboarding')}</p>
+            <h2 className="text-base font-bold text-slate-900">{t('superAdmin.pendingAgencyRegistrationRequests')}</h2>
+            <p className="text-xs text-slate-500">{t('superAdmin.selfServeCommissionAgentOnboarding')}</p>
           </div>
           <span className="px-2 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-bold">
             {requests.length} {t('superAdmin.requests')}
           </span>
         </div>
 
-        <table className="w-full text-left text-sm text-gray-600">
-          <thead className="bg-gray-50 text-xs font-semibold text-gray-700 uppercase tracking-wider border-b border-gray-200">
-            <tr>
-              <th className="py-3 px-4">{t('superAdmin.applicantName')}</th>
-              <th className="py-3 px-4">{t('superAdmin.firmAgency')}</th>
-              <th className="py-3 px-4">{t('superAdmin.apmcLicense')}</th>
-              <th className="py-3 px-4">{t('superAdmin.tier')}</th>
-              <th className="py-3 px-4 text-right">{t('common.actions')}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {requests.length === 0 ? (
-              <tr><td colSpan="5" className="text-center py-6 text-gray-400">{t('superAdmin.noPendingAccessRequests')}</td></tr>
-            ) : (
-              requests.map(r => (
-                <tr key={r.id} className="hover:bg-gray-50">
-                  <td className="py-3 px-4">
-                    <div className="font-bold text-gray-900">{r.full_name}</div>
-                    <div className="text-xs text-gray-400">{r.email} • {r.phone}</div>
-                  </td>
-                  <td className="py-3 px-4 font-semibold">{r.firm_name}</td>
-                  <td className="py-3 px-4 font-mono text-xs">{r.license_number || t('superAdmin.underProcess')}</td>
-                  <td className="py-3 px-4">
-                    <span className="capitalize px-2 py-0.5 rounded text-xs font-bold bg-indigo-50 text-indigo-700">
-                      {t(`plans.${String(r.requested_plan || 'monthly').toLowerCase()}`)}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-right space-x-2">
-                    <button
-                      onClick={() => handleRequestAction(r.id, 'approved')}
-                      disabled={actionLoading}
-                      className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold"
-                    >
-                      {t('superAdmin.approve')}
-                    </button>
-                    <button
-                      onClick={() => handleRequestAction(r.id, 'rejected')}
-                      disabled={actionLoading}
-                      className="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold"
-                    >
-                      {t('superAdmin.reject')}
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Demo requests from the landing page */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-        <div className="p-5 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-bold text-gray-900">{t('superAdmin.demoRequests')}</h2>
-            <p className="text-xs text-gray-500">{t('superAdmin.demoRequestsDesc')}</p>
-          </div>
-          <span className="px-2 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-bold">
-            {leads.filter(l => l.status === 'New').length} {t('superAdmin.leadStatus_New')}
-          </span>
-        </div>
-
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-gray-600">
-            <thead className="bg-gray-50 text-xs font-semibold text-gray-700 uppercase tracking-wider border-b border-gray-200">
+          <table className="w-full text-left text-sm text-slate-600">
+            <thead className="bg-slate-50 text-xs font-semibold text-slate-700 uppercase tracking-wider border-b border-slate-200">
               <tr>
-                <th className="py-3 px-4">{t('superAdmin.leadName')}</th>
-                <th className="py-3 px-4">{t('superAdmin.leadMandi')}</th>
-                <th className="py-3 px-4">{t('superAdmin.leadBusiness')}</th>
-                <th className="py-3 px-4">{t('superAdmin.leadMessage')}</th>
-                <th className="py-3 px-4">{t('superAdmin.leadReceived')}</th>
-                <th className="py-3 px-4 text-right">{t('common.status')}</th>
+                <th className="py-3 px-4">{t('superAdmin.applicantName')}</th>
+                <th className="py-3 px-4">{t('superAdmin.firmAgency')}</th>
+                <th className="py-3 px-4">{t('superAdmin.apmcLicense')}</th>
+                <th className="py-3 px-4">{t('superAdmin.tier')}</th>
+                <th className="py-3 px-4 text-right">{t('common.actions')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
-              {leads.length === 0 ? (
-                <tr><td colSpan="6" className="text-center py-6 text-gray-400">{t('superAdmin.noDemoRequests')}</td></tr>
+            <tbody className="divide-y divide-slate-100">
+              {requests.length === 0 ? (
+                <tr><td colSpan="5" className="text-center py-6 text-slate-400">{t('superAdmin.noPendingAccessRequests')}</td></tr>
               ) : (
-                leads.map(lead => (
-                  <tr key={lead.id} className="hover:bg-gray-50 align-top">
+                requests.map(r => (
+                  <tr key={r.id} className="hover:bg-slate-50">
                     <td className="py-3 px-4">
-                      <div className="font-bold text-gray-900">{lead.name}</div>
-                      <a href={`tel:${lead.phone}`} className="text-xs text-indigo-600 hover:underline">{lead.phone}</a>
+                      <div className="font-bold text-slate-900">{r.full_name || r.proprietor}</div>
+                      <div className="text-xs text-slate-400">{[r.email, r.phone].filter(Boolean).join(' • ')}</div>
                     </td>
-                    <td className="py-3 px-4 text-xs">{lead.mandi_name || '—'}</td>
-                    <td className="py-3 px-4 text-xs">{lead.business_type ? t(`business.${lead.business_type}.name`) : '—'}</td>
-                    <td className="py-3 px-4 text-xs max-w-xs whitespace-pre-wrap break-words">{lead.message || '—'}</td>
-                    <td className="py-3 px-4 text-xs">{lead.created_at ? new Date(lead.created_at).toLocaleString('en-IN') : '—'}</td>
-                    <td className="py-3 px-4 text-right">
-                      <select
-                        value={lead.status || 'New'}
-                        onChange={(e) => handleLeadStatus(lead.id, e.target.value)}
-                        className="px-2 py-1 text-xs font-bold rounded-lg border border-gray-300 bg-white outline-none focus:ring-2 focus:ring-indigo-500"
+                    <td className="py-3 px-4 font-semibold">{r.firm_name}</td>
+                    <td className="py-3 px-4 font-mono text-xs">{r.license_number || r.apmc_license_no || t('superAdmin.underProcess')}</td>
+                    <td className="py-3 px-4">
+                      <span className="capitalize px-2 py-0.5 rounded text-xs font-bold bg-indigo-50 text-indigo-700">
+                        {t(`plans.${String(r.requested_plan || 'monthly').toLowerCase()}`)}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap">
+                      <button
+                        onClick={() => handleRequestAction(r.id, 'approved')}
+                        disabled={actionLoading}
+                        className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold"
                       >
-                        {['New', 'Contacted', 'Closed'].map(s => (
-                          <option key={s} value={s}>{t(`superAdmin.leadStatus_${s}`)}</option>
-                        ))}
-                      </select>
+                        {t('superAdmin.approve')}
+                      </button>
+                      <button
+                        onClick={() => handleRequestAction(r.id, 'rejected')}
+                        disabled={actionLoading}
+                        className="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold"
+                      >
+                        {t('superAdmin.reject')}
+                      </button>
                     </td>
                   </tr>
                 ))

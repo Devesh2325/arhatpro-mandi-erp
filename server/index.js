@@ -116,7 +116,20 @@ const adminRoutes = require('./routes/admin');
 const leadRoutes = require('./routes/leads');
 const paymentRoutes = require('./routes/payments');
 const settlementRoutes = require('./routes/settlements');
+const siteRoutes = require('./routes/site');
+const { refreshSiteSettings } = require('./utils/siteSettings');
 
+// Website settings the super admin changed (incl. plan prices) are re-read every 30 seconds at most,
+// so every server instance charges and shows the current prices
+app.use('/api', async (req, res, next) => {
+  if (req.path !== '/health' && req.path !== '/' && req.path !== '') {
+    try { await refreshSiteSettings(); } catch (e) { /* keeps the last known settings */ }
+  }
+  next();
+});
+
+app.use('/api/site', siteRoutes);
+app.use('/api/blog', require('./routes/blog'));
 app.use('/api/auth', authRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/tenants', tenantRoutes);

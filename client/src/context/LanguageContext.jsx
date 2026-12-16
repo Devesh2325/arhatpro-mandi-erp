@@ -45,6 +45,17 @@ function initialLanguage() {
 
 export function LanguageProvider({ children }) {
   const [language, setLanguageState] = useState(initialLanguage);
+  // Website text changed by the super admin: { en: { 'landing.key': 'text' }, hi: {...} }.
+  // Used before the built-in text; only keys the server allows (landing.*) are ever set.
+  const [overrides, setOverrides] = useState({});
+  const setContentOverrides = useCallback((content) => {
+    const clean = {};
+    for (const lang of Object.keys(DICTIONARIES)) {
+      const texts = content && typeof content[lang] === 'object' ? content[lang] : {};
+      clean[lang] = Object.fromEntries(Object.entries(texts).filter(([k, v]) => k.startsWith('landing.') && typeof v === 'string' && v));
+    }
+    setOverrides(clean);
+  }, []);
 
   const setLanguage = useCallback((lang) => {
     if (!DICTIONARIES[lang]) return;
@@ -57,13 +68,16 @@ export function LanguageProvider({ children }) {
   }, [language]);
 
   const t = useCallback((key, vars) => {
-    const value = lookup(DICTIONARIES[language], key) ?? lookup(DICTIONARIES[DEFAULT_LANGUAGE], key);
+    const value = overrides[language]?.[key]
+      ?? lookup(DICTIONARIES[language], key)
+      ?? overrides[DEFAULT_LANGUAGE]?.[key]
+      ?? lookup(DICTIONARIES[DEFAULT_LANGUAGE], key);
     if (typeof value !== 'string') {
       if (import.meta.env.DEV) console.warn(`[i18n] Missing translation key: "${key}"`);
       return key;
     }
     return interpolate(value, vars);
-  }, [language]);
+  }, [language, overrides]);
 
   const localize = useCallback((englishValue, hindiValue) => {
     if (language === 'hi' && hindiValue) return hindiValue;
@@ -75,8 +89,9 @@ export function LanguageProvider({ children }) {
     setLanguage,
     t,
     localize,
+    setContentOverrides,
     supportedLanguages: SUPPORTED_LANGUAGES
-  }), [language, setLanguage, t, localize]);
+  }), [language, setLanguage, t, localize, setContentOverrides]);
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

@@ -1,6 +1,12 @@
 const { rateLimit } = require('express-rate-limit');
 
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+// Fields allowed to be longer than the usual 4000 characters
+const LONG_TEXT_MAX = 60000;
+const LONG_TEXT_KEYS = new Map([
+  ['postBody', LONG_TEXT_MAX],   // a blog post
+  ['coverImage', 200000]          // a blog cover uploaded as a data:image URL (sanitizeSafeUrl allows up to 200000)
+]);
 
 /**
  * Sanitize an untrusted string to mitigate Stored/Reflected XSS and control-char attacks
@@ -38,6 +44,9 @@ function sanitizeValue(input, depth = 0) {
       // only strip NUL bytes and enforce max length
       if (key === 'password' || key === 'pin' || key === 'pinOrPassword' || key === 'newPin' || key === 'currentPin') {
         out[key] = typeof value === 'string' ? value.replace(/\0/g, '').slice(0, 128) : value;
+      } else if (LONG_TEXT_KEYS.has(key) && typeof value === 'string') {
+        // Long text (a blog post): same cleaning, larger limit
+        out[key] = sanitizeString(value, LONG_TEXT_KEYS.get(key));
       } else {
         out[key] = sanitizeValue(value, depth + 1);
       }
@@ -190,6 +199,7 @@ const forgotLimiter = rateLimit({
 });
 
 module.exports = {
+  LONG_TEXT_MAX,
   forgotLimiter,
   sanitizeString,
   sanitizeValue,

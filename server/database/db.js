@@ -917,6 +917,79 @@ async function initSchema() {
     await run(`CREATE INDEX IF NOT EXISTS idx_arrivals_tenant_created ON arrivals(tenant_id, created_at)`);
   } catch (e) { console.error('Index warning:', e.message); }
 
+  // ---- Super admin console: website enquiries ----
+  // Email given on the website form (optional), so the super admin can reply by email
+  await safeAlter('demo_leads', 'email TEXT');
+  await safeAlter('demo_leads', 'updated_at TEXT');
+  // Every email reply and internal note on an enquiry, oldest first
+  await run(`
+    CREATE TABLE IF NOT EXISTS lead_replies (
+      id TEXT PRIMARY KEY,
+      lead_id TEXT NOT NULL,
+      channel TEXT NOT NULL,      -- email, note
+      to_address TEXT,
+      subject TEXT,
+      body TEXT NOT NULL,
+      status TEXT NOT NULL,       -- sent, failed, saved
+      error TEXT,
+      provider_id TEXT,
+      created_by TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+  try {
+    await run(`CREATE INDEX IF NOT EXISTS idx_lead_replies_lead ON lead_replies(lead_id, created_at)`);
+  } catch (e) { console.error('Index warning:', e.message); }
+
+  // ---- Super admin console: website settings (text, contact, sections, SEO, prices) ----
+  // One row per setting; value is JSON. No row = the built-in default.
+  await run(`
+    CREATE TABLE IF NOT EXISTS site_settings (
+      setting_key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TEXT,
+      updated_by TEXT
+    );
+  `);
+
+  // ---- Super admin console: blog (public at /blog) ----
+  // body is simple Markdown (## headings, **bold**, lists, links); times are ISO text
+  await run(`
+    CREATE TABLE IF NOT EXISTS blog_posts (
+      id TEXT PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      excerpt TEXT,
+      body TEXT NOT NULL,
+      cover_image TEXT,
+      language TEXT DEFAULT 'en',
+      status TEXT DEFAULT 'draft',  -- draft, published
+      seo_title TEXT,
+      seo_description TEXT,
+      author_name TEXT,
+      published_at TEXT,
+      created_at TEXT,
+      updated_at TEXT
+    );
+  `);
+  try {
+    await run(`CREATE INDEX IF NOT EXISTS idx_blog_posts_status ON blog_posts(status, published_at)`);
+  } catch (e) { console.error('Index warning:', e.message); }
+
+  // ---- Super admin console: plan expiry follow-ups (calls / WhatsApp reminders noted) ----
+  await run(`
+    CREATE TABLE IF NOT EXISTS tenant_followups (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL,
+      note TEXT NOT NULL,
+      created_by TEXT,
+      created_at TEXT
+    );
+  `);
+  try {
+    await run(`CREATE INDEX IF NOT EXISTS idx_tenant_followups_tenant ON tenant_followups(tenant_id, created_at)`);
+  } catch (e) { console.error('Index warning:', e.message); }
+
       await seedInitialData();
       // Break-glass: SUPER_ADMIN_RESET_PASSWORD=true sets the super admin's password from SUPER_ADMIN_PASSWORD
       await resetSuperAdminFromEnv();
