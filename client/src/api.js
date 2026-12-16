@@ -72,6 +72,8 @@ export const API = {
   },
   getTenant: (id) => apiRequest(`/tenants/${id}`),
   updateTenant: (id, data) => apiRequest(`/tenants/${id}`, 'PUT', data),
+  // First-time setup / "My work": { showCrates, showChambers, showDriverFreight, showAgent, crops, otherCrops, mandiName, shopNo }
+  setupTenant: (id, data) => apiRequest(`/tenants/${encodeURIComponent(id)}/setup`, 'POST', data),
   updateTenantBranding: async (data) => {
     const me = await apiRequest('/auth/me');
     const tId = me.tenant?.id || me.user?.tenant_id;

@@ -9,7 +9,6 @@ import { whatsappLink } from '../config/site';
 
 export default function AuthModal({
   initialTab = 'login',
-  initialBusinessType = 'banana_store',
   isOpen = true,
   onClose = null,
   isModal = false,
@@ -63,25 +62,10 @@ export default function AuthModal({
 
   const supportLink = whatsappLink(t('auth.forgotWhatsappMessage', { login: forgotIdentifier.trim() }));
 
-  // Signup form state
-  const [signupForm, setSignupForm] = useState({
-    firmName: '',
-    proprietor: '',
-    phone: '',
-    pin: '',
-    shopNo: '',
-    mandiName: 'Kela Mandi, Azadpur & Jalgaon Terminal',
-    businessType: initialBusinessType || 'banana_store',
-    apmcLicenseNo: '',
-    theme: 'amber',
-    logoIcon: '🍌'
-  });
-
-  useEffect(() => {
-    if (initialBusinessType) {
-      handleBusinessTypeChange(initialBusinessType);
-    }
-  }, [initialBusinessType]);
+  // Sign-up asks only what is needed to open the account. What the agency handles (produce,
+  // crates, chambers...) is asked once after the first login (components/FirstSetup.jsx);
+  // shop, mandi, logo and colours are in Settings.
+  const [signupForm, setSignupForm] = useState({ firmName: '', proprietor: '', phone: '', pin: '' });
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
@@ -100,45 +84,6 @@ export default function AuthModal({
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleBusinessTypeChange = (type) => {
-    const defaults = {
-      banana_store: {
-        mandiName: 'Kela Mandi & Banana Terminal',
-        theme: 'amber',
-        logoIcon: '🍌'
-      },
-      cold_storage: {
-        mandiName: 'Potato Cold Storage Complex, UP',
-        theme: 'slate',
-        logoIcon: '🥔'
-      },
-      fruit_vegetable: {
-        mandiName: 'Azadpur Mandi, Delhi',
-        theme: 'emerald',
-        logoIcon: '🍎'
-      },
-      grain_mandi: {
-        mandiName: 'Grain Market Yard, Punjab / Haryana',
-        theme: 'amber',
-        logoIcon: '🌾'
-      },
-      general_wholesale: {
-        mandiName: 'Wholesale APMC Market Yard',
-        theme: 'emerald',
-        logoIcon: '🏢'
-      }
-    };
-
-    const d = defaults[type] || defaults.fruit_vegetable;
-    setSignupForm(prev => ({
-      ...prev,
-      businessType: type,
-      mandiName: d.mandiName,
-      theme: d.theme,
-      logoIcon: d.logoIcon
-    }));
   };
 
   const handleSignupSubmit = async (e) => {
@@ -165,16 +110,7 @@ export default function AuthModal({
 
     setLoading(true);
     try {
-      await signup({
-        ...signupForm,
-        firmName: cleanFirm,
-        proprietor: cleanProp,
-        phone: cleanPhone,
-        pin: cleanPin,
-        shopNo: sanitizeText(signupForm.shopNo, 100),
-        mandiName: sanitizeText(signupForm.mandiName, 150),
-        apmcLicenseNo: sanitizeText(signupForm.apmcLicenseNo, 100)
-      });
+      await signup({ firmName: cleanFirm, proprietor: cleanProp, phone: cleanPhone, pin: cleanPin });
     } catch (err) {
       setError(err.message || t('auth.registrationFailedPleaseTryAgain'));
     } finally {
@@ -380,32 +316,7 @@ export default function AuthModal({
       ) : (
         /* Tab 2: SIGN-UP FORM (MULTI-MANDI / MULTI-STORE PROVISIONING) */
         <form onSubmit={handleSignupSubmit} className="space-y-3.5 text-xs">
-          <div className="bg-emerald-50 p-3 rounded-xl border border-emerald-200 text-emerald-900 text-[11px] leading-relaxed">
-            <strong>{t('auth.multiMandiProvisioning')}</strong> {t('auth.selectBusinessTypeBananaStore')}
-          </div>
-
-          {/* Business / Mandi Type Selector */}
-          <div>
-            <label className="font-bold text-slate-700 block mb-1">
-              {t('auth.selectBusinessStoreCategory')}
-            </label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {['banana_store', 'cold_storage', 'fruit_vegetable', 'grain_mandi', 'general_wholesale'].map(id => ({ id })).map(b => (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => handleBusinessTypeChange(b.id)}
-                  className={`p-2 rounded-xl border text-left transition-all cursor-pointer text-[11px] font-bold ${
-                    signupForm.businessType === b.id 
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-500/20' 
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <p className="font-black">{t(`business.${b.id}.short`)}</p>
-                </button>
-              ))}
-            </div>
-          </div>
+          <p className="text-slate-500 text-[11px] leading-relaxed">{t('auth.signupShortHelp')}</p>
 
           <div>
             <label className="font-bold text-slate-700 block mb-1">{t('auth.firmStoreName')}</label>
@@ -414,7 +325,7 @@ export default function AuthModal({
               required
               value={signupForm.firmName}
               onChange={(e) => setSignupForm({ ...signupForm, firmName: e.target.value })}
-              placeholder={signupForm.businessType === 'banana_store' ? t('auth.firmExampleBanana') : t('auth.firmExampleOther')}
+              placeholder={t('auth.firmExampleOther')}
               className="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:ring-2 focus:ring-emerald-600 outline-none"
             />
           </div>
@@ -444,56 +355,17 @@ export default function AuthModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className="font-bold text-slate-700 block mb-1">{t('auth.set4DigitLoginPin')}</label>
-              <input
-                type="password"
-                required
-                maxLength={6}
-                value={signupForm.pin}
-                onChange={(e) => setSignupForm({ ...signupForm, pin: e.target.value })}
-                placeholder={t('common.example', { value: '1234' })}
-                className="w-full p-2.5 border border-slate-300 rounded-xl font-mono font-bold tracking-widest focus:ring-2 focus:ring-emerald-600 outline-none"
-              />
-            </div>
-            <div>
-              <label className="font-bold text-slate-700 block mb-1">{t('auth.shopChamberShedNo')}</label>
-              <input
-                type="text"
-                value={signupForm.shopNo}
-                onChange={(e) => setSignupForm({ ...signupForm, shopNo: e.target.value })}
-                placeholder={signupForm.businessType === 'banana_store' ? t('auth.shopExampleBanana') : t('auth.shopExampleOther')}
-                className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-600 outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className="font-bold text-slate-700 block mb-1">{t('auth.mandiMarketLocation')}</label>
-              <input
-                type="text"
-                value={signupForm.mandiName}
-                onChange={(e) => setSignupForm({ ...signupForm, mandiName: e.target.value })}
-                className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-600 outline-none"
-              />
-            </div>
-            <div>
-              <label className="font-bold text-slate-700 block mb-1">{t('auth.brandTheme')}</label>
-              <select
-                value={signupForm.theme}
-                onChange={(e) => setSignupForm({ ...signupForm, theme: e.target.value })}
-                className="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white focus:ring-2 focus:ring-emerald-600 outline-none"
-              >
-                <option value="amber">{t('auth.goldenAmberBananaOnion')}</option>
-                <option value="emerald">{t('auth.emeraldGreenAzadpur')}</option>
-                <option value="slate">{t('auth.corporateSlateColdStorage')}</option>
-                <option value="navy">{t('auth.royalNavyBlueVashi')}</option>
-                <option value="purple">{t('auth.imperialPurpleKolar')}</option>
-                <option value="maroon">{t('auth.kashmiriMaroonApple')}</option>
-              </select>
-            </div>
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">{t('auth.set4DigitLoginPin')}</label>
+            <input
+              type="password"
+              required
+              maxLength={6}
+              value={signupForm.pin}
+              onChange={(e) => setSignupForm({ ...signupForm, pin: e.target.value })}
+              placeholder={t('common.example', { value: '1234' })}
+              className="w-full p-2.5 border border-slate-300 rounded-xl font-mono font-bold tracking-widest focus:ring-2 focus:ring-emerald-600 outline-none"
+            />
           </div>
 
           <button

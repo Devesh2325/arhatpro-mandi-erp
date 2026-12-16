@@ -13,13 +13,8 @@ import { openRazorpayCheckout } from '../utils/razorpay';
 import { getTenantRates } from '../utils/rates';
 import { todayIST } from '../utils/format';
 import Modal from '../components/Modal';
-
-const PRIMARY_FLOW_KEYS = {
-  'quick-trade': 'common.quick_trade',
-  arrivals: 'common.arrivals',
-  dashboard: 'common.dashboard'
-};
-import { 
+import MyWorkSettings from '../components/MyWorkSettings';
+import {
   Building2, 
   Palette, 
   Scale, 
@@ -52,7 +47,7 @@ import ResetPinModal from '../components/ResetPinModal';
 import PlanUsageMeter from '../components/PlanUsageMeter';
 
 export default function Settings() {
-  const { currentTenant, activeTenant, applyTheme, refreshTenant, workspaceConfig, workspaceTitle, setIsOnboardingModalOpen } = useTenant();
+  const { currentTenant, activeTenant, applyTheme, refreshTenant } = useTenant();
   const tenant = currentTenant || activeTenant;
   const firmRates = getTenantRates(tenant);
   const { user, isImpersonating } = useAuth();
@@ -1926,7 +1921,7 @@ export default function Settings() {
                           {c.category || t('settings.produce')}
                         </span>
                       </td>
-                      <td className="p-3 font-mono">{c.default_unit || t('settings.box')} ({c.unit_weight_kg || 20} {t('settings.kg')}</td>
+                      <td className="p-3 font-mono">{c.default_unit ? unitLabel(c.default_unit, t) : t('settings.box')} ({c.unit_weight_kg || 20} {t('settings.kg')}</td>
                       <td className="p-3 text-right font-mono">{c.tare_deduction_kg || 1.0} {t('settings.kg2')}</td>
                       <td className="p-3 text-right font-mono font-bold text-emerald-700">{c.standard_commission_pct ?? firmRates.commissionPct}%</td>
                       <td className="p-3 text-right font-mono">₹{c.palledari_rate_per_unit ?? firmRates.unloadingPalledariPerUnit}</td>
@@ -2660,108 +2655,8 @@ export default function Settings() {
         </div>
       )}
 
-      {/* ================= SUB-TAB 12: WORKSPACE & ONBOARDING ================= */}
-      {activeTab === 'WORKSPACE' && (
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6 text-xs">
-          <div className="border-b border-slate-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <span>{workspaceConfig?.icon || '🏢'}</span>
-                <span>{t('settings.workspacePersonalizationBusinessFlow')}</span>
-              </h3>
-              <p className="text-slate-500 text-[11px] mt-0.5">
-                {t('settings.configureMandiBusinessTypeSystem')}
-              </p>
-            </div>
-            {user?.role === 'super_admin' ? (
-              <button
-                type="button"
-                onClick={() => setIsOnboardingModalOpen(true)}
-                className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer w-fit"
-                title={t('settings.superAdminUpdateMandiBusiness')}
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{t('settings.changeBusinessType')}</span>
-              </button>
-            ) : (
-              <div className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-600 text-xs font-bold rounded-xl border border-slate-200">
-                <span>🔒</span>
-                <span>{t('settings.managedSuperAdmin')}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Current Active Mode Card */}
-          <div className="p-5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <span className="text-4xl p-2.5 bg-white rounded-2xl border border-emerald-200 shadow-xs">
-                {workspaceConfig?.icon || '🏢'}
-              </span>
-              <div>
-                <span className="text-[10px] font-black uppercase text-emerald-800 tracking-wider">{t('settings.currentActiveFlow')}</span>
-                <h4 className="text-base font-black text-slate-900 leading-tight">
-                  {workspaceTitle}
-                </h4>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2 text-xs">
-              <div className="bg-white px-3 py-1.5 rounded-xl border border-emerald-200 shadow-2xs">
-                <span className="text-[10px] text-slate-400 block font-bold">{t('settings.defaultUnit3')}</span>
-                <span className="font-bold text-slate-800">{unitLabel(workspaceConfig?.defaultUnit || 'Box (20kg)', t)}</span>
-              </div>
-              <div className="bg-white px-3 py-1.5 rounded-xl border border-emerald-200 shadow-2xs">
-                <span className="text-[10px] text-slate-400 block font-bold">{t('settings.primaryScreen')}</span>
-                <span className="font-bold text-slate-800">{t(PRIMARY_FLOW_KEYS[workspaceConfig?.primaryFlow] || 'common.quick_trade')}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Feature Matrix / Active Toggles Display */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide">
-              {t('settings.activeFeaturesWorkspace')}
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-              <div className={`p-4 rounded-xl border ${workspaceConfig?.showCrates !== false ? 'border-emerald-300 bg-emerald-50/40 text-emerald-950' : 'border-slate-200 bg-slate-50 text-slate-400 opacity-60'}`}>
-                <div className="font-black text-sm flex items-center gap-1.5">
-                  <span>📦</span> {t('settings.crateLedger')}
-                </div>
-                <div className="text-[11px] mt-1 font-medium">
-                  {workspaceConfig?.showCrates !== false ? t('settings.enabledInwardQuicktradeBahikhata') : t('settings.hiddenNotApplicable')}
-                </div>
-              </div>
-
-              <div className={`p-4 rounded-xl border ${workspaceConfig?.showChambers ? 'border-emerald-300 bg-emerald-50/40 text-emerald-950' : 'border-slate-200 bg-slate-50 text-slate-400 opacity-60'}`}>
-                <div className="font-black text-sm flex items-center gap-1.5">
-                  <span>❄️</span> {t('settings.ripeningChambers')}
-                </div>
-                <div className="text-[11px] mt-1 font-medium">
-                  {workspaceConfig?.showChambers ? t('settings.enabledColdStorageLotAllocation') : t('settings.hiddenDirectTradeOnly')}
-                </div>
-              </div>
-
-              <div className={`p-4 rounded-xl border ${workspaceConfig?.showDriverFreight !== false ? 'border-emerald-300 bg-emerald-50/40 text-emerald-950' : 'border-slate-200 bg-slate-50 text-slate-400 opacity-60'}`}>
-                <div className="font-black text-sm flex items-center gap-1.5">
-                  <span>🚚</span> {t('settings.driverFreightHead')}
-                </div>
-                <div className="text-[11px] mt-1 font-medium">
-                  {workspaceConfig?.showDriverFreight !== false ? t('settings.enabledTransportDriverLedger') : t('settings.hidden')}
-                </div>
-              </div>
-
-              <div className={`p-4 rounded-xl border ${workspaceConfig?.showAgent !== false ? 'border-emerald-300 bg-emerald-50/40 text-emerald-950' : 'border-slate-200 bg-slate-50 text-slate-400 opacity-60'}`}>
-                <div className="font-black text-sm flex items-center gap-1.5">
-                  <span>🤝</span> {t('settings.brokerAgent')}
-                </div>
-                <div className="text-[11px] mt-1 font-medium">
-                  {workspaceConfig?.showAgent !== false ? t('settings.enabledAgentBrokerage') : t('settings.hidden')}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* ================= SUB-TAB 12: MY WORK (which fields the entry screens show) ================= */}
+      {activeTab === 'WORKSPACE' && <MyWorkSettings />}
 
       {/* ================= MODAL 1: ADD PARTY ================= */}
       {showAddPartyModal && (

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
-import { useTenant, BUSINESS_PRESETS } from '../context/TenantContext';
+import { useTenant } from '../context/TenantContext';
 import { useLanguage, SUPPORTED_LANGUAGES } from '../context/LanguageContext';
 import SuperAdminUsers from '../components/SuperAdminUsers';
 import SuperAdminEnquiries, { formatDateTime } from '../components/SuperAdminEnquiries';
@@ -382,19 +382,6 @@ function AgenciesSection({ tenants, loading, reload }) {
     }
   };
 
-  const handleUpdateBusinessType = (tenantId, newType) => {
-    const preset = BUSINESS_PRESETS.find(p => p.id === newType);
-    return act(
-      () => api.updateTenant(tenantId, {
-        business_type: newType,
-        workspace_config: preset ? JSON.stringify(preset.config) : undefined,
-        onboarding_completed: 1
-      }),
-      t('superAdmin.updatedMandiBusinessType', { value: preset ? t(`business.${preset.id}.name`) : newType }),
-      'errors.updateBusinessType'
-    );
-  };
-
   const handleUpdatePlan = (tenantId, newPlan) => act(
     () => api.updateTenantSubscription(tenantId, { plan: newPlan }),
     t('superAdmin.updatedSubscriptionPlan', { newPlan: newPlan.toUpperCase() }),
@@ -458,7 +445,6 @@ function AgenciesSection({ tenants, loading, reload }) {
               <tr>
                 <th className="py-3 px-4">{t('superAdmin.agencyFirmName')}</th>
                 <th className="py-3 px-4">{t('superAdmin.apmcLicense')}</th>
-                <th className="py-3 px-4">{t('superAdmin.mandiBusinessModel')}</th>
                 <th className="py-3 px-4">{t('superAdmin.subscriptionPlan')}</th>
                 <th className="py-3 px-4">{t('superAdmin.validityExpiry')}</th>
                 <th className="py-3 px-4 text-center">{t('common.status')}</th>
@@ -467,9 +453,9 @@ function AgenciesSection({ tenants, loading, reload }) {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr><td colSpan="7" className="text-center py-8 text-slate-400">{t('superAdmin.loadingTenants')}</td></tr>
+                <tr><td colSpan="6" className="text-center py-8 text-slate-400">{t('superAdmin.loadingTenants')}</td></tr>
               ) : filteredTenants.length === 0 ? (
-                <tr><td colSpan="7" className="text-center py-8 text-slate-400">{t('superAdmin.noTenantsFound')}</td></tr>
+                <tr><td colSpan="6" className="text-center py-8 text-slate-400">{t('superAdmin.noTenantsFound')}</td></tr>
               ) : (
                 filteredTenants.map((tenant) => {
                   const isActive = tenant.status === 'active';
@@ -481,19 +467,6 @@ function AgenciesSection({ tenants, loading, reload }) {
                         <div className="text-xs text-slate-400">{t('superAdmin.id')} {tenant.id}</div>
                       </td>
                       <td className="py-3 px-4 font-mono text-xs">{tenant.apmc_license || tenant.apmc_license_no || '—'}</td>
-                      <td className="py-3 px-4">
-                        <select
-                          value={tenant.business_type || 'fruit_vegetable'}
-                          onChange={(e) => handleUpdateBusinessType(tenant.id, e.target.value)}
-                          disabled={actionLoading}
-                          className="px-2 py-1 text-xs font-bold rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-950 outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
-                          title={t('superAdmin.superAdminChangeMandiBusiness')}
-                        >
-                          {BUSINESS_PRESETS.map((p) => (
-                            <option key={p.id} value={p.id}>{p.icon} {t(`business.${p.id}.name`)}</option>
-                          ))}
-                        </select>
-                      </td>
                       <td className="py-3 px-4">
                         <select
                           value={tenant.plan_state?.plan || 'Free'}
