@@ -15,7 +15,7 @@ import KisanPatti from './pages/KisanPatti';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 import SuperAdmin from './pages/SuperAdmin';
-import OnboardingModal from './components/OnboardingModal';
+import FirstSetupModal from './components/FirstSetup';
 import LandingPage from './pages/LandingPage';
 import BlogPage, { isBlogPath } from './pages/BlogPage';
 import ChangePinModal from './components/ChangePinModal';
@@ -50,7 +50,7 @@ const PLAN_STYLES = {
 
 function MandiApp() {
   const { user, isAuthenticated, loading, logout, isImpersonating, sessionError, retrySession } = useAuth();
-  const { currentTenant, activeTenant, workspaceConfig, workspaceTitle, isOnboardingModalOpen, setIsOnboardingModalOpen } = useTenant();
+  const { currentTenant, activeTenant, workspaceConfig } = useTenant();
   const { language, setLanguage, t } = useLanguage();
   const tenant = currentTenant || activeTenant;
 
@@ -162,6 +162,10 @@ function MandiApp() {
       </>
     );
   }
+
+  // A new agency's owner has not answered the first-time questions yet (the PIN comes first)
+  const needsSetup = !!tenant && Number(tenant.onboarding_completed) === 0
+    && user?.role === 'shop_admin' && !isImpersonating && !mustChangePin;
 
   // The plan the agency is on now (Free once a trial or a paid plan's grace days are over)
   const currentPlan = tenant?.plan_state?.effectivePlan || tenant?.plan || 'Free';
@@ -281,32 +285,6 @@ function MandiApp() {
                 </select>
               </div>
 
-              {/* Business Mode Pill / Switcher */}
-              {user?.role === 'super_admin' && !isImpersonating ? (
-                <button
-                  type="button"
-                  onClick={() => setIsOnboardingModalOpen(true)}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-100 hover:bg-emerald-50 hover:border-emerald-300 text-slate-800 rounded-xl text-xs font-bold border border-slate-200 transition-all cursor-pointer"
-                  title={t('app.superAdminChangeMandiBusiness')}
-                >
-                  <span>{workspaceConfig?.icon || '🏢'}</span>
-                  <span className="hidden lg:inline text-slate-700">
-                    {workspaceTitle}
-                  </span>
-                  <span className="text-[10px] text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded font-bold">
-                    ⚡ {t('app.mode')}
-                  </span>
-                </button>
-              ) : (
-                <div
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-100 text-slate-700 rounded-xl text-xs font-bold border border-slate-200"
-                  title={workspaceTitle}
-                >
-                  <span>{workspaceConfig?.icon || '🏢'}</span>
-                  <span className="hidden lg:inline text-slate-700">{workspaceTitle}</span>
-                </div>
-              )}
-
               {/* Buy Plan / Upgrade Button — shows current plan, click to upgrade */}
               {user?.role !== 'super_admin' && (
                 <button
@@ -386,11 +364,8 @@ function MandiApp() {
 
       </div>
 
-      {/* Workspace Personalization & Business Onboarding Modal */}
-      <OnboardingModal
-        isOpen={isOnboardingModalOpen}
-        onClose={() => setIsOnboardingModalOpen(false)}
-      />
+      {/* New agency (short sign-up): its owner answers what they handle, once */}
+      {needsSetup && <FirstSetupModal tenant={tenant} />}
 
       {/* An admin gave this user a temporary PIN: they must pick their own before using the app */}
       {(mustChangePin || changePinOpen) && (

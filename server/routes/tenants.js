@@ -1,7 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
-const { query, queryOne, run } = require('../database/db');
+const crypto = require('crypto');
+const { query, queryOne, run, withTransaction } = require('../database/db');
+const { CROPS, OTHER_CROP } = require('../utils/crops');
 const { authenticate } = require('../middleware/auth');
 const { sanitizeSafeUrl, sendSafeError } = require('../middleware/security');
 const { verifyTenantAccess } = require('../utils/tenantAccess');
@@ -191,6 +193,85 @@ router.put('/:id', authenticate, async (req, res) => {
     res.json({ message: 'White-Label branding and settings updated!', tenant: updated });
   } catch (err) {
     return sendSafeError(res, err, 'Could not update settings.');
+  }
+});
+
+// 3b. First-time setup, asked once after an agency signs up with the short form, and the
+// "My work" switches in Settings. Body (every part optional):
+//   { showCrates, showChambers, showDriverFreight, showAgent }  yes/no switches for the screens
+//   crops: ['banana', 'potato', ...]   keys of CROPS, added as commodities
+//   otherCrops: ['Litchi', ...]        names the owner typed, added as commodities
+//   mandiName, shopNo                  printed on bills; empty keeps what is saved
+// Produce already in the agency's list (same English name) is not added again.
+const SWITCHES = ['showCrates', 'showChambers', 'showDriverFreight', 'showAgent'];
+router.post('/:id/setup', authenticate, async (req, res) => {
+  try {
+    const tId = req.params.id;
+    const access = await verifyTenantAccess(req, tId, { requireAdmin: true });
+    if (!access.allowed) return res.status(access.status).json({ error: access.error });
+    const body = req.body || {};
+
+    for (const key of SWITCHES) {
+      if (body[key] !== undefined && typeof body[key] !== 'boolean') {
+        return res.status(400).json({ error: 'Please answer each question with yes or no.', code: 'BAD_SETUP' });
+      }
+    }
+    const crops = Array.isArray(body.crops) ? body.crops : [];
+    const otherCrops = Array.isArray(body.otherCrops) ? body.otherCrops : [];
+    if (crops.length > Object.keys(CROPS).length || otherCrops.length > 20
+      || crops.some(c => !Object.prototype.hasOwnProperty.call(CROPS, c))
+      || otherCrops.some(n => typeof n !== 'string' || !n.trim() || n.trim().length > 60)) {
+      return res.status(400).json({ error: 'Please pick produce from the list, or type a name of up to 60 letters.', code: 'BAD_SETUP' });
+    }
+    const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    const mandiName = text(body.mandiName, 150);
+    const shopNo = text(body.shopNo, 100);
+
+    let config = {};
+    try {
+      const saved = access.tenant.workspace_config;
+      config = saved ? (typeof saved === 'string' ? JSON.parse(saved) : saved) : {};
+      if (!config || typeof config !== 'object' || Array.isArray(config)) config = {};
+    } catch { config = {}; }
+    for (const key of SWITCHES) if (typeof body[key] === 'boolean') config[key] = body[key];
+
+    let added = 0;
+    await withTransaction(async () => {
+      await run(
+        `UPDATE tenants SET workspace_config = ?, onboarding_completed = 1,
+           mandi_name = CASE WHEN ? <> '' THEN ? ELSE mandi_name END,
+           shop_no = CASE WHEN ? <> '' THEN ? ELSE shop_no END
+         WHERE id = ?`,
+        [JSON.stringify(config), mandiName, mandiName, shopNo, shopNo, tId]
+      );
+
+      const existing = await query(`SELECT name_en FROM commodities WHERE tenant_id = ?`, [tId]);
+      const have = new Set(existing.map(r => String(r.name_en || '').trim().toLowerCase()));
+      const wanted = [
+        ...crops.map(key => ({ ...CROPS[key] })),
+        ...otherCrops.map(name => ({ ...OTHER_CROP, nameEn: name.trim(), nameHi: '' }))
+      ];
+      for (const c of wanted) {
+        const lower = c.nameEn.toLowerCase();
+        if (have.has(lower)) continue;
+        have.add(lower);
+        added += 1;
+        await run(
+          `INSERT INTO commodities (id, tenant_id, name_en, name_hi, category, default_unit, unit_weight_kg, tare_deduction_kg, standard_commission_pct, palledari_rate_per_unit, active)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+          [`COMM-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, tId, c.nameEn, c.nameHi, c.category, c.unit, c.weight, c.tare, c.commission, c.palledari]
+        );
+      }
+    });
+
+    const updated = await queryOne(
+      `SELECT t.*, s.plan, s.valid_until, s.status as sub_status, s.billing_cycle
+       FROM tenants t LEFT JOIN subscriptions s ON t.id = s.tenant_id WHERE t.id = ?`,
+      [tId]
+    );
+    res.json({ message: 'Your settings are saved.', added, tenant: withPlanState(updated) });
+  } catch (err) {
+    return sendSafeError(res, err, 'Could not save your settings.');
   }
 });
 

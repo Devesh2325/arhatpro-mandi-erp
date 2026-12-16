@@ -58,7 +58,6 @@ export default function LandingPage() {
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState('login');
-  const [authModalBusinessType, setAuthModalBusinessType] = useState('banana_store');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Quick Contact Form state
@@ -75,9 +74,8 @@ export default function LandingPage() {
   const [contactError, setContactError] = useState('');
   const helpdeskLink = whatsappLink(t('landing.whatsappPrefill'));
 
-  const openAuth = (tab = 'login', bType = 'banana_store') => {
+  const openAuth = (tab = 'login') => {
     setAuthModalTab(tab);
-    setAuthModalBusinessType(bType);
     setAuthModalOpen(true);
     setMobileMenuOpen(false);
   };
@@ -1224,7 +1222,6 @@ export default function LandingPage() {
         isModal={true}
         isOpen={authModalOpen}
         initialTab={authModalTab}
-        initialBusinessType={authModalBusinessType}
         onClose={() => setAuthModalOpen(false)}
       />
 

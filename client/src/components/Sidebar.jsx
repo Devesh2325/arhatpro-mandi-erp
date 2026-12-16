@@ -17,7 +17,7 @@ import {
 
 export default function Sidebar({ activeTab, setActiveTab }) {
   const { user, isImpersonating, logout } = useAuth();
-  const { tenants, activeTenant, currentTenant, switchTenant, workspaceConfig, workspaceTitle, setIsOnboardingModalOpen } = useTenant();
+  const { tenants, activeTenant, currentTenant, switchTenant } = useTenant();
   const { t } = useLanguage();
   const tenant = currentTenant || activeTenant;
 
@@ -72,7 +72,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
                 {tenant?.firm_name || t('sidebar.loadingFirm')}
               </h1>
               <span className="text-[10px] text-slate-500 font-medium block truncate">
-                {tenant?.shop_no} • {tenant?.mandi_name}
+                {[tenant?.shop_no, tenant?.mandi_name].filter(Boolean).join(' • ')}
               </span>
             </div>
           </div>
@@ -104,57 +104,10 @@ export default function Sidebar({ activeTab, setActiveTab }) {
             >
               {tenants.map(item => (
                 <option key={item.id} value={item.id}>
-                  {item.logo_icon || '🏢'} {item.firm_name} ({item.shop_no})
+                  {item.logo_icon || '🏢'} {item.firm_name}{item.shop_no ? ` (${item.shop_no})` : ''}
                 </option>
               ))}
             </select>
-
-            {/* Business Type Badge */}
-            <div className="pt-2 border-t border-slate-200">
-              {user?.role === 'super_admin' ? (
-                <button
-                  type="button"
-                  onClick={() => setIsOnboardingModalOpen(true)}
-                  className="w-full flex items-center justify-between p-2 rounded-xl bg-emerald-50/80 hover:bg-emerald-100/80 border border-emerald-200 transition text-left cursor-pointer group"
-                  title={t('sidebar.superAdminChangeMandiBusiness')}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-base">{workspaceConfig?.icon || '🏢'}</span>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-bold text-slate-800 truncate leading-tight">
-                        {workspaceTitle}
-                      </div>
-                      <div className="text-[9px] text-emerald-700 font-semibold truncate">
-                        {t('sidebar.workspaceSettings')}
-                      </div>
-                    </div>
-                  </div>
-                  <span className="text-[10px] text-emerald-700 font-bold bg-white px-1.5 py-0.5 rounded border border-emerald-300 shadow-2xs group-hover:scale-105 transition-transform">
-                    {t('sidebar.change')} ⚙️
-                  </span>
-                </button>
-              ) : (
-                <div
-                  className="w-full flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 text-left"
-                  title={workspaceTitle}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-base">{workspaceConfig?.icon || '🏢'}</span>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-bold text-slate-800 truncate leading-tight">
-                        {workspaceTitle}
-                      </div>
-                      <div className="text-[9px] text-slate-500 font-medium truncate">
-                        {t('sidebar.workspaceSettings')}
-                      </div>
-                    </div>
-                  </div>
-                  <span className="text-[9px] text-slate-500 bg-white px-1.5 py-0.5 rounded border border-slate-200 font-medium">
-                    ✓ {t('sidebar.active')}
-                  </span>
-                </div>
-              )}
-            </div>
           </div>
         </div>
 

@@ -131,6 +131,19 @@ const DEFAULT_WORKSPACE_PRESETS = {
   }
 };
 
+// A new agency signed up with the short form (no business type). Its owner answers a few
+// questions after the first login (POST /tenants/:id/setup), which set these switches and
+// add the produce it handles.
+const NEW_AGENCY_CONFIG = {
+  icon: '🏪',
+  showCrates: true,
+  showChambers: false,
+  showDriverFreight: true,
+  showAgent: true,
+  primaryFlow: 'quick-trade',
+  defaultUnit: 'Box (20kg)'
+};
+
 // 1. User Login (Email or Phone + PIN/Password)
 router.post('/login', authLimiter, async (req, res) => {
   try {
@@ -234,9 +247,14 @@ router.post('/signup', signupLimiter, async (req, res) => {
     }
     const hashedSecret = await bcrypt.hash(cleanPin, 10);
 
-    const rawType = businessType || 'fruit_vegetable';
-    const bType = rawType === 'general' ? 'general_wholesale' : rawType;
-    const presetConfig = DEFAULT_WORKSPACE_PRESETS[bType] || DEFAULT_WORKSPACE_PRESETS.fruit_vegetable;
+    // The sign-up form asks only for the firm, owner, mobile and PIN: then bType is null, the
+    // agency starts with NEW_AGENCY_CONFIG, no sample produce and onboarding_completed = 0
+    // (the app asks its owner a few questions after the first login). An older client may
+    // still send businessType: that agency is made exactly as before.
+    const bType = businessType ? (businessType === 'general' ? 'general_wholesale' : businessType) : null;
+    const presetConfig = bType
+      ? (DEFAULT_WORKSPACE_PRESETS[bType] || DEFAULT_WORKSPACE_PRESETS.fruit_vegetable)
+      : NEW_AGENCY_CONFIG;
     const icon = logoIcon || presetConfig.icon;
     const workspaceConfigStr = JSON.stringify(presetConfig);
 
@@ -267,20 +285,22 @@ router.post('/signup', signupLimiter, async (req, res) => {
       // Create Tenant with persisted business_type & workspace_config
       await run(`
         INSERT INTO tenants (id, firm_name, proprietor, shop_no, mandi_name, apmc_license_no, phone, theme_color, status, owner_user_id, business_type, logo_icon, workspace_config, onboarding_completed)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Active', ?, ?, ?, ?, 1)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Active', ?, ?, ?, ?, ?)
       `, [
         tenantId,
         firmName.trim(),
         proprietor.trim(),
-        shopNo ? shopNo.trim() : 'Shop No. 1, Mandi',
-        mandiName ? mandiName.trim() : 'Azadpur Mandi, Delhi',
-        apmcLicenseNo ? apmcLicenseNo.trim() : `APMC-${Math.floor(1000 + Math.random() * 9000)}`,
+        // Short form: left empty for the owner to fill (they are printed on bills), never made up
+        shopNo ? shopNo.trim() : (bType ? 'Shop No. 1, Mandi' : ''),
+        mandiName ? mandiName.trim() : (bType ? 'Azadpur Mandi, Delhi' : ''),
+        apmcLicenseNo ? apmcLicenseNo.trim() : (bType ? `APMC-${Math.floor(1000 + Math.random() * 9000)}` : ''),
         cleanPhone,
         theme || (bType === 'banana_store' ? 'amber' : bType === 'cold_storage' ? 'slate' : 'emerald'),
         userId,
         bType,
         icon,
-        workspaceConfigStr
+        workspaceConfigStr,
+        bType ? 1 : 0
       ]);
 
       // Create Subscription: Pro trial (billing_cycle 'trial', nothing paid)
@@ -303,8 +323,11 @@ router.post('/signup', signupLimiter, async (req, res) => {
         hashedSecret
       ]);
 
-      // Seed tailored commodities based on business type
-      if (bType === 'banana_store') {
+      // Seed tailored commodities based on business type (short form: the owner picks
+      // their produce in the first-time setup instead)
+      if (!bType) {
+        // nothing to seed
+      } else if (bType === 'banana_store') {
         await run(`
           INSERT INTO commodities (id, tenant_id, name_en, name_hi, category, default_unit, unit_weight_kg, tare_deduction_kg, standard_commission_pct, palledari_rate_per_unit, active)
           VALUES 

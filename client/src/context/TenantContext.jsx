@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { API } from '../api';
 import { useAuth } from './AuthContext';
-import { useLanguage } from './LanguageContext';
 
 const TenantContext = createContext(null);
 
@@ -15,7 +14,9 @@ export const THEME_PRESETS = [
   { id: 'slate', value: '#334155', dark: '#0f172a', light: '#f1f5f9' }
 ];
 
-// Display text (name, title, description) lives in i18n under business.<id>.
+// Screens of agencies made before the short sign-up form, by their saved business_type
+// (only used when such an agency has no workspace_config). New agencies answer a few
+// questions instead (components/FirstSetup.jsx). Display text lives in i18n under business.<id>.
 export const BUSINESS_PRESETS = [
   {
     id: 'banana_store',
@@ -91,11 +92,9 @@ export const BUSINESS_PRESETS = [
 
 export function TenantProvider({ children }) {
   const { user, isImpersonating, startImpersonation: authStartImpersonation } = useAuth();
-  const { t, localize } = useLanguage();
   const [tenants, setTenants] = useState([]);
   const [activeTenant, setActiveTenant] = useState(null);
   const [loadingTenants, setLoadingTenants] = useState(false);
-  const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState(false);
 
   const [currentTheme, setCurrentTheme] = useState(() => THEME_PRESETS[0]);
 
@@ -141,7 +140,6 @@ export function TenantProvider({ children }) {
         }
         applyTheme(matched.theme_color || 'emerald');
 
-        // Auto-popup removed: Mandi Business Type is configured by Super Admin
       } else {
         setActiveTenant(null);
         localStorage.removeItem('mandi_active_tenant_id');
@@ -181,15 +179,6 @@ export function TenantProvider({ children }) {
     return defaultConfig;
   }, [activeTenant]);
 
-  // Translated title of a business category. Older tenants may have a custom title saved
-  // in workspace_config (businessTitle / businessTitleHi); those are user data.
-  const businessTitle = (config) => {
-    const category = config?.businessCategory;
-    if (category && BUSINESS_PRESETS.some(p => p.id === category)) return t(`business.${category}.title`);
-    return localize(config?.businessTitle, config?.businessTitleHi) || t('common.mandiMode');
-  };
-  const workspaceTitle = businessTitle(workspaceConfig);
-
   const switchTenant = (tenantId) => {
     const target = tenants.find(t => t.id === tenantId);
     if (target) {
@@ -212,40 +201,11 @@ export function TenantProvider({ children }) {
     }
   };
 
-  const updateWorkspaceConfig = async (newConfig, businessCategory) => {
-    if (!activeTenant) return;
-    const cat = businessCategory || newConfig.businessCategory || activeTenant.business_type || 'fruit_vegetable';
-    const configStr = typeof newConfig === 'string' ? newConfig : JSON.stringify(newConfig);
-
-    try {
-      const res = await API.updateTenant(activeTenant.id, {
-        workspace_config: configStr,
-        business_type: cat,
-        onboarding_completed: 1
-      });
-
-      // Update in local state immediately
-      setActiveTenant(prev => ({
-        ...prev,
-        workspace_config: configStr,
-        business_type: cat,
-        onboarding_completed: 1
-      }));
-
-      // Also update tenants array
-      setTenants(prev => prev.map(t => t.id === activeTenant.id ? {
-        ...t,
-        workspace_config: configStr,
-        business_type: cat,
-        onboarding_completed: 1
-      } : t));
-
-      setIsOnboardingModalOpen(false);
-      return res;
-    } catch (err) {
-      console.error('Failed to update workspace configuration:', err);
-      throw err;
-    }
+  // Put an agency the server just sent back (after setup / "My work") in place, without a reload
+  const replaceTenant = (updated) => {
+    if (!updated?.id) return;
+    setTenants(prev => prev.map(item => (item.id === updated.id ? { ...item, ...updated } : item)));
+    setActiveTenant(prev => (prev && prev.id === updated.id ? { ...prev, ...updated } : prev));
   };
 
   const startImpersonation = async (targetTenantId) => {
@@ -262,14 +222,10 @@ export function TenantProvider({ children }) {
       activeTenant,
       currentTenant: activeTenant,
       workspaceConfig,
-      workspaceTitle,
-      businessTitle,
-      updateWorkspaceConfig,
-      isOnboardingModalOpen,
-      setIsOnboardingModalOpen,
       loadingTenants,
       switchTenant,
       refreshTenant,
+      replaceTenant,
       applyTheme,
       currentTheme,
       themeColors: THEME_PRESETS,
@@ -290,14 +246,10 @@ export function useTenant() {
       activeTenant: null,
       currentTenant: null,
       workspaceConfig: BUSINESS_PRESETS[3].config,
-      workspaceTitle: '',
-      businessTitle: () => '',
-      updateWorkspaceConfig: async () => {},
-      isOnboardingModalOpen: false,
-      setIsOnboardingModalOpen: () => {},
       loadingTenants: false,
       switchTenant: () => {},
       refreshTenant: () => {},
+      replaceTenant: () => {},
       applyTheme: () => {},
       currentTheme: THEME_PRESETS[0],
       themeColors: THEME_PRESETS,
