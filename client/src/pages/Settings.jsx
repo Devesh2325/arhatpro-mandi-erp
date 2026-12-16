@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import { sanitizeText, sanitizeSafeUrl } from '../utils/sanitize';
+import { shrinkImageToDataUrl } from '../utils/image';
+import FirmLogo from '../components/FirmLogo';
 import { useTenant, THEME_PRESETS } from '../context/TenantContext';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -923,9 +925,11 @@ export default function Settings() {
     }
   };
 
-  // Logo Image Upload Handler
-  const handleLogoUpload = (e) => {
+  // Logo Image Upload Handler: the picture is made small (max 320 px, WebP) before it is saved,
+  // so any photo or large PNG works and the stored logo stays light
+  const handleLogoUpload = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
       setMessage({ type: 'error', text: t('settings.onlyPngJpgWebpGif') });
@@ -935,17 +939,15 @@ export default function Settings() {
       setMessage({ type: 'error', text: t('settings.logoImageMustSmallerThan') });
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const safeDataUrl = sanitizeSafeUrl(event.target.result, { allowDataImage: true });
-      if (!safeDataUrl) {
-        setMessage({ type: 'error', text: t('settings.unsupportedImageFormat') });
-        return;
-      }
+    try {
+      const dataUrl = await shrinkImageToDataUrl(file);
+      const safeDataUrl = sanitizeSafeUrl(dataUrl, { allowDataImage: true });
+      if (!safeDataUrl) throw new Error('IMAGE_UNREADABLE');
       setProfileForm(prev => ({ ...prev, logo_url: safeDataUrl }));
       setMessage({ type: 'success', text: t('settings.logoImageLoadedClickSave') });
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      setMessage({ type: 'error', text: t('settings.unsupportedImageFormat') });
+    }
   };
 
   // 5. Add Party
@@ -1229,11 +1231,7 @@ export default function Settings() {
                 className="w-16 h-16 rounded-2xl flex items-center justify-center font-black text-3xl shadow-sm border border-slate-300 overflow-hidden shrink-0"
                 style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#ffffff' }}
               >
-                {sanitizeSafeUrl(profileForm.logo_url, { allowDataImage: true }) ? (
-                  <img src={sanitizeSafeUrl(profileForm.logo_url, { allowDataImage: true })} alt={t('settings.logo')} className="w-full h-full object-contain p-1" />
-                ) : (
-                  <span>{profileForm.logo_icon || '🍎'}</span>
-                )}
+                <FirmLogo src={sanitizeSafeUrl(profileForm.logo_url, { allowDataImage: true })} icon={profileForm.logo_icon} alt={t('settings.logo')} />
               </div>
 
               {/* Upload & URL Inputs */}

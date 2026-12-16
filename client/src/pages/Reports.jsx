@@ -7,6 +7,7 @@ import { getTenantRates, pctOf, overdueInterest, formatPct } from '../utils/rate
 import { formatRupees, todayIST, dateIST } from '../utils/format';
 import { saleGross, savedSaleBill, rateBasisKey } from '../utils/bill';
 import Modal from '../components/Modal';
+import FirmLogo from '../components/FirmLogo';
 import { 
   FileSpreadsheet, 
   Printer, 
@@ -1526,11 +1527,7 @@ export default function Reports() {
                   className="w-16 h-16 rounded-2xl flex items-center justify-center font-black text-3xl shadow-sm border-2 border-slate-400 overflow-hidden shrink-0"
                   style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#ffffff' }}
                 >
-                  {tenant?.logo_url ? (
-                    <img src={tenant.logo_url} alt={t('reports.logo')} className="w-full h-full object-contain p-1" />
-                  ) : (
-                    <span>{tenant?.logo_icon || '🍎'}</span>
-                  )}
+                  <FirmLogo src={tenant?.logo_url} icon={tenant?.logo_icon} alt={t('reports.logo')} />
                 </div>
 
                 {/* Firm Details (Center) */}
@@ -1698,11 +1695,7 @@ export default function Reports() {
                   className="w-16 h-16 rounded-2xl flex items-center justify-center font-black text-3xl shadow-sm border-2 border-slate-400 overflow-hidden shrink-0"
                   style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#ffffff' }}
                 >
-                  {tenant?.logo_url ? (
-                    <img src={tenant.logo_url} alt={t('reports.logo')} className="w-full h-full object-contain p-1" />
-                  ) : (
-                    <span>{tenant?.logo_icon || '⚖️'}</span>
-                  )}
+                  <FirmLogo src={tenant?.logo_url} icon={tenant?.logo_icon || '⚖️'} alt={t('reports.logo')} />
                 </div>
 
                 <div className="text-center flex-1 space-y-0.5 min-w-0">
@@ -1800,11 +1793,7 @@ export default function Reports() {
                   className="w-16 h-16 rounded-2xl flex items-center justify-center font-black text-3xl shadow-sm border-2 border-slate-400 overflow-hidden shrink-0"
                   style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#ffffff' }}
                 >
-                  {tenant?.logo_url ? (
-                    <img src={tenant.logo_url} alt={t('reports.logo')} className="w-full h-full object-contain p-1" />
-                  ) : (
-                    <span>{tenant?.logo_icon || '🏢'}</span>
-                  )}
+                  <FirmLogo src={tenant?.logo_url} icon={tenant?.logo_icon || '🏢'} alt={t('reports.logo')} />
                 </div>
 
                 <div className="text-center flex-1 space-y-0.5 min-w-0">
@@ -1938,11 +1927,7 @@ export default function Reports() {
                   className="w-14 h-14 rounded-2xl flex items-center justify-center font-black text-2xl shadow-sm border border-slate-300 overflow-hidden shrink-0"
                   style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#ffffff' }}
                 >
-                  {tenant?.logo_url ? (
-                    <img src={tenant.logo_url} alt={t('reports.logo')} className="w-full h-full object-contain p-1" />
-                  ) : (
-                    <span>{tenant?.logo_icon || '🍎'}</span>
-                  )}
+                  <FirmLogo src={tenant?.logo_url} icon={tenant?.logo_icon} alt={t('reports.logo')} />
                 </div>
 
                 <div className="text-center flex-1 space-y-0.5 min-w-0">
