@@ -44,7 +44,9 @@ export async function apiRequest(endpoint, method = 'GET', body = null) {
 
 export const API = {
   // Auth
-  login: (identifier, pinOrPassword) => apiRequest('/auth/login', 'POST', { identifier, pinOrPassword }),
+  // adminLogin: sent only by the separate admin sign-in page (the super admin cannot sign in anywhere else)
+  login: (identifier, pinOrPassword, adminLogin = false) =>
+    apiRequest('/auth/login', 'POST', { identifier, pinOrPassword, ...(adminLogin ? { adminLogin: true } : {}) }),
   signup: (formData) => apiRequest('/auth/signup', 'POST', formData),
   getMe: () => apiRequest('/auth/me'),
   // Forgot PIN: sends a request to the agency owner and the super admin (no email / SMS)

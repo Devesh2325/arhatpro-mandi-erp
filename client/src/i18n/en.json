@@ -410,8 +410,8 @@
     "forgotWhatsappSupport": "Message support on WhatsApp",
     "forgotWhatsappMessage": "Hello ArhatPro support, I forgot my PIN. My login: {login}",
     "backToLogin": "Back to login",
-    "adminLoginTitle": "Super Admin Login",
-    "adminLoginHelp": "Platform owner access only."
+    "adminLoginTitle": "Secure Sign In",
+    "adminLoginHelp": "Authorised access only."
   },
   "bahiKhata": {
     "cashHand": "Cash in Hand",

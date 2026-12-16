@@ -29,8 +29,8 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const login = async (identifier, pinOrPassword) => {
-    const data = await API.login(identifier, pinOrPassword);
+  const login = async (identifier, pinOrPassword, adminLogin = false) => {
+    const data = await API.login(identifier, pinOrPassword, adminLogin);
     localStorage.setItem('mandi_jwt_token', data.token);
     setUser(data.user);
     setIsImpersonating(false);

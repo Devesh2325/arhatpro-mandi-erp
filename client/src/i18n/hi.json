@@ -410,8 +410,8 @@
     "forgotWhatsappSupport": "व्हाट्सऐप पर सपोर्ट से बात करें",
     "forgotWhatsappMessage": "नमस्ते ArhatPro सपोर्ट, मैं अपना पिन भूल गया हूँ। मेरा लॉगिन: {login}",
     "backToLogin": "लॉगिन पर वापस जाएँ",
-    "adminLoginTitle": "सुपर एडमिन लॉगिन",
-    "adminLoginHelp": "केवल प्लेटफ़ॉर्म मालिक के लिए।"
+    "adminLoginTitle": "सुरक्षित साइन इन",
+    "adminLoginHelp": "केवल अधिकृत पहुँच।"
   },
   "bahiKhata": {
     "cashHand": "रोकड़ बही (नकद)",
