@@ -2,7 +2,8 @@ import React from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useTenant } from '../context/TenantContext';
 import { useLanguage } from '../context/LanguageContext';
-import { 
+import FirmLogo from './FirmLogo';
+import {
   LayoutDashboard,
   Zap, 
   Truck, 
@@ -64,11 +65,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
               className="w-10 h-10 rounded-xl flex items-center justify-center font-black text-xl shadow-xs shrink-0 overflow-hidden border border-slate-300/40"
               style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#ffffff' }}
             >
-              {tenant?.logo_url ? (
-                <img src={tenant.logo_url} alt={t('sidebar.firmLogo')} className="w-full h-full object-contain p-0.5" />
-              ) : (
-                <span>{tenant?.logo_icon || '🍎'}</span>
-              )}
+              <FirmLogo src={tenant?.logo_url} icon={tenant?.logo_icon} alt={t('sidebar.firmLogo')} className="w-full h-full object-contain p-0.5" />
             </div>
             <div className="min-w-0">
               <h1 className="font-black text-slate-900 text-sm leading-tight truncate">

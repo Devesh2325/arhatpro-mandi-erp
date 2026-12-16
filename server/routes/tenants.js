@@ -122,8 +122,19 @@ router.put('/:id', authenticate, async (req, res) => {
       marketFeePayer = req.body.market_fee_payer;
     }
 
-    // Validate safe logo URL if supplied
-    const safeLogoUrl = logo_url !== undefined ? sanitizeSafeUrl(logo_url) : undefined;
+    // Logo: '' removes it (before, an empty value was ignored and the old logo stayed);
+    // anything else must be an https link, a site path or an uploaded picture
+    let safeLogoUrl;
+    if (logo_url !== undefined && logo_url !== null) {
+      if (String(logo_url).trim() === '') {
+        safeLogoUrl = '';
+      } else {
+        safeLogoUrl = sanitizeSafeUrl(logo_url);
+        if (!safeLogoUrl) {
+          return res.status(400).json({ error: 'The logo must be an https:// link or an uploaded PNG, JPG, WebP or GIF picture.', code: 'BAD_LOGO' });
+        }
+      }
+    }
 
     // Mandi Business Type & Workspace Config updates restricted strictly
     let targetBusinessType = business_type;

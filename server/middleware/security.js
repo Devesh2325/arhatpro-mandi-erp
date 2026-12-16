@@ -5,7 +5,8 @@ const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const LONG_TEXT_MAX = 60000;
 const LONG_TEXT_KEYS = new Map([
   ['postBody', LONG_TEXT_MAX],   // a blog post
-  ['coverImage', 200000]          // a blog cover uploaded as a data:image URL (sanitizeSafeUrl allows up to 200000)
+  ['coverImage', 200000],         // a blog cover uploaded as a data:image URL (sanitizeSafeUrl allows up to 200000)
+  ['logo_url', 200000]            // an agency logo uploaded as a data:image URL (was cut at 4000 and saved broken)
 ]);
 
 /**
