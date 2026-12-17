@@ -4,16 +4,6 @@ import { useAuth } from './AuthContext';
 
 const TenantContext = createContext(null);
 
-// Display names live in i18n under themes.<id>.
-export const THEME_PRESETS = [
-  { id: 'emerald', value: '#15803d', dark: '#14532d', light: '#dcfce7' },
-  { id: 'navy', value: '#1e3a8a', dark: '#172554', light: '#dbeafe' },
-  { id: 'maroon', value: '#881337', dark: '#4c0519', light: '#ffe4e6' },
-  { id: 'purple', value: '#6b21a8', dark: '#3b0764', light: '#f3e8ff' },
-  { id: 'amber', value: '#b45309', dark: '#78350f', light: '#fef3c7' },
-  { id: 'slate', value: '#334155', dark: '#0f172a', light: '#f1f5f9' }
-];
-
 // Screens of agencies made before the short sign-up form, by their saved business_type
 // (only used when such an agency has no workspace_config). New agencies answer a few
 // questions instead (components/FirstSetup.jsx). Display text lives in i18n under business.<id>.
@@ -96,20 +86,8 @@ export function TenantProvider({ children }) {
   const [activeTenant, setActiveTenant] = useState(null);
   const [loadingTenants, setLoadingTenants] = useState(false);
 
-  const [currentTheme, setCurrentTheme] = useState(() => THEME_PRESETS[0]);
-
-  const applyTheme = (themeKeyOrColor) => {
-    const preset = THEME_PRESETS.find(p => p.id === themeKeyOrColor || p.value === themeKeyOrColor) || THEME_PRESETS[0];
-    setCurrentTheme(preset);
-    document.documentElement.style.setProperty('--primary', preset.value);
-    document.documentElement.style.setProperty('--primary-dark', preset.dark);
-    document.documentElement.style.setProperty('--primary-light', preset.light);
-    document.documentElement.style.setProperty('--theme-primary', preset.value);
-    document.documentElement.style.setProperty('--theme-active-bg', preset.value);
-    document.documentElement.style.setProperty('--theme-accent', preset.value);
-    document.documentElement.style.setProperty('--theme-light', preset.light);
-    document.documentElement.style.setProperty('--theme-dark', preset.dark);
-  };
+  // One brand colour (green, index.css :root) for every agency; light / dark mode is per device
+  // (utils/colorMode.js). The old per-agency theme_color is no longer used.
 
   const loadTenants = async () => {
     if (!user) {
@@ -138,7 +116,6 @@ export function TenantProvider({ children }) {
         } else {
           localStorage.removeItem('mandi_active_tenant_id');
         }
-        applyTheme(matched.theme_color || 'emerald');
 
       } else {
         setActiveTenant(null);
@@ -184,7 +161,6 @@ export function TenantProvider({ children }) {
     if (target) {
       localStorage.setItem('mandi_active_tenant_id', target.id);
       setActiveTenant(target);
-      applyTheme(target.theme_color || 'emerald');
     }
   };
 
@@ -194,7 +170,6 @@ export function TenantProvider({ children }) {
       const updated = await API.getTenant(activeTenant.id);
       if (updated) {
         setActiveTenant(updated);
-        applyTheme(updated.theme_color || 'emerald');
       }
     } catch (e) {
       console.error('Failed to refresh tenant:', e);
@@ -226,9 +201,6 @@ export function TenantProvider({ children }) {
       switchTenant,
       refreshTenant,
       replaceTenant,
-      applyTheme,
-      currentTheme,
-      themeColors: THEME_PRESETS,
       businessPresets: BUSINESS_PRESETS,
       startImpersonation,
       loadTenants
@@ -250,9 +222,6 @@ export function useTenant() {
       switchTenant: () => {},
       refreshTenant: () => {},
       replaceTenant: () => {},
-      applyTheme: () => {},
-      currentTheme: THEME_PRESETS[0],
-      themeColors: THEME_PRESETS,
       businessPresets: BUSINESS_PRESETS,
       startImpersonation: async () => {},
       loadTenants: async () => {}

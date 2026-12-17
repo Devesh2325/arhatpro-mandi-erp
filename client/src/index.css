@@ -8,6 +8,18 @@
   --primary-light: #dcfce7;
 }
 
+@media screen {
+  html.dark ::-webkit-scrollbar-track {
+    background: #0b1220;
+  }
+  html.dark ::-webkit-scrollbar-thumb {
+    background: #334260;
+  }
+  html.dark ::-webkit-scrollbar-thumb:hover {
+    background: #475569;
+  }
+}
+
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

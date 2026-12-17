@@ -283,7 +283,7 @@ const crypto = require('crypto');
 let schemaFingerprintCache = null;
 function schemaFingerprint() {
   if (!schemaFingerprintCache) {
-    const source = [initSchema, seedInitialData, migrateLegacyPlans, migratePlaintextPasswords, migratePhase2Data, normalizeDdl]
+    const source = [initSchema, seedInitialData, migrateLegacyPlans, migratePlaintextPasswords, migratePhase2Data, seedStarterBlogPosts, normalizeDdl]
       .map(fn => fn.toString()).join('\n');
     schemaFingerprintCache = 'schema:' + crypto.createHash('sha256').update(source).digest('hex').slice(0, 24);
   }
@@ -1037,6 +1037,8 @@ async function initSchema() {
       await resetSuperAdminFromEnv();
       // One-time move of every agency onto the current plans, before plan limits apply
       await migrateLegacyPlans();
+      // One-time starter blog posts when the blog is empty
+      await seedStarterBlogPosts();
       // Upgrade any pre-existing plaintext credentials in DB to bcrypt hashes
       await migratePlaintextPasswords();
       await run(`CREATE TABLE IF NOT EXISTS app_migrations (id TEXT PRIMARY KEY, applied_at TEXT)`);
@@ -1164,6 +1166,37 @@ async function migratePhase2Data() {
     });
   } catch (e) {
     console.error('Phase 2 data migration warning:', e.message);
+  }
+}
+
+// One-time: publish the starter blog posts (mandi topics, English + Hindi) when the blog has no
+// posts at all. Recorded in app_migrations, so posts the super admin deletes later never come back.
+async function seedStarterBlogPosts() {
+  await run(`CREATE TABLE IF NOT EXISTS app_migrations (id TEXT PRIMARY KEY, applied_at TEXT)`);
+  const done = await queryOne(`SELECT id FROM app_migrations WHERE id = ?`, ['blog_starter_v1']);
+  if (done) return;
+
+  try {
+    const row = await queryOne(`SELECT COUNT(*) AS n FROM blog_posts`);
+    if (!(Number(row?.n) > 0)) {
+      const { STARTER_POSTS, STARTER_AUTHOR } = require('./blogStarterPosts');
+      const start = Date.now();
+      // English and Hindi of one topic share a time; topics a minute apart keep a fixed order
+      const pairs = STARTER_POSTS.length / 2;
+      for (let i = 0; i < STARTER_POSTS.length; i++) {
+        const p = STARTER_POSTS[i];
+        const at = new Date(start - (pairs - Math.floor(i / 2)) * 60000).toISOString();
+        await run(
+          `INSERT INTO blog_posts (id, slug, title, excerpt, body, cover_image, language, status, seo_title, seo_description, author_name, published_at, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, NULL, ?, 'published', ?, ?, ?, ?, ?, ?)`,
+          [`starter-${p.slug}`, p.slug, p.title, p.excerpt, p.body, p.language, p.title, p.seo_description, STARTER_AUTHOR, at, at, at]
+        );
+      }
+    }
+    await run(`INSERT INTO app_migrations (id, applied_at) VALUES (?, ?)`, ['blog_starter_v1', new Date().toISOString()]);
+  } catch (e) {
+    // Another server instance seeded at the same moment (same ids), or the blog table is missing
+    console.error('Starter blog posts warning:', e.message);
   }
 }
 

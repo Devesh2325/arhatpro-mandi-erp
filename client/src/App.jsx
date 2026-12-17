@@ -7,15 +7,16 @@ import Sidebar from './components/Sidebar';
 import ImpersonationBanner from './components/ImpersonationBanner';
 import AuthModal from './pages/AuthModal';
 import Dashboard from './pages/Dashboard';
-import QuickTrade from './pages/QuickTrade';
-import Arrivals from './pages/Arrivals';
+import NewEntry from './pages/NewEntry';
 import Sales from './pages/Sales';
 import BahiKhata from './pages/BahiKhata';
 import KisanPatti from './pages/KisanPatti';
-import Reports from './pages/Reports';
+import ReportsHub from './pages/ReportsHub';
 import Settings from './pages/Settings';
 import SuperAdmin from './pages/SuperAdmin';
 import FirstSetupModal from './components/FirstSetup';
+import ColorModeToggle from './components/ColorModeToggle';
+import { setColorModeEnabled } from './utils/colorMode';
 import LandingPage from './pages/LandingPage';
 import BlogPage, { isBlogPath } from './pages/BlogPage';
 import ChangePinModal from './components/ChangePinModal';
@@ -50,7 +51,7 @@ const PLAN_STYLES = {
 
 function MandiApp() {
   const { user, isAuthenticated, loading, logout, isImpersonating, sessionError, retrySession } = useAuth();
-  const { currentTenant, activeTenant, workspaceConfig } = useTenant();
+  const { currentTenant, activeTenant } = useTenant();
   const { language, setLanguage, t } = useLanguage();
   const tenant = currentTenant || activeTenant;
 
@@ -58,15 +59,15 @@ function MandiApp() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [changePinOpen, setChangePinOpen] = useState(false);
 
+  // The app always opens on "Today", which has the New Entry button on top
   useEffect(() => {
-    if (isImpersonating) {
-      setActiveTab('dashboard');
-    } else if (workspaceConfig?.primaryFlow) {
-      setActiveTab(workspaceConfig.primaryFlow);
-    } else {
-      setActiveTab('dashboard');
-    }
-  }, [user, isImpersonating, workspaceConfig?.primaryFlow]);
+    setActiveTab('dashboard');
+  }, [user, isImpersonating]);
+
+  // Light / dark mode is for the signed-in app; the website, blog and sign-in pages keep their own look
+  useEffect(() => {
+    setColorModeEnabled(isAuthenticated && !(isBlogPath() && !isAdminPath()));
+  });
 
   // Global F1-F9 keyboard navigation (when focus is outside form inputs)
   useEffect(() => {
@@ -79,8 +80,10 @@ function MandiApp() {
         F2: 'quick-trade',
         F3: 'arrivals',
         F4: 'sales',
+        F5: 'bahi-khata',
         F6: 'reports',
         F7: 'kisan-patti',
+        F8: 'rokad',
         F9: 'settings'
       };
       if (keyMap[e.key]) {
@@ -180,17 +183,18 @@ function MandiApp() {
       case 'dashboard':
         return <Dashboard setActiveTab={setActiveTab} />;
       case 'quick-trade':
-        return <QuickTrade />;
       case 'arrivals':
-        return <Arrivals />;
+        return <NewEntry activeTab={activeTab} setActiveTab={setActiveTab} />;
       case 'sales':
         return <Sales />;
       case 'bahi-khata':
-        return <BahiKhata />;
+        return <BahiKhata key="khata" view="khata" />;
+      case 'rokad':
+        return <BahiKhata key="rokad" view="rokad" />;
       case 'kisan-patti':
         return <KisanPatti />;
       case 'reports':
-        return <Reports />;
+        return <ReportsHub />;
       case 'settings':
         return <Settings />;
       default:
@@ -285,6 +289,9 @@ function MandiApp() {
                 </select>
               </div>
 
+              {/* Light / dark mode (this device) */}
+              <ColorModeToggle />
+
               {/* Buy Plan / Upgrade Button — shows current plan, click to upgrade */}
               {user?.role !== 'super_admin' && (
                 <button
@@ -307,10 +314,10 @@ function MandiApp() {
               <button
                 onClick={() => setActiveTab('quick-trade')}
                 className="flex items-center gap-1 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
-                title={t('app.quickTradeF2')}
+                title={t('menu.newEntryF2')}
               >
                 <Zap className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">{t('common.quick_trade')}</span>
+                <span className="hidden sm:inline">{t('menu.newEntry')}</span>
               </button>
 
               {/* User name + role chip */}

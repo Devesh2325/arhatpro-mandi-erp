@@ -3,7 +3,7 @@ import { api } from '../api';
 import { sanitizeText, sanitizeSafeUrl } from '../utils/sanitize';
 import { shrinkImageToDataUrl } from '../utils/image';
 import FirmLogo from '../components/FirmLogo';
-import { useTenant, THEME_PRESETS } from '../context/TenantContext';
+import { useTenant } from '../context/TenantContext';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { unitLabel } from '../i18n/units';
@@ -16,7 +16,6 @@ import Modal from '../components/Modal';
 import MyWorkSettings from '../components/MyWorkSettings';
 import {
   Building2, 
-  Palette, 
   Scale, 
   Printer, 
   Users, 
@@ -46,8 +45,16 @@ import {
 import ResetPinModal from '../components/ResetPinModal';
 import PlanUsageMeter from '../components/PlanUsageMeter';
 
+// Settings screens, grouped the way an agency thinks of them
+const SETTINGS_GROUPS = [
+  { id: 'shop', tabs: [{ id: 'PROFILE', icon: Building2 }, { id: 'WORKSPACE', icon: Sparkles }, { id: 'PRINTER', icon: Printer }] },
+  { id: 'rates', tabs: [{ id: 'STATUTORY', icon: Scale }, { id: 'EXPENSES', icon: Receipt }] },
+  { id: 'masters', tabs: [{ id: 'PARTIES', icon: Tag }, { id: 'COMMODITIES', icon: Apple }, { id: 'VARIETIES', icon: Sparkles }] },
+  { id: 'team', tabs: [{ id: 'TEAM', icon: Users }, { id: 'PLANS', icon: Crown }, { id: 'AUDIT_LOGS', icon: History }] }
+];
+
 export default function Settings() {
-  const { currentTenant, activeTenant, applyTheme, refreshTenant } = useTenant();
+  const { currentTenant, activeTenant, refreshTenant } = useTenant();
   const tenant = currentTenant || activeTenant;
   const firmRates = getTenantRates(tenant);
   const { user, isImpersonating } = useAuth();
@@ -60,10 +67,21 @@ export default function Settings() {
     const saved = sessionStorage.getItem('settings_active_subtab');
     if (saved) {
       sessionStorage.removeItem('settings_active_subtab');
-      return saved;
+      if (SETTINGS_GROUPS.some(g => g.tabs.some(tab => tab.id === saved))) return saved;
     }
     return 'PROFILE';
-  }); // PROFILE, THEME, STATUTORY, PRINTER, PARTIES, COMMODITIES, TEAM, VARIETIES, EXPENSES, PLANS
+  });
+  // "Upgrade" / plan buttons elsewhere open a tab here even when Settings is already open
+  useEffect(() => {
+    const open = (e) => {
+      if (SETTINGS_GROUPS.some(g => g.tabs.some(tab => tab.id === e.detail))) {
+        sessionStorage.removeItem('settings_active_subtab');
+        setActiveTab(e.detail);
+      }
+    };
+    window.addEventListener('settings:subtab', open);
+    return () => window.removeEventListener('settings:subtab', open);
+  }, []);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
 
@@ -864,21 +882,6 @@ export default function Settings() {
     }
   };
 
-  // 2. Multi-Theme Switching
-  const handleThemeSelect = async (themeKey) => {
-    if (!tenant) return;
-    setMessage(null);
-    try {
-      applyTheme(themeKey);
-      await api.updateTenant(tenant.id, { theme_color: themeKey });
-      localStorage.setItem('mandi_theme', themeKey);
-      setMessage({ type: 'success', text: t('settings.themeUpdatedAppliedAcrossWorkspace', { themeKey: themeKey.toUpperCase() }) });
-      refreshTenant();
-    } catch (err) {
-      setMessage({ type: 'error', text: err.message || t('errors.saveTheme') });
-    }
-  };
-
   // 3. Save Statutory Rates
   const handleSaveRates = async (e) => {
     e.preventDefault();
@@ -1142,10 +1145,10 @@ export default function Settings() {
       <div>
         <h1 className="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
           <Building2 className="w-7 h-7 text-emerald-700" />
-          {t('settings.mandiSettingsMasterConfiguration')}
+          {t('settings.pageTitle')}
         </h1>
         <p className="text-sm text-gray-500 mt-1">
-          {t('settings.fullControlApmcAgencyIdentity')}
+          {t('settings.pageHelp')}
         </p>
       </div>
 
@@ -1158,40 +1161,33 @@ export default function Settings() {
         </div>
       )}
 
-      {/* Settings Navigation Tabs (Same as previous system) */}
-      <div className="flex border-b border-gray-200 gap-2 overflow-x-auto pb-1 text-xs font-bold select-none">
-        {[
-          { id: 'PROFILE', icon: Building2 },
-          { id: 'THEME', icon: Palette },
-          { id: 'STATUTORY', icon: Scale },
-          { id: 'PRINTER', icon: Printer },
-          { id: 'PARTIES', icon: Tag },
-          { id: 'COMMODITIES', icon: Apple },
-          { id: 'TEAM', icon: Users },
-          { id: 'VARIETIES', icon: Sparkles },
-          { id: 'EXPENSES', icon: Receipt },
-          { id: 'PLANS', icon: Crown },
-          { id: 'AUDIT_LOGS', icon: History },
-          { id: 'WORKSPACE', icon: Sparkles }
-        ].map(tItem => {
-          const Icon = tItem.icon;
-          const isActive = activeTab === tItem.id;
-          return (
-            <button
-              key={tItem.id}
-              type="button"
-              onClick={() => { setActiveTab(tItem.id); setMessage(null); }}
-              className={`px-3 py-2.5 rounded-xl flex items-center gap-1.5 transition-all shrink-0 cursor-pointer ${
-                isActive
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              {t(`settings.tab_${tItem.id}`)}
-            </button>
-          );
-        })}
+      {/* Settings menu, in four groups */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 select-none">
+        {SETTINGS_GROUPS.map(group => (
+          <div key={group.id} className="bg-white rounded-2xl border border-slate-200 p-2.5 space-y-1">
+            <div className="px-2 pt-0.5 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">
+              {t(`settings.group_${group.id}`)}
+            </div>
+            {group.tabs.map(tItem => {
+              const Icon = tItem.icon;
+              const isActive = activeTab === tItem.id;
+              return (
+                <button
+                  key={tItem.id}
+                  type="button"
+                  data-settings-tab={tItem.id}
+                  onClick={() => { setActiveTab(tItem.id); setMessage(null); }}
+                  className={`w-full px-2.5 py-2 rounded-xl flex items-center gap-2 text-xs font-bold text-left transition-colors cursor-pointer ${
+                    isActive ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  {t(`settings.tab_${tItem.id}`)}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </div>
 
       {/* ================= SUB-TAB 1: FIRM PROFILE & BANK ================= */}
@@ -1315,7 +1311,6 @@ export default function Settings() {
               <label className="font-bold text-slate-700 block mb-1">{t('settings.shopShedNo')}</label>
               <input
                 type="text"
-                required
                 value={profileForm.shop_no}
                 onChange={(e) => setProfileForm({ ...profileForm, shop_no: e.target.value })}
                 className="w-full p-2.5 border border-slate-300 rounded-xl font-medium"
@@ -1325,7 +1320,6 @@ export default function Settings() {
               <label className="font-bold text-slate-700 block mb-1">{t('settings.apmcLicenseNo')}</label>
               <input
                 type="text"
-                required
                 value={profileForm.apmc_license_no}
                 onChange={(e) => setProfileForm({ ...profileForm, apmc_license_no: e.target.value })}
                 className="w-full p-2.5 border border-slate-300 rounded-xl font-mono font-bold"
@@ -1422,63 +1416,6 @@ export default function Settings() {
             </button>
           </div>
         </form>
-      )}
-
-      {/* ================= SUB-TAB 2: MULTI-THEME PALETTE ================= */}
-      {activeTab === 'THEME' && (
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 text-xs">
-          <div className="border-b border-slate-100 pb-3">
-            <h3 className="text-sm font-bold text-slate-900">{t('settings.multiThemePalette')}</h3>
-            <p className="text-slate-500 text-[11px]">{t('settings.selectTailoredWholesaleMarketColor')}</p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {THEME_PRESETS.map(preset => {
-              const isSelected = (tenant?.theme_color === preset.id);
-              return (
-                <div
-                  key={preset.id}
-                  onClick={() => handleThemeSelect(preset.id)}
-                  className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between space-y-3 ${
-                    isSelected
-                      ? 'border-slate-900 bg-slate-50 shadow-md ring-2 ring-slate-900/10'
-                      : 'border-slate-200 hover:border-slate-400 bg-white hover:shadow-xs'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-6 h-6 rounded-full shadow-inner border border-white" style={{ backgroundColor: preset.value }}></span>
-                      <span className="font-bold text-slate-900 text-xs">{t(`themes.${preset.id}`)}</span>
-                    </div>
-                    {isSelected && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-900 text-white flex items-center gap-1">
-                        {t('settings.active')}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Visual Swatch Preview */}
-                  <div className="flex items-center gap-1 rounded-lg p-1.5 bg-white border border-slate-200">
-                    <div className="w-8 h-4 rounded" style={{ backgroundColor: preset.value }} title={t('settings.primary')}></div>
-                    <div className="w-8 h-4 rounded" style={{ backgroundColor: preset.dark }} title={t('settings.dark')}></div>
-                    <div className="w-8 h-4 rounded" style={{ backgroundColor: preset.light }} title={t('settings.light')}></div>
-                    <span className="text-[10px] font-mono text-slate-400 ml-auto">{preset.value}</span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); handleThemeSelect(preset.id); }}
-                    className={`w-full py-1.5 rounded-lg font-bold text-[11px] transition-colors ${
-                      isSelected ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
-                  >
-                    {isSelected ? t('settings.currentlyApplied') : t('settings.applyTheme')}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
       )}
 
       {/* ================= SUB-TAB 3: STATUTORY APMC RATES ================= */}

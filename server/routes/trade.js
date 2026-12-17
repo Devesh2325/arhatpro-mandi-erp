@@ -1234,7 +1234,13 @@ router.post('/quick-trade', authenticate, async (req, res) => {
       return res.status(400).json({ error: 'Consignment total arrived quantity must be greater than 0.' });
     }
 
-    if (validSales.length === 0) {
+    // "Sell later" (New Entry screen): the whole consignment goes to stock as a live lot,
+    // sold later from the Sales / Stock screen. Without it at least one buyer is needed.
+    const sellLater = req.body.sellLater === true;
+    if (sellLater && validSales.length > 0) {
+      return res.status(400).json({ error: 'An entry kept for later sale cannot have buyers.', code: 'SELL_LATER_WITH_BUYERS' });
+    }
+    if (!sellLater && validSales.length === 0) {
       return res.status(400).json({ error: 'Please specify at least one buyer sale with buyer name, quantity and rate.' });
     }
 
@@ -1307,8 +1313,11 @@ router.post('/quick-trade', authenticate, async (req, res) => {
       // 2. Sales Lot with Storage and Crate fields
       await run(`
         INSERT INTO sales_lots (id, tenant_id, arrival_id, commodity_name, variety, farmer_name, farmer_phone, total_quantity, remaining_quantity, arrival_rate, status, truck_no, freight_advance_paid, custom_expenses, agent_name, inward_type, storage_location, crates_balance, farmer_party_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
-      `, [lotId, tenantId, consignmentId, commodity || 'Produce', selectedVariety, farmerName || 'Produce Consignor', farmerPhone || '', totalArrived, remainingQty, arrRate, lotStatus, (truckNo || 'LOCAL-TRUCK').toUpperCase(), advF, customExpStr, agentName || null, inwardType, storageLocation || null, farmerPartyId]);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `, [lotId, tenantId, consignmentId, commodity || 'Produce', selectedVariety, farmerName || 'Produce Consignor', farmerPhone || '', totalArrived, remainingQty, arrRate, lotStatus, (truckNo || 'LOCAL-TRUCK').toUpperCase(), advF, customExpStr, agentName || null, inwardType, storageLocation || null,
+        // A lot kept for later sale counts its crates like a plain arrival does
+        sellLater ? (driverCratesIn || totalArrived) : 0,
+        farmerPartyId]);
 
       // Crate Transactions for Driver and Farmer
       if (driverCratesIn > 0) {
@@ -1407,12 +1416,15 @@ router.post('/quick-trade', authenticate, async (req, res) => {
       action: 'QUICK_TRADE',
       entityType: 'arrival',
       entityId: consignmentId,
-      details: `Quick trade consignment ${consignmentId} (Lot #${lotId}): ${totalArrived} units ${commodity || 'Produce'}${agentName ? ` (Agent: ${agentName})` : ''}, ${validSales.length} buyers, Date: ${entryDate}`,
+      details: `${sellLater ? 'New entry (sell later)' : 'Quick trade'} consignment ${consignmentId} (Lot #${lotId}): ${totalArrived} units ${commodity || 'Produce'}${agentName ? ` (Agent: ${agentName})` : ''}, ${validSales.length} buyers, Date: ${entryDate}`,
       ipAddress: req.ip
     });
 
     res.status(201).json({
-      message: `⚡ Consignment ${consignmentId} sealed & Teep finalized! Auto JV posted.`,
+      message: sellLater
+        ? `Entry saved. Lot ${lotId} is in stock for sale.`
+        : `⚡ Consignment ${consignmentId} sealed & Teep finalized! Auto JV posted.`,
+      sellLater,
       consignmentId,
       lotId,
       totalArrived,

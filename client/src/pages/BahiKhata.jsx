@@ -43,7 +43,23 @@ import {
 
 const JOURNAL_PAGE = 100;
 
-export default function BahiKhata() {
+// The menu opens the books in parts, each with only its own tabs:
+//   khata: party accounts (buyer udhaar first), 15-day aging, crates, driver freight
+//   rokad: the cash / bank book
+//   ca:    journal, trial balance, balance sheet (for the accountant)
+// Without a view every tab is shown (as before).
+const VIEW_TABS = {
+  khata: ['ACCOUNTS', 'AGING', 'CRATES', 'DRIVERS'],
+  rokad: ['CASHBOOK'],
+  ca: ['JOURNAL', 'TRIAL_BALANCE', 'BALANCE_SHEET']
+};
+const VIEW_TITLES = {
+  khata: ['menu.udhaar', 'menu.udhaarHelp'],
+  rokad: ['menu.rokad', 'menu.rokadHelp'],
+  ca: ['menu.caBooks', 'menu.caBooksHelp']
+};
+
+export default function BahiKhata({ view }) {
   const { t, localize } = useLanguage();
   const { workspaceConfig, currentTenant, activeTenant } = useTenant();
   const rates = getTenantRates(currentTenant || activeTenant);
@@ -58,7 +74,7 @@ export default function BahiKhata() {
   const { user, isImpersonating } = useAuth();
   // Cancelling (reversal entries) is for the owner/admin only, never while impersonating
   const isAdmin = !isImpersonating && ['shop_admin', 'super_admin'].includes(user?.role);
-  const [activeTab, setActiveTab] = useState('ACCOUNTS'); // ACCOUNTS, CRATES, DRIVERS, CASHBOOK, JOURNAL, TRIAL_BALANCE, BALANCE_SHEET, AGING
+  const [activeTab, setActiveTab] = useState(() => (VIEW_TABS[view] ? VIEW_TABS[view][0] : 'ACCOUNTS')); // ACCOUNTS, CRATES, DRIVERS, CASHBOOK, JOURNAL, TRIAL_BALANCE, BALANCE_SHEET, AGING
   // Rokad: which book (cash / bank) and which day ('' = all days)
   const [bookMode, setBookMode] = useState('cash');
   const [bookDate, setBookDate] = useState(todayIST());
@@ -128,7 +144,8 @@ export default function BahiKhata() {
   });
 
   // Account Type Filter
-  const [accountTypeFilter, setAccountTypeFilter] = useState('ALL'); // 'ALL', 'Buyer', 'Farmer', 'Driver', 'Agent'
+  // The "udhaar" menu opens on buyers; farmers have their own Kisan Hisaab screen
+  const [accountTypeFilter, setAccountTypeFilter] = useState(view === 'khata' ? 'Buyer' : 'ALL'); // 'ALL', 'Buyer', 'Farmer', 'Driver', 'Agent'
 
   // Cashbook form state
   // openingCash/totalJama/totalKharch/closingBalance describe the day picked (or all days);
@@ -542,10 +559,10 @@ export default function BahiKhata() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
             <BookOpen className="w-7 h-7 text-indigo-600" />
-            {t('bahiKhata.bahiKhataCrateDriverLedger')}
+            {VIEW_TITLES[view] ? t(VIEW_TITLES[view][0]) : t('bahiKhata.bahiKhataCrateDriverLedger')}
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            {t('bahiKhata.indianMandiDoubleEntryAccounting')}
+            {VIEW_TITLES[view] ? t(VIEW_TITLES[view][1]) : t('bahiKhata.indianMandiDoubleEntryAccounting')}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -607,9 +624,9 @@ export default function BahiKhata() {
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="flex border-b border-gray-200 gap-2 sm:gap-4 overflow-x-auto pb-1 text-xs sm:text-sm font-bold select-none">
-        {[
+      {/* Tabs (only those of this menu view; none when it has a single one) */}
+      {(() => {
+        const tabs = [
           { id: 'ACCOUNTS', label: t('bahiKhata.partyAccounts'), icon: BookOpen },
           ...(workspaceConfig?.showCrates !== false ? [{ id: 'CRATES', label: t('bahiKhata.cratesLedger'), icon: Package }] : []),
           ...(workspaceConfig?.showDriverFreight !== false ? [{ id: 'DRIVERS', label: t('bahiKhata.driverLedger'), icon: Truck }] : []),
@@ -618,7 +635,12 @@ export default function BahiKhata() {
           { id: 'TRIAL_BALANCE', label: t('bahiKhata.trialBalance'), icon: Scale },
           { id: 'BALANCE_SHEET', label: t('bahiKhata.balanceSheet'), icon: FileText },
           { id: 'AGING', label: t('bahiKhata.n15DayAgingInterest'), icon: Clock }
-        ].map(tab => {
+        ].filter(tab => !VIEW_TABS[view] || VIEW_TABS[view].includes(tab.id))
+          .sort((a, b) => (VIEW_TABS[view] ? VIEW_TABS[view].indexOf(a.id) - VIEW_TABS[view].indexOf(b.id) : 0));
+        if (tabs.length < 2) return null;
+        return (
+      <div className="flex border-b border-gray-200 gap-2 sm:gap-4 overflow-x-auto pb-1 text-xs sm:text-sm font-bold select-none">
+        {tabs.map(tab => {
           const Icon = tab.icon;
           return (
             <button
@@ -637,6 +659,8 @@ export default function BahiKhata() {
           );
         })}
       </div>
+        );
+      })()}
 
       {/* TAB 1: ACCOUNTS */}
       {activeTab === 'ACCOUNTS' && (

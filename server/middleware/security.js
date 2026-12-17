@@ -174,9 +174,10 @@ const authLimiter = rateLimit({
   message: { error: 'Too many failed authentication attempts. Please wait 15 minutes and try again.' }
 });
 
+// New agencies per IP per hour; SIGNUP_RATE_LIMIT_MAX can raise it (e.g. for automated test runs)
 const signupLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 15,
+  max: Math.max(1, parseInt(process.env.SIGNUP_RATE_LIMIT_MAX, 10) || 15),
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'Too many account creation attempts from this IP. Please try again later.' }
