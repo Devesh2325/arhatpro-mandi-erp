@@ -424,6 +424,9 @@ ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS net_weight NUMERIC;
 ALTER TABLE split_sales ADD COLUMN IF NOT EXISTS market_fee_amount NUMERIC DEFAULT 0;
 ALTER TABLE sales_lots ADD COLUMN IF NOT EXISTS wastage_qty INTEGER DEFAULT 0;
 ALTER TABLE farmer_settlements ADD COLUMN IF NOT EXISTS wastage_qty INTEGER DEFAULT 0;
+-- The farmer's party on pattis and payments (two farmers with the same name stay apart)
+ALTER TABLE farmer_settlements ADD COLUMN IF NOT EXISTS farmer_party_id TEXT;
+ALTER TABLE farmer_payments ADD COLUMN IF NOT EXISTS farmer_party_id TEXT;
 CREATE TABLE IF NOT EXISTS lot_adjustments (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
@@ -444,6 +447,28 @@ CREATE INDEX IF NOT EXISTS idx_arrivals_tenant_date ON arrivals(tenant_id, date)
 CREATE INDEX IF NOT EXISTS idx_split_sales_tenant_date ON split_sales(tenant_id, date);
 CREATE INDEX IF NOT EXISTS idx_sales_lots_tenant_status ON sales_lots(tenant_id, status);
 CREATE INDEX IF NOT EXISTS idx_buyer_receipts_party ON buyer_receipts(tenant_id, party_id);
+
+-- Freight paid to drivers, one row per payment (allocations: JSON of trips paid), so it can be cancelled
+CREATE TABLE IF NOT EXISTS driver_payments (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  voucher_no TEXT NOT NULL,
+  date DATE NOT NULL,
+  driver_name TEXT NOT NULL,
+  truck_no TEXT,
+  amount NUMERIC NOT NULL,
+  mode TEXT,
+  money_mode TEXT DEFAULT 'cash',
+  narration TEXT,
+  allocations TEXT,
+  status TEXT DEFAULT 'Active',
+  created_by TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  cancelled_at TIMESTAMPTZ,
+  cancelled_by TEXT,
+  cancel_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_driver_payments_truck ON driver_payments(tenant_id, truck_no);
 
 -- PIN / password reset: temporary PIN must be changed at next login; "Forgot PIN" requests
 ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_pin INTEGER DEFAULT 0;
@@ -523,3 +548,9 @@ CREATE TABLE IF NOT EXISTS tenant_followups (
   created_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_tenant_followups_tenant ON tenant_followups(tenant_id, created_at);
+
+-- ---- Extras (crates, chambers, driver freight, agent): the owner's switches, and the super admin's
+-- per-agency 'on' / 'off' over the plan (JSON { "showCrates": "on" }, see server/utils/extras.js) ----
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS workspace_config TEXT;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS onboarding_completed INTEGER DEFAULT 1;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS feature_overrides TEXT;

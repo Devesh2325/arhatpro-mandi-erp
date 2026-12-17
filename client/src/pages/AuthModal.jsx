@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { sanitizeText, isValidPhone } from '../utils/sanitize';
-import { KeyRound, Rocket, AlertTriangle, X, Lock, ArrowLeft, CheckCircle, MessageCircle } from 'lucide-react';
+import { KeyRound, UserPlus, BookOpen, AlertTriangle, X, Lock, ArrowLeft, CheckCircle, MessageCircle } from 'lucide-react';
 import Modal from '../components/Modal';
 import { api } from '../api';
 import { whatsappLink } from '../config/site';
@@ -62,9 +62,9 @@ export default function AuthModal({
 
   const supportLink = whatsappLink(t('auth.forgotWhatsappMessage', { login: forgotIdentifier.trim() }));
 
-  // Sign-up asks only what is needed to open the account. What the agency handles (produce,
-  // crates, chambers...) is asked once after the first login (components/FirstSetup.jsx);
-  // shop, mandi, logo and colours are in Settings.
+  // Sign-up asks only what is needed to open the account. Produce is added the first time it is
+  // typed in New Entry; crates, chambers... are switched on in Settings > My work; shop, mandi
+  // and logo are in Settings.
   const [signupForm, setSignupForm] = useState({ firmName: '', proprietor: '', phone: '', pin: '' });
 
   const handleLoginSubmit = async (e) => {
@@ -120,7 +120,7 @@ export default function AuthModal({
 
   if (isModal && !isOpen) return null;
 
-  const panelClass = 'max-w-xl rounded-3xl p-6 sm:p-8 space-y-6 border border-slate-100 text-gray-800';
+  const panelClass = 'max-w-xl rounded-xl p-6 sm:p-8 space-y-6 border border-slate-100 text-gray-800';
 
   const modalBody = (
     <>
@@ -140,18 +140,18 @@ export default function AuthModal({
       <div className="text-center space-y-1.5">
         {adminLogin ? (
           <>
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center mx-auto shadow-md text-white">
-              <Lock className="w-7 h-7" />
+            <div className="w-11 h-11 rounded-lg bg-slate-800 flex items-center justify-center mx-auto text-white">
+              <Lock className="w-5 h-5" />
             </div>
-            <h2 className="text-2xl font-black text-slate-900 tracking-tight">{t('auth.adminLoginTitle')}</h2>
+            <h2 className="text-xl font-semibold text-slate-900">{t('auth.adminLoginTitle')}</h2>
             <p className="text-xs text-slate-500 font-medium">{t('auth.adminLoginHelp')}</p>
           </>
         ) : (
           <>
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 flex items-center justify-center text-3xl mx-auto shadow-md text-white">
-              🌾
+            <div className="w-11 h-11 rounded-lg bg-emerald-800 flex items-center justify-center mx-auto text-white">
+              <BookOpen className="w-5 h-5" />
             </div>
-            <h2 className="text-2xl font-black text-slate-900 tracking-tight">{t('auth.arhatproMandiErp')}</h2>
+            <h2 className="text-xl font-semibold text-slate-900">{t('auth.arhatproMandiErp')}</h2>
             <p className="text-xs text-slate-500 font-medium">
               {t('auth.multiMandiPlatformBananaStores')}
             </p>
@@ -187,7 +187,7 @@ export default function AuthModal({
             tab === 'signup' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-200'
           }`}
         >
-          <Rocket className="w-3.5 h-3.5" />
+          <UserPlus className="w-3.5 h-3.5" />
           {t('auth.newStoreMandiRegistration')}
         </button>
       </div>
@@ -223,7 +223,7 @@ export default function AuthModal({
         ) : (
           <form onSubmit={handleForgotSubmit} className="space-y-4 text-xs">
             <div>
-              <h3 className="text-base font-black text-slate-900">{t('auth.forgotTitle')}</h3>
+              <h3 className="text-base font-bold text-slate-900">{t('auth.forgotTitle')}</h3>
               <p className="text-slate-500 mt-1">{t('auth.forgotHelp')}</p>
             </div>
             <div>
@@ -364,7 +364,7 @@ export default function AuthModal({
               value={signupForm.pin}
               onChange={(e) => setSignupForm({ ...signupForm, pin: e.target.value })}
               placeholder={t('common.example', { value: '1234' })}
-              className="w-full p-2.5 border border-slate-300 rounded-xl font-mono font-bold tracking-widest focus:ring-2 focus:ring-emerald-600 outline-none"
+              className="w-full p-2.5 border border-slate-300 rounded-xl font-mono font-bold focus:ring-2 focus:ring-emerald-600 outline-none"
             />
           </div>
 

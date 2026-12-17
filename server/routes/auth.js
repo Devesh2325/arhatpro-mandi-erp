@@ -131,15 +131,16 @@ const DEFAULT_WORKSPACE_PRESETS = {
   }
 };
 
-// A new agency signed up with the short form (no business type). Its owner answers a few
-// questions after the first login (POST /tenants/:id/setup), which set these switches and
-// add the produce it handles.
+// A new agency signed up with the short form (no business type). It opens straight on the
+// Today screen with every extra off; the owner can switch them on in Settings > My work
+// (POST /tenants/:id/setup) when the plan includes them (utils/extras.js). Produce is added
+// the first time it is typed in New Entry.
 const NEW_AGENCY_CONFIG = {
   icon: '🏪',
-  showCrates: true,
+  showCrates: false,
   showChambers: false,
-  showDriverFreight: true,
-  showAgent: true,
+  showDriverFreight: false,
+  showAgent: false,
   primaryFlow: 'quick-trade',
   defaultUnit: 'Box (20kg)'
 };
@@ -204,7 +205,7 @@ router.post('/login', authLimiter, async (req, res) => {
     );
 
     res.json({
-      message: `Welcome back, ${user.name}!`,
+      message: `Welcome back, ${user.name}.`,
       token,
       user: {
         id: user.id,
@@ -246,11 +247,13 @@ router.post('/signup', signupLimiter, async (req, res) => {
       return res.status(400).json({ error: 'PIN / Password must be at least 4 characters.' });
     }
     const hashedSecret = await bcrypt.hash(cleanPin, 10);
+    // The owner's own name (the firm is shown separately everywhere)
+    const ownerName = String(proprietor).trim();
 
-    // The sign-up form asks only for the firm, owner, mobile and PIN: then bType is null, the
-    // agency starts with NEW_AGENCY_CONFIG, no sample produce and onboarding_completed = 0
-    // (the app asks its owner a few questions after the first login). An older client may
-    // still send businessType: that agency is made exactly as before.
+    // The sign-up form asks only for the firm, owner, mobile and PIN: then bType is null and the
+    // agency starts with NEW_AGENCY_CONFIG and no sample produce, with no questions to answer.
+    // An older client may still send businessType: that agency is made as before. Either way no
+    // super-admin overrides are set, so the plan decides which extras it may use.
     const bType = businessType ? (businessType === 'general' ? 'general_wholesale' : businessType) : null;
     const presetConfig = bType
       ? (DEFAULT_WORKSPACE_PRESETS[bType] || DEFAULT_WORKSPACE_PRESETS.fruit_vegetable)
@@ -284,8 +287,8 @@ router.post('/signup', signupLimiter, async (req, res) => {
 
       // Create Tenant with persisted business_type & workspace_config
       await run(`
-        INSERT INTO tenants (id, firm_name, proprietor, shop_no, mandi_name, apmc_license_no, phone, theme_color, status, owner_user_id, business_type, logo_icon, workspace_config, onboarding_completed)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Active', ?, ?, ?, ?, ?)
+        INSERT INTO tenants (id, firm_name, proprietor, shop_no, mandi_name, apmc_license_no, phone, theme_color, status, owner_user_id, business_type, logo_icon, workspace_config, onboarding_completed, feature_overrides)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Active', ?, ?, ?, ?, 1, '{}')
       `, [
         tenantId,
         firmName.trim(),
@@ -299,8 +302,7 @@ router.post('/signup', signupLimiter, async (req, res) => {
         userId,
         bType,
         icon,
-        workspaceConfigStr,
-        bType ? 1 : 0
+        workspaceConfigStr
       ]);
 
       // Create Subscription: Pro trial (billing_cycle 'trial', nothing paid)
@@ -316,7 +318,7 @@ router.post('/signup', signupLimiter, async (req, res) => {
       `, [
         userId,
         tenantId,
-        `${proprietor.trim()} (${firmName.trim()})`,
+        ownerName,
         `${cleanPhone}@mandi.in`,
         cleanPhone,
         hashedSecret,
@@ -382,7 +384,7 @@ router.post('/signup', signupLimiter, async (req, res) => {
       token = signAuthToken(
         {
           id: userId,
-          name: `${proprietor.trim()} (${firmName.trim()})`,
+          name: ownerName,
           email: `${cleanPhone}@mandi.in`,
           phone: cleanPhone,
           role: 'shop_admin',
@@ -395,12 +397,12 @@ router.post('/signup', signupLimiter, async (req, res) => {
     });
 
     res.status(201).json({
-      message: `🎉 Agency "${firmName}" created! Welcome, ${proprietor}!`,
+      message: `Agency "${firmName}" created. Welcome, ${proprietor}.`,
       token,
       tenantId,
       user: {
         id: userId,
-        name: `${proprietor.trim()} (${firmName.trim()})`,
+        name: ownerName,
         phone: cleanPhone,
         role: 'shop_admin',
         roleLabel: 'Agency Owner / Partner',

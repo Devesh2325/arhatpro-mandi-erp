@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useTenant } from '../context/TenantContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useProduceName } from '../utils/produce';
 import { INVOCATIONS } from '../constants/letterhead';
 import { getTenantRates, pctOf, overdueInterest, formatPct } from '../utils/rates';
-import { formatRupees, todayIST, dateIST } from '../utils/format';
+import { formatRupees, formatIndian, todayIST, dateIST } from '../utils/format';
 import { saleGross, savedSaleBill, rateBasisKey } from '../utils/bill';
 import Modal from '../components/Modal';
 import FirmLogo from '../components/FirmLogo';
@@ -36,6 +37,7 @@ export default function Reports() {
   const tenant = currentTenant || activeTenant;
   const rates = getTenantRates(tenant);
   const { t } = useLanguage();
+  const produceName = useProduceName();
 
   // Active Report Tab:
   // BUYER_PURCHA, BUYER_BALANCE, GROWER_BALANCE, BUYER_SUMMARY, GROWER_SUMMARY, GROWER_ARRIVAL, STATUTORY
@@ -582,19 +584,7 @@ export default function Reports() {
     <div className="space-y-6">
       {/* 1. Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 print:hidden">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold">
-              <FileSpreadsheet className="w-4 h-4" />
-            </span>
-            <h1 className="text-xl font-black text-slate-900 tracking-tight">
-              {t('reports.mandiCommercialStatutoryReports')}
-            </h1>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            {t('reports.buyerPurchaVouchersPartyLedgers')}
-          </p>
-        </div>
+        <p className="text-sm text-slate-500">{t('reports.buyerPurchaVouchersPartyLedgers')}</p>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
@@ -624,7 +614,7 @@ export default function Reports() {
               <Calendar className="w-3.5 h-3.5 text-emerald-700" /> {t('reports.dateFilter')}
             </span>
             <div className="flex items-center gap-1">
-              <span className="text-[10px] text-slate-400 font-bold uppercase">{t('reports.text')}</span>
+              <span className="text-[10px] text-slate-400 font-bold">{t('reports.text')}</span>
               <input
                 type="date"
                 value={fromDate}
@@ -633,7 +623,7 @@ export default function Reports() {
               />
             </div>
             <div className="flex items-center gap-1">
-              <span className="text-[10px] text-slate-400 font-bold uppercase">{t('reports.text2')}</span>
+              <span className="text-[10px] text-slate-400 font-bold">{t('reports.text2')}</span>
               <input
                 type="date"
                 value={toDate}
@@ -758,7 +748,7 @@ export default function Reports() {
             </div>
             <div className="text-right">
               <span className="text-[11px] font-bold text-slate-500 block">{t('reports.totalInvoicedVolume')}</span>
-              <span className="text-base font-black text-emerald-800 font-mono">
+              <span className="text-base font-bold text-emerald-800 font-mono">
                 {filteredSales.reduce((acc, s) => acc + (parseInt(s.quantity, 10) || 0), 0)} {t('reports.bags')}
               </span>
             </div>
@@ -766,7 +756,7 @@ export default function Reports() {
 
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold text-[10px]">
                 <tr>
                   <th className="p-3">{t('reports.purchaNoDate')}</th>
                   <th className="p-3">{t('common.buyer_name')}</th>
@@ -795,7 +785,7 @@ export default function Reports() {
                     return (
                       <tr key={s.id || idx} className="hover:bg-slate-50 transition-colors">
                         <td className="p-3 font-mono">
-                          <span className="font-black text-purple-900 block">{s.sale_code || s.id}</span>
+                          <span className="font-bold text-slate-900 block">{s.sale_code || s.id}</span>
                           <span className="text-[10px] text-slate-400">{dateFormatted} {s.time || ''}</span>
                         </td>
                         <td className="p-3 font-bold text-slate-900">
@@ -807,21 +797,21 @@ export default function Reports() {
                           <span className="font-mono text-[10px] text-slate-400">{s.lot_id || t('reports.lot')}</span>
                         </td>
                         <td className="p-3 font-medium text-slate-800">
-                          {s.commodity_name || t('reports.produce')}
+                          {produceName(s.commodity_name) || t('reports.produce')}
                           {s.variety && <span className="block text-[10px] text-slate-400">{s.variety}</span>}
                         </td>
                         <td className="p-3 text-center font-bold font-mono">{qty}</td>
                         <td className="p-3 text-right font-mono font-medium">
-                          ₹{rate.toLocaleString()}{rateBasis !== 'unit' ? ` ${t(rateBasisKey(rateBasis))}` : ''}
+                          ₹{rate.toLocaleString('en-IN')}{rateBasis !== 'unit' ? ` ${t(rateBasisKey(rateBasis))}` : ''}
                           {netWeight ? <span className="block text-[10px] text-slate-400">{t('statement.netWeightKg', { kg: netWeight })}</span> : null}
                         </td>
-                        <td className="p-3 text-right font-mono font-bold">₹{gross.toLocaleString()}</td>
-                        <td className="p-3 text-right font-mono text-slate-500">₹{dami.toLocaleString()} <span className="text-[10px]">({formatPct(damiRate)})</span></td>
-                        <td className="p-3 text-right font-mono font-black text-emerald-700">₹{netBill.toLocaleString()}</td>
+                        <td className="p-3 text-right font-mono font-bold">₹{gross.toLocaleString('en-IN')}</td>
+                        <td className="p-3 text-right font-mono text-slate-500">₹{dami.toLocaleString('en-IN')} <span className="text-[10px]">({formatPct(damiRate)})</span></td>
+                        <td className="p-3 text-right font-mono font-bold text-emerald-700">₹{netBill.toLocaleString('en-IN')}</td>
                         <td className="p-3 text-center">
                           <button
                             onClick={() => setSelectedPurcha({ ...s, gross, damiRate, dami, loading, marketFee, netBill, rateBasis, netWeight, dateFormatted })}
-                            className="px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-[11px] rounded-lg transition-colors cursor-pointer border border-purple-200 flex items-center gap-1 mx-auto"
+                            className="px-2.5 py-1 bg-slate-50 hover:bg-slate-100 text-emerald-800 font-bold text-[11px] rounded-lg transition-colors cursor-pointer border border-slate-200 flex items-center gap-1 mx-auto"
                           >
                             <Receipt className="w-3 h-3" /> {t('reports.purchaSlip')}
                           </button>
@@ -850,9 +840,9 @@ export default function Reports() {
             </div>
             <div className="flex items-center gap-3">
               <div className="text-right">
-                <span className="text-[10px] text-slate-400 uppercase font-bold block">{t('reports.totalMarketDebt')}</span>
-                <span className="text-base font-black text-rose-700 font-mono">
-                  ₹{buyerBalanceData.reduce((acc, b) => acc + (b.outstanding_udhaar || 0), 0).toLocaleString()}
+                <span className="text-[10px] text-slate-400 font-bold block">{t('reports.totalMarketDebt')}</span>
+                <span className="text-base font-bold text-rose-700 font-mono">
+                  ₹{buyerBalanceData.reduce((acc, b) => acc + (b.outstanding_udhaar || 0), 0).toLocaleString('en-IN')}
                 </span>
               </div>
             </div>
@@ -860,7 +850,7 @@ export default function Reports() {
 
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold text-[10px]">
                 <tr>
                   <th className="p-3">{t('reports.shortCode')}</th>
                   <th className="p-3">{t('reports.buyerNameContact')}</th>
@@ -885,24 +875,24 @@ export default function Reports() {
                     const interest = b.accumulatedInterest ?? overdueInterest(b.outstanding_udhaar, b.overdue_days, rates);
                     return (
                       <tr key={b.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="p-3 font-mono font-black text-emerald-800">{b.short_code || '—'}</td>
+                        <td className="p-3 font-mono font-bold text-emerald-800">{b.short_code || '—'}</td>
                         <td className="p-3 font-bold text-slate-900">
                           {b.party_name}
                           {b.contact && <span className="block text-[10px] font-mono font-normal text-slate-400">{b.contact}</span>}
                         </td>
-                        <td className="p-3 text-right font-mono">₹{(b.credit_limit || 0).toLocaleString()}</td>
-                        <td className="p-3 text-right font-mono font-bold text-slate-800">₹{(b.total_purchases || 0).toLocaleString()}</td>
-                        <td className="p-3 text-right font-mono text-emerald-700">₹{(b.total_paid || 0).toLocaleString()}</td>
-                        <td className="p-3 text-right font-mono font-black text-rose-700 text-sm">₹{(b.outstanding_udhaar || 0).toLocaleString()}</td>
+                        <td className="p-3 text-right font-mono">₹{(b.credit_limit || 0).toLocaleString('en-IN')}</td>
+                        <td className="p-3 text-right font-mono font-bold text-slate-800">₹{(b.total_purchases || 0).toLocaleString('en-IN')}</td>
+                        <td className="p-3 text-right font-mono text-emerald-700">₹{(b.total_paid || 0).toLocaleString('en-IN')}</td>
+                        <td className="p-3 text-right font-mono font-bold text-rose-700 text-sm">₹{(b.outstanding_udhaar || 0).toLocaleString('en-IN')}</td>
                         <td className="p-3 text-center">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-                            isOverdue ? 'bg-rose-100 text-rose-800 font-black' : 'bg-slate-100 text-slate-700'
+                            isOverdue ? 'bg-rose-100 text-rose-800 font-bold' : 'bg-slate-100 text-slate-700'
                           }`}>
                             {b.overdue_days || 0} {t('reports.days')}
                           </span>
                         </td>
                         <td className="p-3 text-right font-mono text-amber-800 font-bold">
-                          {interest > 0 ? `+₹${interest.toLocaleString()}` : '—'}
+                          {interest > 0 ? `+₹${interest.toLocaleString('en-IN')}` : '—'}
                         </td>
                         <td className="p-3 text-center">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -938,16 +928,16 @@ export default function Reports() {
               </p>
             </div>
             <div className="text-right">
-              <span className="text-[10px] text-slate-400 uppercase font-bold block">{t('reports.totalGrowerNetPayable')}</span>
-              <span className="text-base font-black text-emerald-700 font-mono">
-                ₹{growerBalanceList.reduce((acc, g) => acc + (g.netPayable || 0), 0).toLocaleString()}
+              <span className="text-[10px] text-slate-400 font-bold block">{t('reports.totalGrowerNetPayable')}</span>
+              <span className="text-base font-bold text-emerald-700 font-mono">
+                ₹{growerBalanceList.reduce((acc, g) => acc + (g.netPayable || 0), 0).toLocaleString('en-IN')}
               </span>
             </div>
           </div>
 
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold text-[10px]">
                 <tr>
                   <th className="p-3">{t('reports.farmerGrowerName')}</th>
                   <th className="p-3">{t('reports.originLocation')}</th>
@@ -978,15 +968,15 @@ export default function Reports() {
                       </td>
                       <td className="p-3 text-slate-600">{g.location}</td>
                       <td className="p-3 text-center font-bold font-mono">{g.totalBags}</td>
-                      <td className="p-3 text-right font-mono font-bold text-slate-900">₹{g.grossSales.toLocaleString()}</td>
-                      <td className="p-3 text-right font-mono text-rose-600">₹{g.pattiFreight.toLocaleString()}</td>
-                      <td className="p-3 text-right font-mono text-slate-600">₹{g.commission.toLocaleString()}</td>
-                      <td className="p-3 text-right font-mono text-slate-600">₹{g.pattiCharges.toLocaleString()}</td>
-                      <td className="p-3 text-right font-mono font-black text-emerald-700 text-sm">
-                        ₹{g.netPayable.toLocaleString()}
+                      <td className="p-3 text-right font-mono font-bold text-slate-900">₹{g.grossSales.toLocaleString('en-IN')}</td>
+                      <td className="p-3 text-right font-mono text-rose-600">₹{g.pattiFreight.toLocaleString('en-IN')}</td>
+                      <td className="p-3 text-right font-mono text-slate-600">₹{g.commission.toLocaleString('en-IN')}</td>
+                      <td className="p-3 text-right font-mono text-slate-600">₹{g.pattiCharges.toLocaleString('en-IN')}</td>
+                      <td className="p-3 text-right font-mono font-bold text-emerald-700 text-sm">
+                        ₹{g.netPayable.toLocaleString('en-IN')}
                       </td>
-                      <td className="p-3 text-right font-mono text-slate-700">₹{g.paymentsMade.toLocaleString()}</td>
-                      <td className="p-3 text-right font-mono font-bold text-rose-700">₹{g.balanceDue.toLocaleString()}</td>
+                      <td className="p-3 text-right font-mono text-slate-700">₹{g.paymentsMade.toLocaleString('en-IN')}</td>
+                      <td className="p-3 text-right font-mono font-bold text-rose-700">₹{g.balanceDue.toLocaleString('en-IN')}</td>
                       <td className="p-3 text-center">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                           g.status === 'Settled' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
@@ -1016,16 +1006,16 @@ export default function Reports() {
               </p>
             </div>
             <div className="text-right">
-              <span className="text-[10px] text-slate-400 uppercase font-bold block">{t('reports.aggregatedTurnover')}</span>
-              <span className="text-base font-black text-purple-900 font-mono">
-                ₹{buyerSummaryList.reduce((acc, b) => acc + (b.netInvoiced || 0), 0).toLocaleString()}
+              <span className="text-[10px] text-slate-400 font-bold block">{t('reports.aggregatedTurnover')}</span>
+              <span className="text-base font-bold text-slate-900 font-mono">
+                ₹{buyerSummaryList.reduce((acc, b) => acc + (b.netInvoiced || 0), 0).toLocaleString('en-IN')}
               </span>
             </div>
           </div>
 
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold text-[10px]">
                 <tr>
                   <th className="p-3">{t('common.buyer_name')}</th>
                   <th className="p-3 text-center">{t('reports.tradesLots')}</th>
@@ -1052,11 +1042,11 @@ export default function Reports() {
                       </td>
                       <td className="p-3 text-center font-mono font-medium">{b.totalTrades} {t('reports.lots')}</td>
                       <td className="p-3 text-center font-mono font-bold">{b.totalBags}</td>
-                      <td className="p-3 text-right font-mono">₹{b.avgRate.toLocaleString()}</td>
-                      <td className="p-3 text-right font-mono font-bold text-slate-800">₹{b.grossAmount.toLocaleString()}</td>
-                      <td className="p-3 text-right font-mono text-slate-600">₹{b.damiAmount.toLocaleString()}</td>
-                      <td className="p-3 text-right font-mono font-black text-purple-900 text-sm">
-                        ₹{b.netInvoiced.toLocaleString()}
+                      <td className="p-3 text-right font-mono">₹{b.avgRate.toLocaleString('en-IN')}</td>
+                      <td className="p-3 text-right font-mono font-bold text-slate-800">₹{b.grossAmount.toLocaleString('en-IN')}</td>
+                      <td className="p-3 text-right font-mono text-slate-600">₹{b.damiAmount.toLocaleString('en-IN')}</td>
+                      <td className="p-3 text-right font-mono font-bold text-slate-900 text-sm">
+                        ₹{b.netInvoiced.toLocaleString('en-IN')}
                       </td>
                     </tr>
                   ))
@@ -1080,8 +1070,8 @@ export default function Reports() {
               </p>
             </div>
             <div className="text-right">
-              <span className="text-[10px] text-slate-400 uppercase font-bold block">{t('reports.totalGrowerVolume')}</span>
-              <span className="text-base font-black text-emerald-800 font-mono">
+              <span className="text-[10px] text-slate-400 font-bold block">{t('reports.totalGrowerVolume')}</span>
+              <span className="text-base font-bold text-emerald-800 font-mono">
                 {growerSummaryList.reduce((acc, g) => acc + (g.totalBags || 0), 0)} {t('reports.bags')}
               </span>
             </div>
@@ -1089,7 +1079,7 @@ export default function Reports() {
 
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold text-[10px]">
                 <tr>
                   <th className="p-3">{t('reports.growerFarmerName')}</th>
                   <th className="p-3">{t('reports.originLocation')}</th>
@@ -1118,11 +1108,11 @@ export default function Reports() {
                       <td className="p-3 text-slate-600">{g.location}</td>
                       <td className="p-3 text-center font-mono font-medium">{g.trucksCount} {t('reports.trucks')}</td>
                       <td className="p-3 text-center font-mono font-bold">{g.totalBags}</td>
-                      <td className="p-3 text-right font-mono font-bold text-slate-900">₹{g.grossSales.toLocaleString()}</td>
-                      <td className="p-3 text-right font-mono text-amber-700">₹{g.freightAdvance.toLocaleString()}</td>
-                      <td className="p-3 text-right font-mono text-slate-600">₹{g.commissionEarned.toLocaleString()}</td>
-                      <td className="p-3 text-right font-mono font-black text-emerald-700 text-sm">
-                        ₹{g.netTakeHome.toLocaleString()}
+                      <td className="p-3 text-right font-mono font-bold text-slate-900">₹{g.grossSales.toLocaleString('en-IN')}</td>
+                      <td className="p-3 text-right font-mono text-amber-700">₹{g.freightAdvance.toLocaleString('en-IN')}</td>
+                      <td className="p-3 text-right font-mono text-slate-600">₹{g.commissionEarned.toLocaleString('en-IN')}</td>
+                      <td className="p-3 text-right font-mono font-bold text-emerald-700 text-sm">
+                        ₹{g.netTakeHome.toLocaleString('en-IN')}
                       </td>
                     </tr>
                   ))
@@ -1148,19 +1138,19 @@ export default function Reports() {
             {/* Top KPI Cards for Grower Arrival */}
             <div className="flex flex-wrap items-center gap-2 text-right">
               <div className="bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
-                <span className="text-[10px] text-slate-400 uppercase font-bold block">{t('reports.trucks')}</span>
-                <span className="text-sm font-black text-blue-900 font-mono">{filteredArrivals.length}</span>
+                <span className="text-[10px] text-slate-400 font-bold block">{t('reports.trucks')}</span>
+                <span className="text-sm font-bold text-blue-900 font-mono">{filteredArrivals.length}</span>
               </div>
               <div className="bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
-                <span className="text-[10px] text-slate-400 uppercase font-bold block">{t('reports.totalBags')}</span>
-                <span className="text-sm font-black text-slate-900 font-mono">
-                  {filteredArrivals.reduce((sum, a) => sum + (Number(a.quantity || a.bags) || 0), 0).toLocaleString()}
+                <span className="text-[10px] text-slate-400 font-bold block">{t('reports.totalBags')}</span>
+                <span className="text-sm font-bold text-slate-900 font-mono">
+                  {filteredArrivals.reduce((sum, a) => sum + (Number(a.quantity || a.bags) || 0), 0).toLocaleString('en-IN')}
                 </span>
               </div>
               <div className="bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
-                <span className="text-[10px] text-emerald-800 uppercase font-bold block">{t('reports.inwardValue')}</span>
-                <span className="text-sm font-black text-emerald-800 font-mono">
-                  ₹{filteredArrivals.reduce((sum, a) => sum + (Number(a.total_arrival_amount) || (Number(a.quantity || a.bags || 0) * Number(a.arrival_rate || 0))), 0).toLocaleString()}
+                <span className="text-[10px] text-emerald-800 font-bold block">{t('reports.inwardValue')}</span>
+                <span className="text-sm font-bold text-emerald-800 font-mono">
+                  ₹{filteredArrivals.reduce((sum, a) => sum + (Number(a.total_arrival_amount) || (Number(a.quantity || a.bags || 0) * Number(a.arrival_rate || 0))), 0).toLocaleString('en-IN')}
                 </span>
               </div>
             </div>
@@ -1168,7 +1158,7 @@ export default function Reports() {
 
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold text-[10px]">
                 <tr>
                   <th className="p-3">{t('reports.gatePassDate')}</th>
                   <th className="p-3">{t('reports.truckVehicleNo2')}</th>
@@ -1203,7 +1193,7 @@ export default function Reports() {
                           <span className="font-bold text-blue-900 block">{a.id}</span>
                           <span className="text-[10px] text-slate-400">{a.date || a.arrival_date || t('common.today')} {a.time || ''}</span>
                         </td>
-                        <td className="p-3 font-mono font-black text-slate-900">{a.truck_no}</td>
+                        <td className="p-3 font-mono font-bold text-slate-900">{a.truck_no}</td>
                         <td className="p-3 text-slate-700">
                           <span className="font-bold block">{a.driver_name || t('reports.driver')}</span>
                           {a.driver_phone && <span className="font-mono text-[10px] text-slate-400">{a.driver_phone}</span>}
@@ -1213,23 +1203,23 @@ export default function Reports() {
                           {a.farmer_location && <span className="block text-[10px] font-normal text-slate-400">{a.farmer_location}</span>}
                         </td>
                         <td className="p-3 font-medium text-slate-800">
-                          {a.commodity || a.commodity_name}
+                          {produceName(a.commodity || a.commodity_name)}
                           {a.variety && <span className="block text-[10px] text-slate-400">{a.variety}</span>}
                         </td>
                         <td className="p-3 text-center font-bold font-mono">{bags}</td>
                         <td className="p-3 text-right font-mono">
                           {arrRate > 0 ? (
-                            <span className="font-bold text-emerald-800">₹{arrRate.toLocaleString()}</span>
+                            <span className="font-bold text-emerald-800">₹{arrRate.toLocaleString('en-IN')}</span>
                           ) : (
                             <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[10px] font-medium">{t('reports.kachchiArhat')}</span>
                           )}
                         </td>
                         <td className="p-3 text-right font-mono font-bold text-slate-900">
-                          {inwardVal > 0 ? `₹${inwardVal.toLocaleString()}` : '-'}
+                          {inwardVal > 0 ? `₹${inwardVal.toLocaleString('en-IN')}` : '-'}
                         </td>
-                        <td className="p-3 text-right font-mono">₹{(a.total_freight || a.freight_amount || 0).toLocaleString()}</td>
-                        <td className="p-3 text-right font-mono font-bold text-amber-700">₹{(a.freight_advance_paid || a.advance_paid || 0).toLocaleString()}</td>
-                        <td className="p-3 text-right font-mono text-slate-600">₹{(a.freight_balance || 0).toLocaleString()}</td>
+                        <td className="p-3 text-right font-mono">₹{(a.total_freight || a.freight_amount || 0).toLocaleString('en-IN')}</td>
+                        <td className="p-3 text-right font-mono font-bold text-amber-700">₹{(a.freight_advance_paid || a.advance_paid || 0).toLocaleString('en-IN')}</td>
+                        <td className="p-3 text-right font-mono text-slate-600">₹{(a.freight_balance || 0).toLocaleString('en-IN')}</td>
                         <td className="p-3 text-center">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
                             {a.status || t('reports.readySale')}
@@ -1251,13 +1241,13 @@ export default function Reports() {
 
                     return (
                       <tr>
-                        <td colSpan="5" className="p-3 uppercase text-[10px] tracking-wider">{t('reports.totalSummary')}</td>
-                        <td className="p-3 text-center font-mono font-black">{sumBags.toLocaleString()}</td>
+                        <td colSpan="5" className="p-3 text-[10px]">{t('reports.totalSummary')}</td>
+                        <td className="p-3 text-center font-mono font-bold">{sumBags.toLocaleString('en-IN')}</td>
                         <td className="p-3"></td>
-                        <td className="p-3 text-right font-mono font-black text-emerald-800">₹{sumInwardVal.toLocaleString()}</td>
-                        <td className="p-3 text-right font-mono font-black">₹{sumFreight.toLocaleString()}</td>
-                        <td className="p-3 text-right font-mono font-black text-amber-800">₹{sumAdvance.toLocaleString()}</td>
-                        <td className="p-3 text-right font-mono font-black">₹{sumBalance.toLocaleString()}</td>
+                        <td className="p-3 text-right font-mono font-bold text-emerald-800">₹{sumInwardVal.toLocaleString('en-IN')}</td>
+                        <td className="p-3 text-right font-mono font-bold">₹{sumFreight.toLocaleString('en-IN')}</td>
+                        <td className="p-3 text-right font-mono font-bold text-amber-800">₹{sumAdvance.toLocaleString('en-IN')}</td>
+                        <td className="p-3 text-right font-mono font-bold">₹{sumBalance.toLocaleString('en-IN')}</td>
                         <td className="p-3"></td>
                       </tr>
                     );
@@ -1279,7 +1269,7 @@ export default function Reports() {
               <div className="flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-emerald-600" />
                 <h3 className="text-sm font-bold text-slate-900">{t('reports.tradingMarginRateAnalysisRegister')}</h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
                   {t('reports.awakVsSaleRates')}
                 </span>
               </div>
@@ -1301,33 +1291,33 @@ export default function Reports() {
             return (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                  <span className="text-[10px] uppercase font-bold text-slate-500 block">{t('reports.totalVolumeSold')}</span>
-                  <span className="text-lg font-black text-slate-900 font-mono mt-1 block">
-                    {totalUnits.toLocaleString()} <span className="text-xs font-normal text-slate-500">{t('reports.bags')}</span>
+                  <span className="text-[10px] font-bold text-slate-500 block">{t('reports.totalVolumeSold')}</span>
+                  <span className="text-lg font-bold text-slate-900 font-mono mt-1 block">
+                    {totalUnits.toLocaleString('en-IN')} <span className="text-xs font-normal text-slate-500">{t('reports.bags')}</span>
                   </span>
                   <span className="text-[10px] text-slate-400">{filteredSales.length} {t('reports.tradesRecorded')}</span>
                 </div>
 
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                  <span className="text-[10px] uppercase font-bold text-slate-500 block">{t('reports.totalInwardCost')}</span>
-                  <span className="text-lg font-black text-slate-800 font-mono mt-1 block">
-                    ₹{totalInwardCost.toLocaleString()}
+                  <span className="text-[10px] font-bold text-slate-500 block">{t('reports.totalInwardCost')}</span>
+                  <span className="text-lg font-bold text-slate-800 font-mono mt-1 block">
+                    ₹{totalInwardCost.toLocaleString('en-IN')}
                   </span>
                   <span className="text-[10px] text-emerald-700 font-medium">{tradesWithAwakRate} {t('reports.fixedRateConsignments')}</span>
                 </div>
 
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                  <span className="text-[10px] uppercase font-bold text-slate-500 block">{t('reports.grossRealizedSales')}</span>
-                  <span className="text-lg font-black text-blue-900 font-mono mt-1 block">
-                    ₹{totalSaleValue.toLocaleString()}
+                  <span className="text-[10px] font-bold text-slate-500 block">{t('reports.grossRealizedSales')}</span>
+                  <span className="text-lg font-bold text-blue-900 font-mono mt-1 block">
+                    ₹{totalSaleValue.toLocaleString('en-IN')}
                   </span>
                   <span className="text-[10px] text-slate-400">{t('reports.buyerAuctionRevenue')}</span>
                 </div>
 
                 <div className={`p-3 rounded-xl border ${totalProfit >= 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'}`}>
-                  <span className="text-[10px] uppercase font-bold text-emerald-900 block">{t('reports.netTradingMargin')}</span>
-                  <span className="text-lg font-black font-mono mt-1 block text-emerald-800">
-                    ₹{totalProfit.toLocaleString()}
+                  <span className="text-[10px] font-bold text-emerald-900 block">{t('reports.netTradingMargin')}</span>
+                  <span className="text-lg font-bold font-mono mt-1 block text-emerald-800">
+                    ₹{totalProfit.toLocaleString('en-IN')}
                   </span>
                   <span className="text-[10px] font-bold text-emerald-700">{overallMarginPct}{t('reports.marginReturn')}</span>
                 </div>
@@ -1338,7 +1328,7 @@ export default function Reports() {
           {/* Detailed Table */}
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold text-[10px]">
                 <tr>
                   <th className="p-3">{t('reports.dateCode')}</th>
                   <th className="p-3">{t('reports.lotFarmer')}</th>
@@ -1380,32 +1370,32 @@ export default function Reports() {
                           <span className="text-[10px] text-slate-400">{dateFormatted}</span>
                         </td>
                         <td className="p-3">
-                          <span className="font-mono text-purple-900 font-bold block">{s.lot_number || s.lot_id || t('reports.lot2')}</span>
+                          <span className="font-mono text-slate-900 font-bold block">{s.lot_number || s.lot_id || t('reports.lot2')}</span>
                           <span className="text-slate-600 font-medium text-[11px]">{s.farmer_name || t('reports.grower')}</span>
                         </td>
                         <td className="p-3 font-bold text-slate-900">
                           {s.buyer_name || t('reports.counterBuyer')}
                         </td>
                         <td className="p-3 font-medium text-slate-800">
-                          {s.commodity_name || t('reports.produce')}
+                          {produceName(s.commodity_name) || t('reports.produce')}
                         </td>
                         <td className="p-3 text-center font-bold font-mono">{qty}</td>
                         <td className="p-3 text-right font-mono">
                           {arrivalRate > 0 ? (
-                            <span className="font-bold text-slate-900">₹{arrivalRate.toLocaleString()}</span>
+                            <span className="font-bold text-slate-900">₹{arrivalRate.toLocaleString('en-IN')}</span>
                           ) : (
                             <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[10px] font-medium">{t('reports.kachchiArhat')}</span>
                           )}
                         </td>
                         <td className="p-3 text-right font-mono text-slate-700">
-                          {inwardCost > 0 ? `₹${inwardCost.toLocaleString()}` : '-'}
+                          {inwardCost > 0 ? `₹${inwardCost.toLocaleString('en-IN')}` : '-'}
                         </td>
-                        <td className="p-3 text-right font-mono font-bold text-blue-900">₹{saleRate.toLocaleString()}</td>
-                        <td className="p-3 text-right font-mono font-bold text-slate-900">₹{grossSale.toLocaleString()}</td>
-                        <td className="p-3 text-right font-mono font-black">
+                        <td className="p-3 text-right font-mono font-bold text-blue-900">₹{saleRate.toLocaleString('en-IN')}</td>
+                        <td className="p-3 text-right font-mono font-bold text-slate-900">₹{grossSale.toLocaleString('en-IN')}</td>
+                        <td className="p-3 text-right font-mono font-bold">
                           {arrivalRate > 0 ? (
                             <div className={margin >= 0 ? 'text-emerald-700' : 'text-rose-600'}>
-                              <span>₹{margin.toLocaleString()}</span>
+                              <span>₹{margin.toLocaleString('en-IN')}</span>
                               <span className="block text-[9px] font-normal opacity-80">(₹{unitMargin.toFixed(1)}{t('reports.nag')}</span>
                             </div>
                           ) : (
@@ -1414,7 +1404,7 @@ export default function Reports() {
                         </td>
                         <td className="p-3 text-center font-mono font-bold">
                           {arrivalRate > 0 ? (
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                               Number(marginPct) >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
                             }`}>
                               {marginPct}%
@@ -1439,14 +1429,14 @@ export default function Reports() {
 
                     return (
                       <tr>
-                        <td colSpan="4" className="p-3 uppercase text-[10px] tracking-wider">{t('reports.totalSummary')}</td>
-                        <td className="p-3 text-center font-mono font-black">{totalQty.toLocaleString()}</td>
+                        <td colSpan="4" className="p-3 text-[10px]">{t('reports.totalSummary')}</td>
+                        <td className="p-3 text-center font-mono font-bold">{totalQty.toLocaleString('en-IN')}</td>
                         <td className="p-3"></td>
-                        <td className="p-3 text-right font-mono font-black">₹{totalInward.toLocaleString()}</td>
+                        <td className="p-3 text-right font-mono font-bold">₹{totalInward.toLocaleString('en-IN')}</td>
                         <td className="p-3"></td>
-                        <td className="p-3 text-right font-mono font-black">₹{totalSale.toLocaleString()}</td>
-                        <td className="p-3 text-right font-mono font-black text-emerald-800">₹{totalMargin.toLocaleString()}</td>
-                        <td className="p-3 text-center font-mono font-black text-emerald-800">{marginPercent}%</td>
+                        <td className="p-3 text-right font-mono font-bold">₹{totalSale.toLocaleString('en-IN')}</td>
+                        <td className="p-3 text-right font-mono font-bold text-emerald-800">₹{totalMargin.toLocaleString('en-IN')}</td>
+                        <td className="p-3 text-center font-mono font-bold text-emerald-800">{marginPercent}%</td>
                       </tr>
                     );
                   })()}
@@ -1513,7 +1503,7 @@ export default function Reports() {
 
           {/* Sub-Tab 1: Consignor Sealed Teep Preview on Mandi Agency Letterpad */}
           {statutorySubTab === 'TEEP' && selectedStatutoryLot && (
-            <div className="bg-white p-8 sm:p-10 rounded-3xl border-4 border-double border-slate-900 shadow-xl max-w-3xl mx-auto space-y-5 text-slate-800 print:shadow-none print:border-4 print:border-slate-900 print:p-6 print:m-0 print:max-w-none print:w-full">
+            <div className="bg-white p-8 sm:p-10 rounded-xl border-4 border-double border-slate-900 shadow-xl max-w-3xl mx-auto space-y-5 text-slate-800 print:shadow-none print:border-4 print:border-slate-900 print:p-6 print:m-0 print:max-w-none print:w-full">
               
               {/* Invocations */}
               <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 border-b border-slate-300 pb-1 px-1">
@@ -1524,21 +1514,21 @@ export default function Reports() {
               <div className="flex items-start justify-between gap-4 pt-1">
                 {/* Logo */}
                 <div 
-                  className="w-16 h-16 rounded-2xl flex items-center justify-center font-black text-3xl shadow-sm border-2 border-slate-400 overflow-hidden shrink-0"
+                  className="w-16 h-16 rounded-xl flex items-center justify-center font-bold text-xl border-2 border-slate-400 overflow-hidden shrink-0"
                   style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#ffffff' }}
                 >
-                  <FirmLogo src={tenant?.logo_url} icon={tenant?.logo_icon} alt={t('reports.logo')} />
+                  <FirmLogo src={tenant?.logo_url} name={tenant?.firm_name} alt={t('reports.logo')} />
                 </div>
 
                 {/* Firm Details (Center) */}
                 <div className="text-center flex-1 space-y-0.5 min-w-0">
-                  <div className="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight leading-tight">
+                  <div className="text-2xl sm:text-3xl font-bold text-slate-950 tracking-tight leading-tight">
                     {tenant?.hindi_name || tenant?.firm_name}
                   </div>
-                  <div className="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-800">
+                  <div className="text-xs sm:text-sm font-bold text-slate-800">
                     {tenant?.firm_name}
                   </div>
-                  <div className="text-[10px] sm:text-[11px] font-bold text-slate-600 uppercase tracking-wide">
+                  <div className="text-[10px] sm:text-[11px] font-bold text-slate-600">
                     {t('reports.commissionAgentGeneralOrderSuppliers')}
                   </div>
                   <div className="text-[10px] sm:text-[11px] text-slate-500 font-medium">
@@ -1564,7 +1554,7 @@ export default function Reports() {
 
               {/* Title Banner */}
               <div className="text-center">
-                <span className="inline-block px-5 py-1 bg-slate-900 text-white rounded-lg text-xs font-black uppercase tracking-widest shadow-xs">
+                <span className="inline-block px-5 py-1 bg-slate-900 text-white rounded-lg text-xs font-bold shadow-xs">
                   {t('reports.consignorAccountSaleTeep')}
                 </span>
               </div>
@@ -1572,19 +1562,19 @@ export default function Reports() {
               {/* Consignor Particulars */}
               <div className="grid grid-cols-2 gap-4 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
                 <div className="space-y-1">
-                  <div><span className="font-bold text-slate-500">{t('reports.consignorFarmer')}</span> <span className="font-black text-slate-900 text-sm ml-1">{selectedStatutoryLot.farmer_name}</span></div>
+                  <div><span className="font-bold text-slate-500">{t('reports.consignorFarmer')}</span> <span className="font-bold text-slate-900 text-sm ml-1">{selectedStatutoryLot.farmer_name}</span></div>
                   <div><span className="font-bold text-slate-500">{t('reports.originVillage')}</span> <span className="ml-1">{selectedStatutoryLot.farmer_location}</span></div>
                   <div><span className="font-bold text-slate-500">{t('reports.truckVehicleNo')}</span> <span className="font-mono font-bold ml-1">{selectedStatutoryLot.truck_no}</span></div>
                 </div>
                 <div className="space-y-1 text-right">
-                  <div><span className="font-bold text-slate-500">{t('reports.teepSlipNo')}</span> <span className="font-mono font-black text-purple-800 ml-1">{t('reports.tp')}{selectedStatutoryLot.lot_number || selectedStatutoryLot.id}</span></div>
+                  <div><span className="font-bold text-slate-500">{t('reports.teepSlipNo')}</span> <span className="font-mono font-bold text-slate-900 ml-1">{t('reports.tp')}{selectedStatutoryLot.lot_number || selectedStatutoryLot.id}</span></div>
                   <div><span className="font-bold text-slate-500">{t('reports.arrivalDate')}</span> <span className="ml-1">{new Date(selectedStatutoryLot.created_at || Date.now()).toLocaleDateString('en-IN')}</span></div>
                   <div><span className="font-bold text-slate-500">{t('reports.settlementDate')}</span> <span className="ml-1">{(() => {
                     const st = lotSettlement(selectedStatutoryLot);
                     return st?.settlementDate ? new Date(`${st.settlementDate}T00:00:00`).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN');
                   })()}</span></div>
                   {lotSettlement(selectedStatutoryLot)?.settlementNo && (
-                    <div><span className="font-bold text-slate-500">{t('reports.pattiNo')}</span> <span className="font-mono font-black text-emerald-800 ml-1">{lotSettlement(selectedStatutoryLot).settlementNo}</span></div>
+                    <div><span className="font-bold text-slate-500">{t('reports.pattiNo')}</span> <span className="font-mono font-bold text-emerald-800 ml-1">{lotSettlement(selectedStatutoryLot).settlementNo}</span></div>
                   )}
                 </div>
               </div>
@@ -1622,43 +1612,43 @@ export default function Reports() {
                           </tr>
                         ))}
                         <tr className="bg-slate-50 font-bold">
-                          <td colSpan="3" className="p-2.5 text-right uppercase tracking-wider">{t('reports.grossProduceValue')}</td>
-                          <td className="p-2.5 text-right font-mono text-sm font-black">₹{gross.toLocaleString()}</td>
+                          <td colSpan="3" className="p-2.5 text-right">{t('reports.grossProduceValue')}</td>
+                          <td className="p-2.5 text-right font-mono text-sm font-bold">₹{gross.toLocaleString('en-IN')}</td>
                         </tr>
                         <tr className="border-t border-slate-300">
-                          <td colSpan="4" className="p-2 bg-slate-100 font-bold text-slate-700 uppercase tracking-wider text-[10px]">
+                          <td colSpan="4" className="p-2 bg-slate-100 font-bold text-slate-700 text-[10px]">
                             {t('reports.statutoryMandiDeductions')}
                           </td>
                         </tr>
                         <tr className="text-slate-600">
                           <td colSpan="3" className="px-2.5 py-1">{t('reports.truckFreight')}</td>
-                          <td className="px-2.5 py-1 text-right font-mono text-slate-900">₹{freightAdvance.toLocaleString()}</td>
+                          <td className="px-2.5 py-1 text-right font-mono text-slate-900">₹{freightAdvance.toLocaleString('en-IN')}</td>
                         </tr>
                         <tr className="text-slate-600">
                           <td colSpan="3" className="px-2.5 py-1">{t('reports.palledariUnloadingAtRate', { amount: formatRupees(st.unloadingRate) })}</td>
-                          <td className="px-2.5 py-1 text-right font-mono text-slate-900">₹{unloading.toLocaleString()}</td>
+                          <td className="px-2.5 py-1 text-right font-mono text-slate-900">₹{unloading.toLocaleString('en-IN')}</td>
                         </tr>
                         <tr className="text-slate-600">
                           <td colSpan="3" className="px-2.5 py-1">{t('reports.commissionAtPct', { pct: formatPct(st.commissionPct) })}</td>
-                          <td className="px-2.5 py-1 text-right font-mono text-slate-900">₹{commission.toLocaleString()}</td>
+                          <td className="px-2.5 py-1 text-right font-mono text-slate-900">₹{commission.toLocaleString('en-IN')}</td>
                         </tr>
                         <tr className="text-slate-600">
                           <td colSpan="3" className="px-2.5 py-1">{t('reports.marketFeeAtPct', { pct: formatPct(st.marketFeePct) })}</td>
-                          <td className="px-2.5 py-1 text-right font-mono text-slate-900">₹{apmcFee.toLocaleString()}</td>
+                          <td className="px-2.5 py-1 text-right font-mono text-slate-900">₹{apmcFee.toLocaleString('en-IN')}</td>
                         </tr>
                         {otherDeductions.map((d, i) => (
                           <tr key={`od-${i}`} className="text-slate-600">
                             <td colSpan="3" className="px-2.5 py-1">{d.name}</td>
-                            <td className="px-2.5 py-1 text-right font-mono text-slate-900">₹{(Number(d.amount) || 0).toLocaleString()}</td>
+                            <td className="px-2.5 py-1 text-right font-mono text-slate-900">₹{(Number(d.amount) || 0).toLocaleString('en-IN')}</td>
                           </tr>
                         ))}
                         <tr className="border-t border-slate-300 font-bold text-rose-700 bg-rose-50/50">
-                          <td colSpan="3" className="p-2.5 text-right uppercase">{t('reports.totalDeductions')}</td>
-                          <td className="p-2.5 text-right font-mono text-sm">₹{totalDeductions.toLocaleString()}</td>
+                          <td colSpan="3" className="p-2.5 text-right">{t('reports.totalDeductions')}</td>
+                          <td className="p-2.5 text-right font-mono text-sm">₹{totalDeductions.toLocaleString('en-IN')}</td>
                         </tr>
-                        <tr className="border-t-2 border-slate-900 bg-emerald-50 font-black text-emerald-950 text-sm">
-                          <td colSpan="3" className="p-3 text-right uppercase tracking-wide">{t('reports.netPayoutFarmer')}</td>
-                          <td className="p-3 text-right font-mono text-base font-black text-emerald-700">₹{netPayable.toLocaleString()}</td>
+                        <tr className="border-t-2 border-slate-900 bg-emerald-50 font-bold text-emerald-950 text-sm">
+                          <td colSpan="3" className="p-3 text-right">{t('reports.netPayoutFarmer')}</td>
+                          <td className="p-3 text-right font-mono text-base font-bold text-emerald-700">₹{netPayable.toLocaleString('en-IN')}</td>
                         </tr>
                       </>
                     );
@@ -1682,7 +1672,7 @@ export default function Reports() {
 
           {/* Sub-Tab 2: APMC Form 'J' on Mandi Agency Letterpad */}
           {statutorySubTab === 'JFORM' && selectedStatutoryLot && (
-            <div className="bg-white p-8 sm:p-10 rounded-3xl border-4 border-double border-slate-900 shadow-xl max-w-3xl mx-auto space-y-5 text-slate-800 print:shadow-none print:border-4 print:border-slate-900 print:p-6 print:m-0 print:max-w-none print:w-full">
+            <div className="bg-white p-8 sm:p-10 rounded-xl border-4 border-double border-slate-900 shadow-xl max-w-3xl mx-auto space-y-5 text-slate-800 print:shadow-none print:border-4 print:border-slate-900 print:p-6 print:m-0 print:max-w-none print:w-full">
               
               {/* Invocations */}
               <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 border-b border-slate-300 pb-1 px-1">
@@ -1692,17 +1682,17 @@ export default function Reports() {
               {/* Letterhead Top Row */}
               <div className="flex items-start justify-between gap-4 pt-1">
                 <div 
-                  className="w-16 h-16 rounded-2xl flex items-center justify-center font-black text-3xl shadow-sm border-2 border-slate-400 overflow-hidden shrink-0"
+                  className="w-16 h-16 rounded-xl flex items-center justify-center font-bold text-xl border-2 border-slate-400 overflow-hidden shrink-0"
                   style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#ffffff' }}
                 >
-                  <FirmLogo src={tenant?.logo_url} icon={tenant?.logo_icon || '⚖️'} alt={t('reports.logo')} />
+                  <FirmLogo src={tenant?.logo_url} name={tenant?.firm_name} alt={t('reports.logo')} />
                 </div>
 
                 <div className="text-center flex-1 space-y-0.5 min-w-0">
-                  <div className="text-xl sm:text-2xl font-black text-slate-950 uppercase">
+                  <div className="text-xl sm:text-2xl font-bold text-slate-950">
                     {t('reports.apmcCommittee')}
                   </div>
-                  <div className="text-xs sm:text-sm font-black uppercase text-slate-800">
+                  <div className="text-xs sm:text-sm font-bold text-slate-800">
                     {tenant?.firm_name}
                   </div>
                   <div className="text-[10px] sm:text-[11px] font-bold text-slate-600">
@@ -1722,7 +1712,7 @@ export default function Reports() {
 
               {/* Title Banner */}
               <div className="text-center">
-                <span className="inline-block px-5 py-1 bg-slate-900 text-white rounded-lg text-xs font-black uppercase tracking-widest shadow-xs">
+                <span className="inline-block px-5 py-1 bg-slate-900 text-white rounded-lg text-xs font-bold shadow-xs">
                   {t('reports.formJSeeRule24')}
                 </span>
               </div>
@@ -1760,7 +1750,7 @@ export default function Reports() {
                         <td className="p-2.5 text-center font-mono font-bold">{st.soldQty} {t('reports.bags')}</td>
                         <td className="p-2.5 text-right font-mono">{formatRupees(st.avgRate)}</td>
                         <td className="p-2.5 text-right font-mono text-rose-700">{formatRupees(st.statutoryCharges)}</td>
-                        <td className="p-2.5 text-right font-mono font-black text-emerald-800 text-sm">{formatRupees(st.gross - st.statutoryCharges)}</td>
+                        <td className="p-2.5 text-right font-mono font-bold text-emerald-800 text-sm">{formatRupees(st.gross - st.statutoryCharges)}</td>
                       </tr>
                     );
                   })()}
@@ -1780,7 +1770,7 @@ export default function Reports() {
 
           {/* Sub-Tab 3: Form 'M' Monthly Return on Mandi Agency Letterpad */}
           {statutorySubTab === 'FORMM' && (
-            <div className="bg-white p-8 sm:p-10 rounded-3xl border-4 border-double border-slate-900 shadow-xl max-w-3xl mx-auto space-y-5 text-slate-800 print:shadow-none print:border-4 print:border-slate-900 print:p-6 print:m-0 print:max-w-none print:w-full">
+            <div className="bg-white p-8 sm:p-10 rounded-xl border-4 border-double border-slate-900 shadow-xl max-w-3xl mx-auto space-y-5 text-slate-800 print:shadow-none print:border-4 print:border-slate-900 print:p-6 print:m-0 print:max-w-none print:w-full">
               
               {/* Invocations */}
               <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 border-b border-slate-300 pb-1 px-1">
@@ -1790,17 +1780,17 @@ export default function Reports() {
               {/* Letterhead Top Row */}
               <div className="flex items-start justify-between gap-4 pt-1">
                 <div 
-                  className="w-16 h-16 rounded-2xl flex items-center justify-center font-black text-3xl shadow-sm border-2 border-slate-400 overflow-hidden shrink-0"
+                  className="w-16 h-16 rounded-xl flex items-center justify-center font-bold text-xl border-2 border-slate-400 overflow-hidden shrink-0"
                   style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#ffffff' }}
                 >
-                  <FirmLogo src={tenant?.logo_url} icon={tenant?.logo_icon || '🏢'} alt={t('reports.logo')} />
+                  <FirmLogo src={tenant?.logo_url} name={tenant?.firm_name} alt={t('reports.logo')} />
                 </div>
 
                 <div className="text-center flex-1 space-y-0.5 min-w-0">
-                  <div className="text-xl sm:text-2xl font-black text-slate-950 uppercase">
+                  <div className="text-xl sm:text-2xl font-bold text-slate-950">
                     {tenant?.mandi_name ? t('reports.apmcSecretaryOfficeOf', { mandi: tenant.mandi_name }) : t('reports.apmcSecretaryOffice')}
                   </div>
-                  <div className="text-xs sm:text-sm font-black uppercase text-slate-800">
+                  <div className="text-xs sm:text-sm font-bold text-slate-800">
                     {tenant?.firm_name}
                   </div>
                   <div className="text-[10px] sm:text-[11px] font-bold text-slate-600">
@@ -1820,7 +1810,7 @@ export default function Reports() {
 
               {/* Title Banner */}
               <div className="text-center">
-                <span className="inline-block px-5 py-1 bg-slate-900 text-white rounded-lg text-xs font-black uppercase tracking-widest shadow-xs">
+                <span className="inline-block px-5 py-1 bg-slate-900 text-white rounded-lg text-xs font-bold shadow-xs">
                   {t('reports.formMSeeRule29')}
                 </span>
               </div>
@@ -1851,12 +1841,12 @@ export default function Reports() {
                       <td className="p-2.5 text-right font-mono font-bold text-emerald-800">{formatRupees(row.marketFee + row.rdf)}</td>
                     </tr>
                   ))}
-                  <tr className="font-black bg-slate-100 text-sm">
-                    <td colSpan="2" className="p-2.5 uppercase">{t('reports.consolidatedTotal')}</td>
+                  <tr className="font-bold bg-slate-100 text-sm">
+                    <td colSpan="2" className="p-2.5">{t('reports.consolidatedTotal')}</td>
                     <td className="p-2.5 text-right font-mono">{formatRupees(formMTotals.gross)}</td>
                     <td className="p-2.5 text-right font-mono">{formatRupees(formMTotals.marketFee)}</td>
                     <td className="p-2.5 text-right font-mono">{formatRupees(formMTotals.rdf)}</td>
-                    <td className="p-2.5 text-right font-mono text-purple-900 font-black">{formatRupees(formMTotals.marketFee + formMTotals.rdf)}</td>
+                    <td className="p-2.5 text-right font-mono text-slate-900 font-bold">{formatRupees(formMTotals.marketFee + formMTotals.rdf)}</td>
                   </tr>
                 </tbody>
               </table>
@@ -1874,7 +1864,7 @@ export default function Reports() {
           BUYER MANDI PURCHA MODAL (DUAL VIEW: LETTERPAD & THERMAL 80MM)
       ========================================================================== */}
       {selectedPurcha && (
-        <Modal onClose={() => setSelectedPurcha(null)} className="rounded-3xl max-w-2xl p-6 space-y-4 border border-slate-300">
+        <Modal onClose={() => setSelectedPurcha(null)} className="rounded-xl max-w-2xl p-6 space-y-4 border border-slate-300">
           {/* Modal Controls Bar */}
           <div className="flex flex-wrap justify-between items-center border-b pb-3 print:hidden gap-2">
             <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
@@ -1883,22 +1873,22 @@ export default function Reports() {
                 onClick={() => setPurchaFormat('LETTERPAD')}
                 className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                     purchaFormat === 'LETTERPAD'
-                      ? 'bg-white text-slate-900 shadow-xs font-black'
+                      ? 'bg-white text-slate-900 shadow-xs font-bold'
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
               >
-                📄 {t('reports.letterpadInvoice')}
+                {t('reports.letterpadInvoice')}
               </button>
               <button
                 type="button"
                 onClick={() => setPurchaFormat('THERMAL')}
                 className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                     purchaFormat === 'THERMAL'
-                      ? 'bg-white text-slate-900 shadow-xs font-black'
+                      ? 'bg-white text-slate-900 shadow-xs font-bold'
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
               >
-                🧾 {t('reports.n80mmThermalPos')}
+                {t('reports.n80mmThermalPos')}
               </button>
             </div>
 
@@ -1924,20 +1914,20 @@ export default function Reports() {
               {/* Letterhead Top Row */}
               <div className="flex items-start justify-between gap-4 pt-1">
                 <div 
-                  className="w-14 h-14 rounded-2xl flex items-center justify-center font-black text-2xl shadow-sm border border-slate-300 overflow-hidden shrink-0"
+                  className="w-14 h-14 rounded-xl flex items-center justify-center font-bold text-lg border border-slate-300 overflow-hidden shrink-0"
                   style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#ffffff' }}
                 >
-                  <FirmLogo src={tenant?.logo_url} icon={tenant?.logo_icon} alt={t('reports.logo')} />
+                  <FirmLogo src={tenant?.logo_url} name={tenant?.firm_name} alt={t('reports.logo')} />
                 </div>
 
                 <div className="text-center flex-1 space-y-0.5 min-w-0">
-                  <div className="text-xl sm:text-2xl font-black text-slate-950">
+                  <div className="text-xl sm:text-2xl font-bold text-slate-950">
                     {tenant?.hindi_name || tenant?.firm_name}
                   </div>
-                  <div className="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-800">
+                  <div className="text-xs sm:text-sm font-bold text-slate-800">
                     {tenant?.firm_name}
                   </div>
-                  <div className="text-[10px] font-bold text-slate-600 uppercase">
+                  <div className="text-[10px] font-bold text-slate-600">
                     {t('reports.commissionAgentGeneralOrderSuppliers')}
                   </div>
                   <div className="text-[10px] text-slate-500">
@@ -1961,7 +1951,7 @@ export default function Reports() {
 
               {/* Banner */}
               <div className="text-center">
-                <span className="inline-block px-4 py-1 bg-slate-900 text-white rounded-lg text-xs font-black uppercase tracking-wider shadow-xs">
+                <span className="inline-block px-4 py-1 bg-slate-900 text-white rounded-lg text-xs font-bold shadow-xs">
                   {t('reports.buyerMandiInvoice')}
                 </span>
               </div>
@@ -1969,12 +1959,12 @@ export default function Reports() {
               {/* Particulars */}
               <div className="grid grid-cols-2 gap-4 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
                 <div className="space-y-1">
-                  <div><span className="font-bold text-slate-500">{t('reports.buyerName')}</span> <span className="font-black text-slate-900 text-sm ml-1">{selectedPurcha.buyer_name}</span></div>
+                  <div><span className="font-bold text-slate-500">{t('reports.buyerName')}</span> <span className="font-bold text-slate-900 text-sm ml-1">{selectedPurcha.buyer_name}</span></div>
                   {selectedPurcha.buyer_contact && <div><span className="font-bold text-slate-500">{t('reports.contactPhone')}</span> <span className="font-mono ml-1">{selectedPurcha.buyer_contact}</span></div>}
                   <div><span className="font-bold text-slate-500">{t('reports.farmerLot')}</span> <span className="ml-1">{selectedPurcha.farmer_name || t('reports.kisan')} ({selectedPurcha.lot_id || t('reports.lot2')})</span></div>
                 </div>
                 <div className="space-y-1 text-right">
-                  <div><span className="font-bold text-slate-500">{t('reports.purchaSlipNo')}</span> <span className="font-mono font-black text-purple-900 ml-1">{selectedPurcha.sale_code || selectedPurcha.id}</span></div>
+                  <div><span className="font-bold text-slate-500">{t('reports.purchaSlipNo')}</span> <span className="font-mono font-bold text-slate-900 ml-1">{selectedPurcha.sale_code || selectedPurcha.id}</span></div>
                   <div><span className="font-bold text-slate-500">{t('reports.dateTime')}</span> <span className="ml-1">{selectedPurcha.dateFormatted || t('common.today')} {selectedPurcha.time || ''}</span></div>
                   <div><span className="font-bold text-slate-500">{t('reports.paymentTerms')}</span> <span className="font-bold text-slate-800 ml-1">{t('reports.n15DaysCredit')}</span></div>
                 </div>
@@ -1992,32 +1982,32 @@ export default function Reports() {
                 </thead>
                 <tbody>
                   <tr className="border-b border-slate-200">
-                    <td className="p-2.5 font-bold text-slate-900">{selectedPurcha.commodity_name || t('reports.produce')}</td>
+                    <td className="p-2.5 font-bold text-slate-900">{produceName(selectedPurcha.commodity_name) || t('reports.produce')}</td>
                     <td className="p-2.5 text-center font-bold font-mono">
                       {selectedPurcha.quantity}
                       {selectedPurcha.netWeight ? <span className="block text-[10px] font-normal text-slate-500">{t('statement.netWeightKg', { kg: selectedPurcha.netWeight })}</span> : null}
                     </td>
-                    <td className="p-2.5 text-right font-mono">₹{parseFloat(selectedPurcha.rate || 0).toLocaleString()}{selectedPurcha.rateBasis && selectedPurcha.rateBasis !== 'unit' ? ` ${t(rateBasisKey(selectedPurcha.rateBasis))}` : ''}</td>
-                    <td className="p-2.5 text-right font-mono font-bold text-slate-900">₹{selectedPurcha.gross?.toLocaleString()}</td>
+                    <td className="p-2.5 text-right font-mono">₹{parseFloat(selectedPurcha.rate || 0).toLocaleString('en-IN')}{selectedPurcha.rateBasis && selectedPurcha.rateBasis !== 'unit' ? ` ${t(rateBasisKey(selectedPurcha.rateBasis))}` : ''}</td>
+                    <td className="p-2.5 text-right font-mono font-bold text-slate-900">₹{formatIndian(selectedPurcha.gross)}</td>
                   </tr>
                   <tr className="text-slate-600 bg-slate-50/50">
                     <td colSpan="3" className="px-2.5 py-1 text-right font-medium">{t('reports.buyerDamiAtPct', { pct: formatPct(selectedPurcha.damiRate) })}</td>
-                    <td className="px-2.5 py-1 text-right font-mono font-bold text-slate-900">₹{selectedPurcha.dami?.toLocaleString()}</td>
+                    <td className="px-2.5 py-1 text-right font-mono font-bold text-slate-900">₹{formatIndian(selectedPurcha.dami)}</td>
                   </tr>
                   <tr className="text-slate-600 bg-slate-50/50">
                     <td colSpan="3" className="px-2.5 py-1 text-right font-medium">{t('reports.loadingPalledariAtRate', { amount: formatRupees(rates.loadingPalledariPerUnit) })}</td>
-                    <td className="px-2.5 py-1 text-right font-mono font-bold text-slate-900">₹{selectedPurcha.loading?.toLocaleString()}</td>
+                    <td className="px-2.5 py-1 text-right font-mono font-bold text-slate-900">₹{formatIndian(selectedPurcha.loading)}</td>
                   </tr>
                   {selectedPurcha.marketFee > 0 && (
                     <tr className="text-slate-600 bg-slate-50/50">
                       <td colSpan="3" className="px-2.5 py-1 text-right font-medium">{t('sales.marketFeeLine')}</td>
-                      <td className="px-2.5 py-1 text-right font-mono font-bold text-slate-900">₹{selectedPurcha.marketFee.toLocaleString()}</td>
+                      <td className="px-2.5 py-1 text-right font-mono font-bold text-slate-900">₹{selectedPurcha.marketFee.toLocaleString('en-IN')}</td>
                     </tr>
                   )}
-                  <tr className="border-t-2 border-slate-900 bg-purple-50 font-black text-purple-950 text-sm">
-                    <td colSpan="3" className="p-3 text-right uppercase tracking-wide">{t('reports.totalNetPayable')}</td>
-                    <td className="p-3 text-right font-mono text-base font-black text-purple-900">
-                      ₹{selectedPurcha.netBill?.toLocaleString()}
+                  <tr className="border-t-2 border-slate-900 bg-slate-50 font-bold text-slate-900 text-sm">
+                    <td colSpan="3" className="p-3 text-right">{t('reports.totalNetPayable')}</td>
+                    <td className="p-3 text-right font-mono text-base font-bold text-slate-900">
+                      ₹{formatIndian(selectedPurcha.netBill)}
                     </td>
                   </tr>
                 </tbody>
@@ -2037,10 +2027,10 @@ export default function Reports() {
             /* FORMAT 2: THERMAL 80MM POS RECEIPT */
             <div className="max-w-sm mx-auto space-y-3 font-mono text-xs text-slate-900 p-4 border border-dashed border-slate-300 rounded-2xl bg-white print:border-none print:p-0">
               <div className="text-center space-y-0.5 border-b pb-2">
-                <div className="font-black text-base uppercase">{tenant?.firm_name}</div>
+                <div className="font-bold text-base">{tenant?.firm_name}</div>
                 <div className="text-[10px] text-slate-600">{tenant?.mandi_name} {t('reports.shop')} {tenant?.shop_no}</div>
                 <div className="text-[10px] text-slate-500">{t('reports.lic')} {tenant?.apmc_license_no} {t('reports.ph')} {tenant?.phone}</div>
-                <div className="text-[11px] font-black uppercase mt-1 bg-slate-100 py-0.5 rounded">
+                <div className="text-[11px] font-bold mt-1 bg-slate-100 py-0.5 rounded">
                   {t('reports.buyerPurcha')}
                 </div>
               </div>
@@ -2056,7 +2046,7 @@ export default function Reports() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">{t('reports.buyerName')}</span>
-                  <span className="font-black text-slate-900">{selectedPurcha.buyer_name}</span>
+                  <span className="font-bold text-slate-900">{selectedPurcha.buyer_name}</span>
                 </div>
                 {selectedPurcha.buyer_contact && (
                   <div className="flex justify-between">
@@ -2081,10 +2071,10 @@ export default function Reports() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td className="py-1 font-bold">{selectedPurcha.commodity_name || t('reports.produce')}</td>
+                    <td className="py-1 font-bold">{produceName(selectedPurcha.commodity_name) || t('reports.produce')}</td>
                     <td className="py-1 text-center font-bold">{selectedPurcha.quantity}</td>
-                    <td className="py-1 text-right font-mono">₹{parseFloat(selectedPurcha.rate || 0).toLocaleString()}</td>
-                    <td className="py-1 text-right font-mono font-bold">₹{selectedPurcha.gross?.toLocaleString()}</td>
+                    <td className="py-1 text-right font-mono">₹{parseFloat(selectedPurcha.rate || 0).toLocaleString('en-IN')}</td>
+                    <td className="py-1 text-right font-mono font-bold">₹{formatIndian(selectedPurcha.gross)}</td>
                   </tr>
                 </tbody>
               </table>
@@ -2092,25 +2082,25 @@ export default function Reports() {
               <div className="space-y-1 text-[11px]">
                 <div className="flex justify-between">
                   <span className="text-slate-600">{t('reports.produceValue')}</span>
-                  <span className="font-bold">₹{selectedPurcha.gross?.toLocaleString()}</span>
+                  <span className="font-bold">₹{formatIndian(selectedPurcha.gross)}</span>
                 </div>
                 <div className="flex justify-between text-slate-600">
                   <span>{t('reports.buyerDamiAtPct', { pct: formatPct(selectedPurcha.damiRate) })}</span>
-                  <span>₹{selectedPurcha.dami?.toLocaleString()}</span>
+                  <span>₹{formatIndian(selectedPurcha.dami)}</span>
                 </div>
                 <div className="flex justify-between text-slate-600">
                   <span>{t('reports.loadingPalledariAtRate', { amount: formatRupees(rates.loadingPalledariPerUnit) })}</span>
-                  <span>₹{selectedPurcha.loading?.toLocaleString()}</span>
+                  <span>₹{formatIndian(selectedPurcha.loading)}</span>
                 </div>
                 {selectedPurcha.marketFee > 0 && (
                   <div className="flex justify-between text-slate-600">
                     <span>{t('sales.marketFeeLine')}</span>
-                    <span>₹{selectedPurcha.marketFee.toLocaleString()}</span>
+                    <span>₹{selectedPurcha.marketFee.toLocaleString('en-IN')}</span>
                   </div>
                 )}
-                <div className="flex justify-between font-black text-sm border-t border-slate-900 pt-1">
+                <div className="flex justify-between font-bold text-sm border-t border-slate-900 pt-1">
                   <span>{t('reports.totalPayable')}</span>
-                  <span className="text-purple-900">₹{selectedPurcha.netBill?.toLocaleString()}</span>
+                  <span className="text-slate-900">₹{formatIndian(selectedPurcha.netBill)}</span>
                 </div>
               </div>
 

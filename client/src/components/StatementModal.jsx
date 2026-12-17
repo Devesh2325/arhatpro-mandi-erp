@@ -12,9 +12,10 @@ import { rateBasisKey } from '../utils/bill';
 //   kind        'buyer' (Bahi-Khata account) or 'farmer' (Kisan Patti / payments)
 //   accountId   buyer account id (kind 'buyer')
 //   farmerName  farmer name (kind 'farmer')
+//   farmerPartyId  the farmer's party, when known (keeps two farmers with the same name apart)
 // For a buyer who owes money the WhatsApp button sends a payment reminder (balance, overdue
 // days, interest, the firm's UPI id).
-export default function StatementModal({ kind, accountId, farmerName, onClose }) {
+export default function StatementModal({ kind, accountId, farmerName, farmerPartyId, onClose }) {
   const { t } = useLanguage();
   const { currentTenant, activeTenant } = useTenant();
   const tenant = currentTenant || activeTenant;
@@ -31,14 +32,14 @@ export default function StatementModal({ kind, accountId, farmerName, onClose })
       const params = { fromDate, toDate };
       const res = kind === 'buyer'
         ? await api.getBuyerStatement(accountId, params)
-        : await api.getFarmerStatement(farmerName, params);
+        : await api.getFarmerStatement(farmerName, { ...params, farmerPartyId });
       setData(res);
     } catch (err) {
       setError(err.message || t('statement.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [kind, accountId, farmerName, fromDate, toDate, t]);
+  }, [kind, accountId, farmerName, farmerPartyId, fromDate, toDate, t]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -145,9 +146,9 @@ export default function StatementModal({ kind, accountId, farmerName, onClose })
         ) : data && (
           <>
             <div className="text-center border-b-2 border-slate-900 pb-3">
-              <div className="text-lg font-black uppercase">{tenant?.firm_name}</div>
+              <div className="text-lg font-bold">{tenant?.firm_name}</div>
               <div className="text-xs text-slate-500">{[tenant?.shop_no, tenant?.mandi_name].filter(Boolean).join(' • ')}</div>
-              <div className="mt-2 inline-block px-4 py-1 bg-slate-900 text-white rounded text-xs font-black uppercase tracking-widest">{title}</div>
+              <div className="mt-2 inline-block px-4 py-1 bg-slate-900 text-white rounded text-xs font-bold">{title}</div>
             </div>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div>
@@ -197,7 +198,7 @@ export default function StatementModal({ kind, accountId, farmerName, onClose })
                     </tr>
                   ))}
                 </tbody>
-                <tfoot className="bg-slate-100 font-black">
+                <tfoot className="bg-slate-100 font-bold">
                   <tr className="border-t-2 border-slate-400">
                     <td className="p-2" colSpan="3">{t('statement.closingBalance')}</td>
                     <td className="p-2 text-right font-mono">{formatRupees(data.totalDebit, 2)}</td>

@@ -11,7 +11,7 @@ export const LEAD_STATUSES = ['New', 'Contacted', 'Converted', 'Closed'];
 const STATUS_STYLES = {
   New: 'bg-emerald-100 text-emerald-800 border-emerald-200',
   Contacted: 'bg-sky-100 text-sky-800 border-sky-200',
-  Converted: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+  Converted: 'bg-blue-100 text-blue-800 border-blue-200',
   Closed: 'bg-slate-100 text-slate-600 border-slate-200'
 };
 
@@ -126,7 +126,7 @@ export default function SuperAdminEnquiries({ onChanged }) {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('enquiries.searchPlaceholder')}
-                className="w-full pl-9 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 outline-none"
+                className="w-full pl-9 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
               />
             </div>
             <button
@@ -158,7 +158,7 @@ export default function SuperAdminEnquiries({ onChanged }) {
                 type="button"
                 onClick={() => setSelectedId(lead.id)}
                 className={`w-full text-left p-4 border-b border-slate-100 hover:bg-slate-50 transition-colors ${
-                  selectedId === lead.id ? 'bg-indigo-50/70 border-l-4 border-l-indigo-500' : ''
+                  selectedId === lead.id ? 'bg-blue-50/70 border-l-4 border-l-blue-500' : ''
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -316,7 +316,7 @@ function EnquiryDetail({ leadId, emailReady, onBack, onChanged }) {
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div className="min-w-0">
-            <h3 className="font-black text-slate-900 text-base truncate">{lead.name}</h3>
+            <h3 className="font-bold text-slate-900 text-base truncate">{lead.name}</h3>
             <div className="text-[11px] text-slate-500">
               {t('enquiries.receivedOn', { date: formatDateTime(lead.created_at) })}
               {lead.language ? ` · ${t(`enquiries.lang_${lead.language}`)}` : ''}
@@ -328,7 +328,7 @@ function EnquiryDetail({ leadId, emailReady, onBack, onChanged }) {
             value={lead.status || 'New'}
             onChange={(e) => changeStatus(e.target.value)}
             disabled={busy}
-            className="px-2 py-1.5 text-xs font-bold rounded-lg border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-indigo-500"
+            className="px-2 py-1.5 text-xs font-bold rounded-lg border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-emerald-500"
             aria-label={t('enquiries.statusLabel')}
           >
             {LEAD_STATUSES.map(s => <option key={s} value={s}>{t(`enquiries.status_${s}`)}</option>)}
@@ -359,7 +359,7 @@ function EnquiryDetail({ leadId, emailReady, onBack, onChanged }) {
         {/* Contact */}
         <div className="grid sm:grid-cols-2 gap-3 text-xs">
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-            <div className="text-[10px] font-black text-slate-400 uppercase tracking-wider">{t('enquiries.phone')}</div>
+            <div className="text-[10px] font-bold text-slate-400">{t('enquiries.phone')}</div>
             <div className="font-mono font-bold text-slate-900">{lead.phone}</div>
             <div className="flex gap-2">
               <a href={`tel:${lead.phone}`} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-slate-700">
@@ -373,21 +373,21 @@ function EnquiryDetail({ leadId, emailReady, onBack, onChanged }) {
             </div>
           </div>
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-            <div className="text-[10px] font-black text-slate-400 uppercase tracking-wider">{t('enquiries.email')}</div>
+            <div className="text-[10px] font-bold text-slate-400">{t('enquiries.email')}</div>
             <div className="flex gap-2">
               <input
                 type="email"
                 value={emailDraft}
                 onChange={(e) => setEmailDraft(e.target.value)}
                 placeholder={t('enquiries.emailPlaceholder')}
-                className="flex-1 min-w-0 px-2 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+                className="flex-1 min-w-0 px-2 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
               />
               {emailChanged && (
                 <button
                   type="button"
                   onClick={saveEmail}
                   disabled={busy}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold"
                 >
                   <Save className="w-3.5 h-3.5" /> {t('enquiries.save')}
                 </button>
@@ -398,18 +398,18 @@ function EnquiryDetail({ leadId, emailReady, onBack, onChanged }) {
 
         <div className="grid sm:grid-cols-2 gap-3 text-xs">
           <div>
-            <div className="text-[10px] font-black text-slate-400 uppercase tracking-wider">{t('enquiries.mandi')}</div>
+            <div className="text-[10px] font-bold text-slate-400">{t('enquiries.mandi')}</div>
             <div className="text-slate-800 font-semibold">{lead.mandi_name || '—'}</div>
           </div>
           <div>
-            <div className="text-[10px] font-black text-slate-400 uppercase tracking-wider">{t('enquiries.business')}</div>
+            <div className="text-[10px] font-bold text-slate-400">{t('enquiries.business')}</div>
             <div className="text-slate-800 font-semibold">{lead.business_type ? t(`business.${lead.business_type}.name`) : '—'}</div>
           </div>
         </div>
 
         {/* Conversation */}
         <div className="space-y-2.5">
-          <div className="text-[10px] font-black text-slate-400 uppercase tracking-wider">{t('enquiries.conversation')}</div>
+          <div className="text-[10px] font-bold text-slate-400">{t('enquiries.conversation')}</div>
           <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs">
             <div className="font-bold text-slate-700 mb-1">{t('enquiries.theirMessage')}</div>
             <div className="text-slate-800 whitespace-pre-wrap break-words">{lead.message || t('enquiries.noMessage')}</div>
@@ -420,7 +420,7 @@ function EnquiryDetail({ leadId, emailReady, onBack, onChanged }) {
               className={`p-3 rounded-xl border text-xs ${
                 h.channel === 'note'
                   ? 'bg-amber-50 border-amber-200'
-                  : h.status === 'failed' ? 'bg-rose-50 border-rose-200 ml-6' : 'bg-indigo-50 border-indigo-200 ml-6'
+                  : h.status === 'failed' ? 'bg-rose-50 border-rose-200 ml-6' : 'bg-blue-50 border-blue-200 ml-6'
               }`}
             >
               <div className="flex items-center justify-between gap-2 mb-1">
@@ -473,7 +473,7 @@ function EnquiryDetail({ leadId, emailReady, onBack, onChanged }) {
                 required
                 placeholder={t('enquiries.subject')}
                 aria-label={t('enquiries.subject')}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
               />
               <textarea
                 value={body}
@@ -482,13 +482,13 @@ function EnquiryDetail({ leadId, emailReady, onBack, onChanged }) {
                 rows={7}
                 required
                 aria-label={t('enquiries.messageLabel')}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-500 bg-white resize-y"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-emerald-500 bg-white resize-y"
               />
               <div className="flex justify-end">
                 <button
                   type="submit"
                   disabled={busy || !subject.trim() || !body.trim()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-bold"
                 >
                   <Send className="w-3.5 h-3.5" /> {busy ? t('enquiries.sending') : t('enquiries.sendEmail')}
                 </button>

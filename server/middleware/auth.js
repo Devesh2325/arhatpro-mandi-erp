@@ -78,7 +78,7 @@ async function authenticate(req, res, next) {
     if (req.user.isImpersonating && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) {
       if (!fullPath.includes('/impersonate')) {
         return res.status(403).json({
-          error: '🔒 View-Only Audit Mode: Cannot modify or mutate data while impersonating an agency. Action blocked.',
+          error: 'View-Only Audit Mode: Cannot modify or mutate data while impersonating an agency. Action blocked.',
           isImpersonating: true
         });
       }

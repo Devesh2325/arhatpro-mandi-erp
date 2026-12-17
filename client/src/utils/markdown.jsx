@@ -73,7 +73,7 @@ export function renderMarkdown(source) {
     const heading = /^(#{1,3})\s+(.*)$/.exec(trimmed);
     if (heading) {
       const level = heading[1].length;
-      const cls = level === 1 ? 'text-2xl sm:text-3xl font-black mt-8 mb-3' : level === 2 ? 'text-xl sm:text-2xl font-black mt-8 mb-3' : 'text-lg font-bold mt-6 mb-2';
+      const cls = level === 1 ? 'text-2xl sm:text-3xl font-bold mt-8 mb-3' : level === 2 ? 'text-xl sm:text-2xl font-bold mt-8 mb-3' : 'text-lg font-bold mt-6 mb-2';
       const Tag = level === 1 ? 'h2' : level === 2 ? 'h3' : 'h4';
       blocks.push(<Tag key={key} className={`${cls} text-slate-900`}>{renderInline(heading[2], key)}</Tag>);
       i++;

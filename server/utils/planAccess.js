@@ -6,6 +6,7 @@
 const { queryOne } = require('../database/db');
 const { todayIST } = require('./dates');
 const { computePlanState, hasFeature, PLAN_LIMITS } = require('./plans');
+const { extrasAllowed } = require('./extras');
 
 const planError = (status, code, message, extra = {}) => Object.assign(new Error(message), { status, code, ...extra });
 
@@ -99,10 +100,12 @@ function sendPlanError(res, err) {
   return true;
 }
 
-// Adds plan_state to tenant rows that carry plan / valid_until / billing_cycle (from a subscriptions join)
+// Adds plan_state to tenant rows that carry plan / valid_until / billing_cycle (from a subscriptions join),
+// and extras_allowed: which optional parts (crates, chambers...) the agency may use
 function withPlanState(row, today = todayIST()) {
   if (!row) return row;
-  return { ...row, plan_state: computePlanState(row, today) };
+  const planState = computePlanState(row, today);
+  return { ...row, plan_state: planState, extras_allowed: extrasAllowed(row, planState.effectivePlan) };
 }
 
 module.exports = {

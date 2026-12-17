@@ -8,55 +8,84 @@ import { useSite } from '../context/SiteContext';
 import LatestPosts from '../components/LatestPosts';
 import { PLAN_PRICES, TRIAL_DAYS, formatRupees } from '../constants/plans';
 import {
-  Sparkles,
-  CheckCircle2,
-  ArrowRight,
+  Check,
   Truck,
   Package,
   BookOpen,
-  ShieldCheck,
+  Users,
   Phone,
   Mail,
   MapPin,
-  MessageSquare,
-  Zap,
-  ChevronRight,
+  MessageCircle,
+  PenLine,
   Menu,
-  X,
-  Tag,
-  Wallet,
-  Sprout
+  X
 } from 'lucide-react';
 
-// Sample figures for the product preview card. Amounts are calculated, so they always add up.
-const SAMPLE_AWAK_RATE = 550;
-const SAMPLE_COMMISSION_PCT = 4;
-const SAMPLE_SALES = [
-  { buyerKey: 'landing.aggarwalFruitCoShop24', qty: 150, rate: 610 },
-  { buyerKey: 'landing.sharmaKelaBhandar', qty: 120, rate: 600 },
-  { buyerKey: 'landing.guptaColdStoreRetail', qty: 80, rate: 580 }
-];
-const SAMPLE_TOTAL_QTY = SAMPLE_SALES.reduce((sum, s) => sum + s.qty, 0);
-const SAMPLE_GROSS = SAMPLE_SALES.reduce((sum, s) => sum + s.qty * s.rate, 0);
-const SAMPLE_AWAK_COST = SAMPLE_TOTAL_QTY * SAMPLE_AWAK_RATE;
-const SAMPLE_COMMISSION = Math.round(SAMPLE_GROSS * SAMPLE_COMMISSION_PCT / 100);
-const SAMPLE_MARGIN = SAMPLE_GROSS - SAMPLE_AWAK_COST;
-const SAMPLE_MARGIN_PCT = (SAMPLE_MARGIN / SAMPLE_GROSS * 100).toFixed(1);
+// The public website: a plain, light page in the colours of a bahi-khata (cream paper, dark
+// green ink). The pictures are real screens of the app with sample entries
+// (public/site/<name>-<en|hi>.webp, taken with scripts in the repo's test tooling).
 
 // "How it works": one day in the mandi, in the order the app is used
-const HOW_STEPS = [
-  { id: 'Entry', icon: Truck, tone: 'emerald' },
-  { id: 'Sale', icon: Tag, tone: 'amber' },
-  { id: 'Patti', icon: Sprout, tone: 'teal' },
-  { id: 'Money', icon: Wallet, tone: 'indigo' }
+const HOW_STEPS = ['Entry', 'Sale', 'Patti', 'Money'];
+
+const FEATURES = [
+  { icon: PenLine, title: 'landing.n1MinuteQuickTrade', text: 'landing.completeTruckArrivalFarmerRate' },
+  { icon: BookOpen, title: 'landing.doubleEntryBahiKhata', text: 'landing.dailyRokadCashbookAutomaticJournal' },
+  { icon: MessageCircle, title: 'landing.whatsappBillsJForms', text: 'landing.sendProfessionalBuyerPurchaSlips' },
+  { icon: Package, title: 'landing.plasticCrateAccounting', text: 'landing.trackExactPlasticCrateBalances' },
+  { icon: Truck, title: 'landing.driverFreightHead', text: 'landing.vehicleNumberDriverMobileFreight' },
+  { icon: Users, title: 'landing.auditLogsStaffTracking', text: 'landing.everyActionMunshiCashierLogged' }
 ];
-const HOW_TONES = {
-  emerald: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400',
-  amber: 'bg-amber-500/10 border-amber-500/30 text-amber-400',
-  teal: 'bg-teal-500/10 border-teal-500/30 text-teal-400',
-  indigo: 'bg-indigo-500/10 border-indigo-500/30 text-indigo-400'
-};
+
+const PLANS = [
+  {
+    id: 'Starter', name: 'landing.starter', forWhom: 'landing.bestSmallTradersNewAgencies',
+    points: ['landing.n2UsersMunshiCashier', 'landing.n250ConsignmentsMonth', 'landing.bahiKhataLedgerCashbook', 'landing.whatsappTeepJFormShare']
+  },
+  {
+    id: 'Pro', name: 'landing.mandiPro', forWhom: 'landing.bestFullScaleAgenciesBanana', suggested: true,
+    points: ['landing.n5UsersAdminCashierMunshis', 'landing.unlimitedTrucksTrades', 'landing.crateLedgerDriverFreight', 'landing.doubleEntryJournalBalanceSheet', 'landing.customMandiExpensesVarietiesMaster']
+  },
+  {
+    id: 'Enterprise', name: 'landing.enterprise', forWhom: 'landing.multiBranchColdStorageNetworks',
+    points: ['landing.unlimitedStaffAccounts', 'landing.dedicatedAccountManager', 'landing.multiBranchYardStorageSync']
+  }
+];
+
 const MADE_FOR = ['madeForFruitVeg', 'madeForBanana', 'madeForPotatoOnion', 'madeForGrain', 'madeForColdStore', 'madeForTraders'];
+
+const SHOTS = [
+  { name: 'patti', caption: 'landing.shotPatti' },
+  { name: 'udhaar', caption: 'landing.shotUdhaar' }
+];
+
+// A real screen of the app, in the page's language
+function Screen({ name, alt, className = '' }) {
+  const { localize } = useLanguage();
+  return (
+    <img
+      src={localize(`/site/${name}-en.webp`, `/site/${name}-hi.webp`)}
+      alt={alt}
+      loading={name === 'today' ? 'eager' : 'lazy'}
+      className={`block w-full h-auto rounded-md border border-stone-300 bg-white ${className}`}
+    />
+  );
+}
+
+function Logo({ t }) {
+  return (
+    <a href="/" aria-label={t('landing.home')} className="flex items-center gap-2.5 min-w-0">
+      <span className="w-9 h-9 rounded-md bg-emerald-800 text-white flex items-center justify-center shrink-0" aria-hidden="true">
+        <BookOpen className="w-5 h-5" />
+      </span>
+      <span className="min-w-0">
+        <span className="block font-semibold text-lg leading-tight text-stone-900">{t('landing.arhatpro')}</span>
+        <span className="block text-[11px] text-stone-500 truncate">{t('landing.tagline')}</span>
+      </span>
+    </a>
+  );
+}
 
 export default function LandingPage() {
   const { language, setLanguage, t } = useLanguage();
@@ -83,7 +112,7 @@ export default function LandingPage() {
     phone: '',
     mandiName: '',
     email: '',
-    businessType: 'banana_store',
+    businessType: 'fruit_vegetable',
     message: ''
   });
   const [contactSubmitted, setContactSubmitted] = useState(false);
@@ -135,95 +164,52 @@ export default function LandingPage() {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-white">
-      
-      {/* ──────────────────────────────────────────────────────────────────────────
-          1. STICKY NAVBAR
-      ────────────────────────────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 transition-all">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-          
-          {/* Logo & Brand Identity */}
-          <a href="/" aria-label={t('landing.home')} className="flex items-center gap-3 group">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-amber-500 flex items-center justify-center text-2xl shadow-lg shadow-emerald-900/30 group-hover:scale-105 transition-transform">
-              🌾
-            </div>
-            <div>
-              <div className="font-black text-xl tracking-tight text-white flex items-center gap-2">
-                {t('landing.arhatpro')} <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold uppercase tracking-wider">{t('landing.mandiErp')}</span>
-              </div>
-              <p className="text-[10px] text-slate-400 font-medium">
-                {t('landing.tagline')}
-              </p>
-            </div>
-          </a>
+  const languageSelect = (
+    <select
+      value={language}
+      onChange={(e) => setLanguage(e.target.value)}
+      className="bg-white border border-stone-300 rounded-md px-2 py-1.5 text-sm text-stone-700 focus:outline-none focus:ring-2 focus:ring-emerald-700 cursor-pointer"
+      aria-label={t('landing.selectLanguage')}
+    >
+      {SUPPORTED_LANGUAGES.map(lang => (
+        <option key={lang.code} value={lang.code}>{lang.nativeName}</option>
+      ))}
+    </select>
+  );
 
-          {/* Desktop Nav Links */}
-          <nav className="hidden lg:flex items-center gap-8 text-sm font-bold text-slate-300">
+  const inputClass = 'w-full px-3 py-2.5 bg-white border border-stone-300 rounded-md text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700';
+  const primaryButton = 'inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-emerald-800 hover:bg-emerald-900 text-white font-semibold text-sm transition-colors cursor-pointer';
+  const secondaryButton = 'inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 font-semibold text-sm transition-colors cursor-pointer';
+
+  return (
+    <div className="min-h-screen bg-[#fbf9f4] text-stone-800 flex flex-col font-sans selection:bg-emerald-200">
+
+      {/* Top bar */}
+      <header className="sticky top-0 z-40 bg-[#fbf9f4]/95 border-b border-stone-200">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <Logo t={t} />
+
+          <nav className="hidden lg:flex items-center gap-7 text-sm text-stone-600">
             {navLinks.map(([id, label, href]) => (
-              <a key={id} href={href} className="hover:text-emerald-400 transition-colors">
-                {t(label)}
-              </a>
+              <a key={id} href={href} className="hover:text-emerald-800">{t(label)}</a>
             ))}
           </nav>
 
-          {/* Right Header Actions */}
-          <div className="hidden sm:flex items-center gap-3">
-            {/* Language Switcher */}
-            <div className="flex items-center bg-slate-800 border border-slate-700 px-2 py-1.5 rounded-xl text-xs font-bold text-slate-300">
-              <span className="mr-1">🌐</span>
-              <select
-                value={language}
-                onChange={(e) => setLanguage(e.target.value)}
-                className="bg-transparent text-xs font-bold text-slate-200 focus:outline-none cursor-pointer"
-                aria-label={t('landing.selectLanguage')}
-              >
-                {SUPPORTED_LANGUAGES.map(lang => (
-                  <option key={lang.code} value={lang.code} className="text-slate-900 bg-white">
-                    {lang.flag} {lang.nativeName}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Login Button */}
-            <button
-              onClick={() => openAuth('login')}
-              className="px-4 py-2 text-xs font-bold text-slate-200 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl transition-all cursor-pointer"
-            >
+          <div className="hidden sm:flex items-center gap-2.5">
+            {languageSelect}
+            <button onClick={() => openAuth('login')} className="px-3 py-1.5 text-sm font-semibold text-stone-700 hover:text-emerald-800 cursor-pointer">
               {t('landing.login')}
             </button>
-
-            {/* Start Free Trial / Onboarding CTA */}
-            <button
-              onClick={() => openAuth('signup')}
-              className="px-5 py-2.5 text-xs font-black text-slate-950 bg-gradient-to-r from-emerald-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 rounded-xl shadow-lg shadow-emerald-500/20 transition-all cursor-pointer hover:scale-[1.02] flex items-center gap-1.5"
-            >
-              <span>{t('landing.startFreeTrial')}</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+            <button onClick={() => openAuth('signup')} className={primaryButton.replace('px-5 py-2.5', 'px-4 py-2')}>
+              {t('landing.startFreeTrial')}
             </button>
           </div>
 
-          {/* Mobile Right Controls (Language + Hamburger) */}
           <div className="lg:hidden flex items-center gap-2">
-            <div className="sm:hidden flex items-center bg-slate-800 border border-slate-700 px-2 py-1.5 rounded-xl text-xs font-bold text-slate-300">
-              <select
-                value={language}
-                onChange={(e) => setLanguage(e.target.value)}
-                className="bg-transparent text-xs font-bold text-slate-200 focus:outline-none cursor-pointer"
-                aria-label={t('landing.selectLanguage')}
-              >
-                {SUPPORTED_LANGUAGES.map(lang => (
-                  <option key={lang.code} value={lang.code} className="text-slate-900 bg-white">
-                    {lang.flag} {lang.nativeName}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <div className="sm:hidden">{languageSelect}</div>
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800"
+              className="p-2 text-stone-600 hover:text-stone-900 rounded-md hover:bg-stone-100"
               aria-label={mobileMenuOpen ? t('landing.closeMenu') : t('landing.openMenu')}
               aria-expanded={mobileMenuOpen}
             >
@@ -232,667 +218,255 @@ export default function LandingPage() {
           </div>
         </div>
 
-        {/* Mobile Slide-down Drawer */}
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-slate-800 bg-slate-900/95 p-4 space-y-3 animate-fade-in text-sm font-bold">
+          <div className="lg:hidden border-t border-stone-200 bg-[#fbf9f4] px-4 py-3 space-y-1 text-sm">
             {navLinks.map(([id, label, href]) => (
-              <a
-                key={id}
-                href={href}
-                onClick={() => setMobileMenuOpen(false)}
-                className="block p-2 hover:text-emerald-400"
-              >
+              <a key={id} href={href} onClick={() => setMobileMenuOpen(false)} className="block py-2 text-stone-700 hover:text-emerald-800">
                 {t(label)}
               </a>
             ))}
-
-            <div className="pt-3 border-t border-slate-800 flex flex-col gap-2">
-              <button
-                onClick={() => openAuth('login')}
-                className="w-full py-2.5 text-center bg-slate-800 text-white rounded-xl font-bold"
-              >
-                {t('landing.login')}
-              </button>
-              <button
-                onClick={() => openAuth('signup')}
-                className="w-full py-3 text-center bg-emerald-500 text-slate-950 rounded-xl font-black shadow-md flex items-center justify-center gap-2"
-              >
-                <span>{t('landing.startFreeOnboarding')}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+            <div className="pt-3 mt-2 border-t border-stone-200 grid grid-cols-2 gap-2">
+              <button onClick={() => openAuth('login')} className={secondaryButton}>{t('landing.login')}</button>
+              <button onClick={() => openAuth('signup')} className={primaryButton}>{t('landing.startFreeTrial')}</button>
             </div>
           </div>
         )}
       </header>
 
-
-      {/* ──────────────────────────────────────────────────────────────────────────
-          2. HERO SECTION
-      ────────────────────────────────────────────────────────────────────────── */}
+      {/* Opening: what it is, and a real screen */}
       {isSectionOn('hero') && (
-      <section className="relative overflow-hidden pt-12 pb-20 lg:pt-20 lg:pb-28 bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950">
-        
-        {/* Glow backdrop shapes */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-emerald-500/10 rounded-full blur-[120px] pointer-events-none" />
-        <div className="absolute top-1/3 right-10 w-[300px] h-[300px] bg-amber-500/10 rounded-full blur-[100px] pointer-events-none" />
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="text-center max-w-4xl mx-auto space-y-6">
-            
-            {/* Trust Pill */}
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/30 text-emerald-400 text-xs font-bold uppercase tracking-wider shadow-inner">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-              <span>{t('landing.heroBadge')}</span>
+        <section className="border-b border-stone-200">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-14 lg:pt-16 lg:pb-20 grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-10 lg:gap-12 items-center">
+            <div className="space-y-5">
+              <h1 className="font-serif text-3xl sm:text-4xl lg:text-[2.75rem] leading-[1.25] text-stone-900">
+                {t('landing.completeDigitalPlatform')} {t('landing.mandiAgenciesStores')}
+              </h1>
+              <p className="text-base sm:text-lg text-stone-600 leading-relaxed">
+                {t('landing.heroText')}
+              </p>
+              <div className="flex flex-col sm:flex-row gap-3 pt-1">
+                <button onClick={() => openAuth('signup')} className={primaryButton}>
+                  {t('landing.startFreeOnboardingToday')}
+                </button>
+                <button type="button" onClick={() => openAuth('login')} className={secondaryButton}>
+                  {t('landing.merchantLogin')}
+                </button>
+              </div>
+              <p className="text-sm text-stone-500">{t('landing.freeTrialNote', { days: TRIAL_DAYS })}</p>
             </div>
 
-            {/* Main Headline */}
-            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-tight">
-              {t('landing.completeDigitalPlatform')} <br />
-              <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-400 bg-clip-text text-transparent">
-                {t('landing.mandiAgenciesStores')}
-              </span>
-            </h1>
-
-            {/* Subhead */}
-            <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed font-normal">
-              {t('landing.purposeBuiltBananaStoresCold')}{' '}
-              <span className="text-emerald-400 font-bold">{t('landing.yardAuctionsCrateTrackingDriver')}</span>{' '}
-              {t('landing.text')}{' '}
-              <span className="text-amber-300 font-bold">{t('landing.doubleEntryBahiKhataRokad')}</span>{' '}
-              {t('landing.under1Minute')}
-            </p>
-
-            {/* CTAs */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-4">
-              <button
-                onClick={() => openAuth('signup')}
-                className="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 rounded-2xl font-black text-sm shadow-xl shadow-emerald-500/25 transition-all cursor-pointer hover:scale-105 flex items-center justify-center gap-2 group"
-              >
-                <span>{t('landing.startFreeOnboardingToday')}</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openAuth('login')}
-                className="w-full sm:w-auto px-8 py-4 bg-slate-800/90 hover:bg-slate-700/90 text-white border border-slate-700 rounded-2xl font-bold text-sm transition-all cursor-pointer flex items-center justify-center gap-2"
-              >
-                <span>🔐 {t('landing.merchantLogin')}</span>
-              </button>
-            </div>
-
-            {/* Trust Metrics Grid */}
-            <div className="pt-10 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-3xl mx-auto text-left">
-              {[
-                ['1', 'landing.statOneScreen', 'text-emerald-400'],
-                [String(SUPPORTED_LANGUAGES.length), 'landing.statLanguages', 'text-amber-400'],
-                [t('landing.statCloudAccessValue'), 'landing.statCloudAccess', 'text-teal-400'],
-                [String(TRIAL_DAYS), 'landing.statTrialDays', 'text-indigo-400']
-              ].map(([value, label, tone]) => (
-                <div key={label} className="p-3.5 rounded-2xl bg-slate-800/50 border border-slate-700/60 backdrop-blur-xs">
-                  <div className={`text-2xl font-black ${tone}`}>{value}</div>
-                  <div className="text-xs text-slate-400 font-medium mt-0.5">{t(label)}</div>
-                </div>
-              ))}
-            </div>
-
+            <figure className="space-y-2">
+              <Screen name="today" alt={t('landing.shotEntry')} className="shadow-[0_1px_0_rgba(0,0,0,0.04),0_12px_32px_-12px_rgba(60,50,30,0.25)]" />
+              <figcaption className="text-xs text-stone-500">{t('landing.shotEntry')}</figcaption>
+            </figure>
           </div>
-
-          {/* Interactive Hero Preview Card Mockup */}
-          <div className="mt-14 max-w-5xl mx-auto bg-slate-800/80 rounded-3xl p-3 sm:p-5 border border-slate-700 shadow-2xl backdrop-blur-md">
-            
-            {/* Fake browser bar */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-700/60 px-2 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-rose-500" />
-                <span className="w-3 h-3 rounded-full bg-amber-500" />
-                <span className="w-3 h-3 rounded-full bg-emerald-500" />
-                <span className="text-slate-400 font-mono text-[11px] ml-2">{t('landing.appArhatproComQuickTrade')}</span>
-              </div>
-              <div className="text-[11px] font-bold text-emerald-400 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                <span>{t('landing.liveCloudDbConnected')}</span>
-              </div>
-            </div>
-
-            {/* Mockup content */}
-            <div className="pt-4 grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
-              
-              {/* Left Column: Truck Logistics & Crates */}
-              <div className="bg-slate-900/90 p-4 rounded-2xl border border-slate-800 space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                  <span className="font-bold text-white flex items-center gap-1.5">
-                    <Truck className="w-4 h-4 text-emerald-400" />
-                    <span>{t('landing.inwardTruckDl01Ab')}</span>
-                  </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-bold">
-                    {t('landing.bananaRipening')}
-                  </span>
-                </div>
-
-                <div className="space-y-1.5 text-[11px]">
-                  <div className="flex justify-between text-slate-400">
-                    <span>{t('landing.grower')}</span>
-                    <span className="font-bold text-white">{t('landing.rameshPatilJalgaon')}</span>
-                  </div>
-                  <div className="flex justify-between text-slate-400">
-                    <span>{t('landing.awakRate')}</span>
-                    <span className="font-bold text-emerald-400">{t('landing.ratePerCrate', { amount: formatRupees(SAMPLE_AWAK_RATE) })}</span>
-                  </div>
-                  <div className="flex justify-between text-slate-400">
-                    <span>{t('landing.storageChamber')}</span>
-                    <span className="font-bold text-indigo-400">{t('landing.chamber4Ripening')}</span>
-                  </div>
-                </div>
-
-                {/* Crates Tracker Chip */}
-                <div className="p-2.5 rounded-xl bg-amber-950/40 border border-amber-800/40 space-y-1">
-                  <div className="flex justify-between text-[10px] text-amber-300 font-bold">
-                    <span>📦 {t('landing.driverCratesLedger')}</span>
-                    <span>{t('landing.n35050Return')}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-xs font-black text-amber-400">
-                    <span>{t('landing.crateBalance')}</span>
-                    <span className="bg-amber-400 text-slate-950 px-2 py-0.5 rounded font-mono">{t('landing.n300Crates')}</span>
-                  </div>
-                </div>
-
-                {/* Freight Chip */}
-                <div className="p-2.5 rounded-xl bg-slate-800 border border-slate-700 flex justify-between text-[11px]">
-                  <span className="text-slate-400">{t('landing.totalFreight')}</span>
-                  <span className="font-bold text-white">{t('landing.n25000Advance10kBal')}</span>
-                </div>
-              </div>
-
-              {/* Middle & Right Column: Multi-Buyer Split Sales */}
-              <div className="lg:col-span-2 bg-slate-900/90 p-4 rounded-2xl border border-slate-800 space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-white">{t('landing.n1MinuteMultiBuyerSplit')}</span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400">
-                      {t('landing.balancedUnits', { sold: SAMPLE_TOTAL_QTY, total: SAMPLE_TOTAL_QTY })}
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-mono text-emerald-400 font-bold">{t('landing.grossAmount', { amount: formatRupees(SAMPLE_GROSS) })}</span>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-[11px]">
-                    <thead className="text-slate-400 border-b border-slate-800">
-                      <tr>
-                        <th className="pb-2">{t('landing.buyer')}</th>
-                        <th className="pb-2">{t('landing.qty')}</th>
-                        <th className="pb-2">{t('landing.rate')}</th>
-                        <th className="pb-2">{t('landing.amount')}</th>
-                        <th className="pb-2 text-right">{t('landing.whatsappBill')}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/60 font-medium">
-                      {SAMPLE_SALES.map((sale) => (
-                        <tr key={sale.buyerKey}>
-                          <td className="py-2 text-white font-bold">{t(sale.buyerKey)}</td>
-                          <td className="py-2 text-amber-400 font-mono font-bold">{t('landing.cratesCount', { count: sale.qty })}</td>
-                          <td className="py-2">{formatRupees(sale.rate)}</td>
-                          <td className="py-2 font-mono text-emerald-400 font-bold">{formatRupees(sale.qty * sale.rate)}</td>
-                          <td className="py-2 text-right">
-                            <span className="px-2 py-0.5 bg-emerald-600/30 text-emerald-400 rounded text-[10px] font-bold">
-                              {t('landing.shared')}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Footer KPI within Mockup */}
-                <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-xs">
-                  <div className="flex gap-4">
-                    <span className="text-slate-400">{t('landing.awakCost')} <strong className="text-white">{formatRupees(SAMPLE_AWAK_COST)}</strong></span>
-                    <span className="text-slate-400">{t('landing.commission')} <strong className="text-emerald-400">{formatRupees(SAMPLE_COMMISSION)}</strong></span>
-                  </div>
-                  <div className="text-emerald-400 font-bold bg-emerald-950/60 px-3 py-1 rounded-lg border border-emerald-800/60">
-                    {t('landing.netTradingMargin', { amount: formatRupees(SAMPLE_MARGIN), pct: SAMPLE_MARGIN_PCT })}
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          </div>
-
-        </div>
-      </section>
+        </section>
       )}
 
-
-      {/* ──────────────────────────────────────────────────────────────────────────
-          3. HOW IT WORKS: ONE DAY IN THE MANDI
-      ────────────────────────────────────────────────────────────────────────── */}
+      {/* How it works: one day in the mandi, written like a ledger page */}
       {isSectionOn('solutions') && (
-      <section id="how" className="py-20 bg-slate-950 border-t border-slate-800 relative">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <section id="how" className="py-16 lg:py-20 bg-white border-b border-stone-200">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6">
+            <div className="max-w-2xl space-y-3 mb-10">
+              <h2 className="font-serif text-2xl sm:text-3xl text-stone-900">{t('landing.howTitle')}</h2>
+              <p className="text-stone-600 leading-relaxed">{t('landing.howSubtitle')}</p>
+            </div>
 
-          <div className="text-center max-w-3xl mx-auto space-y-4 mb-14">
-            <span className="text-xs font-black uppercase tracking-wider text-emerald-400 bg-emerald-950/60 px-3 py-1 rounded-full border border-emerald-800/60">
-              {t('landing.howBadge')}
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-              {t('landing.howTitle')}
-            </h2>
-            <p className="text-sm text-slate-400">
-              {t('landing.howSubtitle')}
-            </p>
-          </div>
-
-          <ol className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-            {HOW_STEPS.map((step, i) => {
-              const Icon = step.icon;
-              return (
-                <li key={step.id} className="bg-slate-900 rounded-3xl p-6 border border-slate-800 flex flex-col gap-4">
-                  <div className="flex items-center justify-between">
-                    <span className={`w-11 h-11 rounded-2xl border flex items-center justify-center ${HOW_TONES[step.tone]}`}>
-                      <Icon className="w-5 h-5" />
-                    </span>
-                    <span className="text-4xl font-black text-slate-800 font-mono" aria-hidden="true">{i + 1}</span>
-                  </div>
+            <ol className="border-t-2 border-stone-800">
+              {HOW_STEPS.map((id, i) => (
+                <li key={id} className="grid grid-cols-[2.5rem_minmax(0,1fr)] md:grid-cols-[3rem_minmax(0,2fr)_minmax(0,3fr)] gap-x-4 gap-y-2 py-5 border-b border-stone-200">
+                  <span className="font-mono text-sm text-stone-400 pt-0.5">{String(i + 1).padStart(2, '0')}</span>
                   <div>
-                    <h3 className="text-lg font-black text-white">{t(`landing.howStep${step.id}Title`)}</h3>
-                    <p className="text-xs text-slate-400 leading-relaxed mt-1">{t(`landing.howStep${step.id}Text`)}</p>
+                    <h3 className="font-semibold text-stone-900">{t(`landing.howStep${id}Title`)}</h3>
+                    <p className="text-sm text-stone-600 mt-0.5">{t(`landing.howStep${id}Text`)}</p>
                   </div>
-                  <ul className="space-y-2 text-xs text-slate-300 mt-auto">
+                  <ul className="col-start-2 md:col-start-3 space-y-1 text-sm text-stone-700">
                     {[1, 2, 3].map(n => (
                       <li key={n} className="flex items-start gap-2">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                        <span>{t(`landing.howStep${step.id}Point${n}`)}</span>
+                        <Check className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                        <span>{t(`landing.howStep${id}Point${n}`)}</span>
                       </li>
                     ))}
                   </ul>
                 </li>
-              );
-            })}
-          </ol>
+              ))}
+            </ol>
 
-          <div className="mt-12 text-center space-y-4">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-500">{t('landing.madeForTitle')}</div>
-            <div className="flex flex-wrap justify-center gap-2">
-              {MADE_FOR.map(key => (
-                <span key={key} className="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs font-bold text-slate-300">
-                  {t(`landing.${key}`)}
-                </span>
+            <div className="mt-10 grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6 items-start">
+              <div>
+                <h3 className="font-semibold text-stone-900">{t('landing.madeForTitle')}</h3>
+                <p className="text-sm text-stone-600 mt-1">{MADE_FOR.map(key => t(`landing.${key}`)).join(' · ')}</p>
+              </div>
+              <div className="text-sm text-stone-600 space-y-4">
+                <p>{t('landing.madeForNote')}</p>
+                <button type="button" onClick={() => openAuth('signup')} className={primaryButton}>
+                  {t('landing.howCta')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* More real screens */}
+      {isSectionOn('features') && (
+        <section className="py-16 lg:py-20 border-b border-stone-200">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6">
+            <div className="max-w-2xl space-y-3 mb-8">
+              <h2 className="font-serif text-2xl sm:text-3xl text-stone-900">{t('landing.screensTitle')}</h2>
+              <p className="text-stone-600">{t('landing.screensText')}</p>
+            </div>
+            <div className="grid md:grid-cols-2 gap-8">
+              {SHOTS.map(shot => (
+                <figure key={shot.name} className="space-y-2">
+                  <Screen name={shot.name} alt={t(shot.caption)} />
+                  <figcaption className="text-sm text-stone-600">{t(shot.caption)}</figcaption>
+                </figure>
               ))}
             </div>
-            <p className="text-xs text-slate-500 max-w-xl mx-auto">{t('landing.madeForNote')}</p>
-            <button
-              type="button"
-              onClick={() => openAuth('signup')}
-              className="mt-2 px-6 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-2xl font-black text-sm cursor-pointer inline-flex items-center gap-2"
-            >
-              {t('landing.howCta')}
-              <ArrowRight className="w-4 h-4" />
-            </button>
           </div>
-
-        </div>
-      </section>
+        </section>
       )}
 
-
-      {/* ──────────────────────────────────────────────────────────────────────────
-          4. CORE HIGHLIGHTED FEATURES
-      ────────────────────────────────────────────────────────────────────────── */}
+      {/* What it does */}
       {isSectionOn('features') && (
-      <section id="features" className="py-20 bg-slate-900 border-t border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
-            <span className="text-xs font-black uppercase tracking-wider text-teal-400 bg-teal-950/60 px-3 py-1 rounded-full border border-teal-800/60">
-              {t('landing.completeFeatureSuite')}
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-              {t('landing.powerfulToolsMandiStoreOperations')}
-            </h2>
-            <p className="text-sm text-slate-400">
-              {t('landing.sayGoodbyePaperLedgersExcel')}
-            </p>
+        <section id="features" className="py-16 lg:py-20 bg-white border-b border-stone-200">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6">
+            <div className="max-w-2xl space-y-3 mb-10">
+              <h2 className="font-serif text-2xl sm:text-3xl text-stone-900">{t('landing.powerfulToolsMandiStoreOperations')}</h2>
+              <p className="text-stone-600">{t('landing.sayGoodbyePaperLedgersExcel')}</p>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-8">
+              {FEATURES.map(({ icon: Icon, title, text }) => (
+                <div key={title} className="border-t border-stone-200 pt-4">
+                  <h3 className="font-semibold text-stone-900 flex items-center gap-2">
+                    <Icon className="w-4 h-4 text-emerald-800" aria-hidden="true" />
+                    {t(title)}
+                  </h3>
+                  <p className="text-sm text-stone-600 leading-relaxed mt-1.5">{t(text)}</p>
+                </div>
+              ))}
+            </div>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            
-            {/* Feature 1 */}
-            <div className="bg-slate-950 p-6 rounded-3xl border border-slate-800 hover:border-emerald-500/30 transition-all space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
-                <Zap className="w-5 h-5" />
-              </div>
-              <h3 className="text-base font-bold text-white">{t('landing.n1MinuteQuickTrade')}</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                {t('landing.completeTruckArrivalFarmerRate')}
-              </p>
-            </div>
-
-            {/* Feature 2 */}
-            <div className="bg-slate-950 p-6 rounded-3xl border border-slate-800 hover:border-amber-500/30 transition-all space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center">
-                <Package className="w-5 h-5" />
-              </div>
-              <h3 className="text-base font-bold text-white">{t('landing.plasticCrateAccounting')}</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                {t('landing.trackExactPlasticCrateBalances')}
-              </p>
-            </div>
-
-            {/* Feature 3 */}
-            <div className="bg-slate-950 p-6 rounded-3xl border border-slate-800 hover:border-indigo-500/30 transition-all space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
-                <Truck className="w-5 h-5" />
-              </div>
-              <h3 className="text-base font-bold text-white">{t('landing.driverFreightHead')}</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                {t('landing.vehicleNumberDriverMobileFreight')}
-              </p>
-            </div>
-
-            {/* Feature 4 */}
-            <div className="bg-slate-950 p-6 rounded-3xl border border-slate-800 hover:border-teal-500/30 transition-all space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-400 flex items-center justify-center">
-                <BookOpen className="w-5 h-5" />
-              </div>
-              <h3 className="text-base font-bold text-white">{t('landing.doubleEntryBahiKhata')}</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                {t('landing.dailyRokadCashbookAutomaticJournal')}
-              </p>
-            </div>
-
-            {/* Feature 5 */}
-            <div className="bg-slate-950 p-6 rounded-3xl border border-slate-800 hover:border-green-500/30 transition-all space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-green-500/10 text-green-400 flex items-center justify-center">
-                <MessageSquare className="w-5 h-5" />
-              </div>
-              <h3 className="text-base font-bold text-white">{t('landing.whatsappBillsJForms')}</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                {t('landing.sendProfessionalBuyerPurchaSlips')}
-              </p>
-            </div>
-
-            {/* Feature 6 */}
-            <div className="bg-slate-950 p-6 rounded-3xl border border-slate-800 hover:border-purple-500/30 transition-all space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <h3 className="text-base font-bold text-white">{t('landing.auditLogsStaffTracking')}</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                {t('landing.everyActionMunshiCashierLogged')}
-              </p>
-            </div>
-
-          </div>
-
-        </div>
-      </section>
+        </section>
       )}
 
-
-      {/* ──────────────────────────────────────────────────────────────────────────
-          5. PRICING PLANS
-      ────────────────────────────────────────────────────────────────────────── */}
+      {/* Prices */}
       {isSectionOn('pricing') && (
-      <section id="pricing" className="py-20 bg-slate-900 border-t border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
-            <span className="text-xs font-black uppercase tracking-wider text-purple-400 bg-purple-950/60 px-3 py-1 rounded-full border border-purple-800/60">
-              {t('landing.transparentPricing')}
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-              {t('landing.simpleAffordableSubscriptionPlans')}
-            </h2>
-            <p className="text-sm text-slate-400">
-              {t('landing.noHiddenChargesFairPricing')}
-            </p>
-            <p className="text-sm font-bold text-emerald-400">
-              {t('landing.freeTrialNote', { days: TRIAL_DAYS })}
-            </p>
+        <section id="pricing" className="py-16 lg:py-20 border-b border-stone-200">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6">
+            <div className="max-w-2xl space-y-3 mb-10">
+              <h2 className="font-serif text-2xl sm:text-3xl text-stone-900">{t('landing.simpleAffordableSubscriptionPlans')}</h2>
+              <p className="text-stone-600">{t('landing.noHiddenChargesFairPricing')}</p>
+              <p className="text-sm text-emerald-800 font-medium">{t('landing.freeTrialNote', { days: TRIAL_DAYS })}</p>
+            </div>
+
+            <div className="grid md:grid-cols-3 gap-5">
+              {PLANS.map(plan => (
+                <div
+                  key={plan.id}
+                  className={`bg-white rounded-md p-6 flex flex-col gap-5 border ${plan.suggested ? 'border-emerald-800 border-2' : 'border-stone-300'}`}
+                >
+                  <div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="font-semibold text-stone-900 text-lg">{t(plan.name)}</h3>
+                      {plan.suggested && <span className="text-xs text-emerald-800">{t('landing.mostPopular')}</span>}
+                    </div>
+                    <p className="text-sm text-stone-500 mt-0.5">{t(plan.forWhom)}</p>
+                    <div className="mt-4 flex items-baseline gap-1">
+                      <span className="text-3xl font-semibold text-stone-900 tabular-nums">{formatRupees(PLAN_PRICES[plan.id].monthly)}</span>
+                      <span className="text-sm text-stone-500">/ {t('landing.month')}</span>
+                    </div>
+                  </div>
+                  <ul className="space-y-2 text-sm text-stone-700 flex-1">
+                    {plan.points.map(point => (
+                      <li key={point} className="flex items-start gap-2">
+                        <Check className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                        <span>{t(point)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <button onClick={() => openAuth('signup')} className={plan.suggested ? primaryButton : secondaryButton}>
+                    {t('landing.startFreeTrial')}
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-            
-            {/* Plan 1: Starter */}
-            <div className="bg-slate-950 rounded-3xl p-6 border border-slate-800 flex flex-col justify-between space-y-6">
-              <div>
-                <span className="text-xs font-bold text-blue-400 uppercase tracking-wider">{t('landing.starter')}</span>
-                <h3 className="text-xl font-bold text-white mt-1">{t('landing.starterAgency')}</h3>
-                <div className="mt-4 flex items-baseline gap-1">
-                  <span className="text-3xl font-black text-white">{formatRupees(PLAN_PRICES.Starter.monthly)}</span>
-                  <span className="text-xs text-slate-400">/ {t('landing.month')}</span>
-                </div>
-                <p className="text-xs text-slate-400 mt-2">{t('landing.bestSmallTradersNewAgencies')}</p>
-
-                <div className="mt-6 space-y-3 text-xs text-slate-300">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{t('landing.n2UsersMunshiCashier')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{t('landing.n250ConsignmentsMonth')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{t('landing.bahiKhataLedgerCashbook')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{t('landing.whatsappTeepJFormShare')}</span>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                onClick={() => openAuth('signup')}
-                className="w-full py-3 bg-slate-800 hover:bg-slate-700 text-white rounded-xl font-bold text-xs transition-colors cursor-pointer"
-              >
-                {t('landing.startStarterPlan')}
-              </button>
-            </div>
-
-            {/* Plan 2: Pro (Popular) */}
-            <div className="bg-gradient-to-b from-slate-950 to-slate-900 rounded-3xl p-6 border-2 border-emerald-500 shadow-xl shadow-emerald-950/40 flex flex-col justify-between space-y-6 relative">
-              <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-emerald-500 text-slate-950 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-md">
-                ⭐ {t('landing.mostPopular')}
-              </span>
-
-              <div>
-                <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">{t('landing.mandiPro')}</span>
-                <h3 className="text-xl font-bold text-white mt-1">{t('landing.mandiProAgency')}</h3>
-                <div className="mt-4 flex items-baseline gap-1">
-                  <span className="text-3xl font-black text-white">{formatRupees(PLAN_PRICES.Pro.monthly)}</span>
-                  <span className="text-xs text-slate-400">/ {t('landing.month')}</span>
-                </div>
-                <p className="text-xs text-slate-400 mt-2">{t('landing.bestFullScaleAgenciesBanana')}</p>
-
-                <div className="mt-6 space-y-3 text-xs text-slate-300">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{t('landing.n5UsersAdminCashierMunshis')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span className="font-bold text-white">{t('landing.unlimitedTrucksTrades')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{t('landing.crateLedgerDriverFreight')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{t('landing.doubleEntryJournalBalanceSheet')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{t('landing.customMandiExpensesVarietiesMaster')}</span>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                onClick={() => openAuth('signup')}
-                className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl font-black text-xs shadow-lg shadow-emerald-500/20 transition-all cursor-pointer hover:scale-105"
-              >
-                {t('landing.chooseMandiProRecommended')}
-              </button>
-            </div>
-
-            {/* Plan 3: Enterprise */}
-            <div className="bg-slate-950 rounded-3xl p-6 border border-slate-800 flex flex-col justify-between space-y-6">
-              <div>
-                <span className="text-xs font-bold text-purple-400 uppercase tracking-wider">{t('landing.enterprise')}</span>
-                <h3 className="text-xl font-bold text-white mt-1">{t('landing.corporateMandiLeader')}</h3>
-                <div className="mt-4 flex items-baseline gap-1">
-                  <span className="text-3xl font-black text-white">{formatRupees(PLAN_PRICES.Enterprise.monthly)}</span>
-                  <span className="text-xs text-slate-400">/ {t('landing.month')}</span>
-                </div>
-                <p className="text-xs text-slate-400 mt-2">{t('landing.multiBranchColdStorageNetworks')}</p>
-
-                <div className="mt-6 space-y-3 text-xs text-slate-300">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{t('landing.unlimitedStaffAccounts')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{t('landing.multiBranchYardStorageSync')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{t('landing.coldStorageIntegrationReady')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{t('landing.dedicatedAccountManager')}</span>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                onClick={() => openAuth('signup')}
-                className="w-full py-3 bg-slate-800 hover:bg-slate-700 text-white rounded-xl font-bold text-xs transition-colors cursor-pointer"
-              >
-                {t('landing.startEnterprisePlan')}
-              </button>
-            </div>
-
-          </div>
-
-        </div>
-      </section>
+        </section>
       )}
-
 
       {/* Latest blog posts (Super Admin → Blog) */}
       {showBlog && blogCount > 0 && <LatestPosts />}
 
-      {/* ──────────────────────────────────────────────────────────────────────────
-          7. CONTACT & SUPPORT SECTION
-      ────────────────────────────────────────────────────────────────────────── */}
+      {/* Contact */}
       {isSectionOn('contact') && (
-      <section id="contact" className="py-20 bg-slate-950 border-t border-slate-800 relative">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-            
-            {/* Contact Info */}
-            <div className="space-y-6">
-              <span className="text-xs font-black uppercase tracking-wider text-emerald-400 bg-emerald-950/60 px-3 py-1 rounded-full border border-emerald-800/60">
-                {t('landing.helpMandiOnboarding')}
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-                {t('landing.contactUsDigitizeMandiAgency')}
-              </h2>
-              <p className="text-sm text-slate-400 leading-relaxed">
-                {t('landing.ourTeamHelpsCompleteSetup')}
-              </p>
+        <section id="contact" className="py-16 lg:py-20 bg-white border-b border-stone-200">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 grid lg:grid-cols-2 gap-12">
 
-              <div className="space-y-4 pt-2">
+            <div className="space-y-5">
+              <h2 className="font-serif text-2xl sm:text-3xl text-stone-900">{t('landing.contactUsDigitizeMandiAgency')}</h2>
+              <p className="text-stone-600 leading-relaxed">{t('landing.ourTeamHelpsCompleteSetup')}</p>
+
+              <dl className="divide-y divide-stone-200 border-y border-stone-200 text-sm">
                 {SITE_CONTACT.phone && (
-                  <div className="flex items-center gap-3 p-3.5 bg-slate-900 rounded-2xl border border-slate-800">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
-                      <Phone className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-400">{t('landing.callWhatsappHelpline')}</div>
-                      <a href={`tel:${SITE_CONTACT.phone.replace(/[^\d+]/g, '')}`} className="font-bold text-white text-sm hover:text-emerald-400">{SITE_CONTACT.phone}</a>
-                    </div>
+                  <div className="flex items-center gap-3 py-3">
+                    <Phone className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
+                    <dt className="text-stone-500 w-32 shrink-0">{t('landing.callWhatsappHelpline')}</dt>
+                    <dd><a href={`tel:${SITE_CONTACT.phone.replace(/[^\d+]/g, '')}`} className="font-semibold text-stone-900 hover:text-emerald-800">{SITE_CONTACT.phone}</a></dd>
                   </div>
                 )}
-
                 {SITE_CONTACT.email && (
-                  <div className="flex items-center gap-3 p-3.5 bg-slate-900 rounded-2xl border border-slate-800">
-                    <div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-400 flex items-center justify-center shrink-0">
-                      <Mail className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-400">{t('landing.emailSupport')}</div>
-                      <a href={`mailto:${SITE_CONTACT.email}`} className="font-bold text-white text-sm hover:text-emerald-400">{SITE_CONTACT.email}</a>
-                    </div>
+                  <div className="flex items-center gap-3 py-3">
+                    <Mail className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
+                    <dt className="text-stone-500 w-32 shrink-0">{t('landing.emailSupport')}</dt>
+                    <dd className="min-w-0 break-all"><a href={`mailto:${SITE_CONTACT.email}`} className="font-semibold text-stone-900 hover:text-emerald-800">{SITE_CONTACT.email}</a></dd>
                   </div>
                 )}
-
                 {SITE_CONTACT.address && (
-                  <div className="flex items-center gap-3 p-3.5 bg-slate-900 rounded-2xl border border-slate-800">
-                    <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center shrink-0">
-                      <MapPin className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-400">{t('landing.headOffice')}</div>
-                      <div className="font-bold text-white text-sm">{SITE_CONTACT.address}</div>
-                    </div>
+                  <div className="flex items-center gap-3 py-3">
+                    <MapPin className="w-4 h-4 text-emerald-800 shrink-0" aria-hidden="true" />
+                    <dt className="text-stone-500 w-32 shrink-0">{t('landing.headOffice')}</dt>
+                    <dd className="font-semibold text-stone-900">{SITE_CONTACT.address}</dd>
                   </div>
                 )}
-              </div>
+              </dl>
             </div>
 
-            {/* Quick Inquiry Form */}
-            <div className="bg-slate-900 p-6 sm:p-8 rounded-3xl border border-slate-800 shadow-xl">
-              <h3 className="text-lg font-bold text-white mb-1">
-                {t('landing.requestDemoSetup')}
-              </h3>
-              <p className="text-xs text-slate-400 mb-6">
-                {t('landing.fillDetailsOurMandiSpecialists')}
-              </p>
+            <div className="bg-[#fbf9f4] p-6 sm:p-7 rounded-md border border-stone-300">
+              <h3 className="font-semibold text-lg text-stone-900">{t('landing.requestDemoSetup')}</h3>
+              <p className="text-sm text-stone-600 mt-1 mb-5">{t('landing.fillDetailsOurMandiSpecialists')}</p>
 
               {contactSubmitted ? (
-                <div className="p-6 bg-emerald-950/60 border border-emerald-500/40 rounded-2xl text-center space-y-3">
-                  <div className="w-12 h-12 bg-emerald-500 text-slate-950 rounded-full flex items-center justify-center mx-auto text-xl font-bold">
-                    ✓
-                  </div>
-                  <h4 className="text-base font-bold text-white">{t('landing.thankYouRequestReceived')}</h4>
-                  <p className="text-xs text-slate-300">
-                    {t('landing.ourRepresentativeWillContactYou')}
-                  </p>
-                  <button
-                    onClick={() => setContactSubmitted(false)}
-                    className="text-xs font-bold text-emerald-400 hover:underline pt-2 cursor-pointer"
-                  >
+                <div className="p-5 bg-white border border-emerald-700 rounded-md space-y-2">
+                  <h4 className="font-semibold text-stone-900 flex items-center gap-2">
+                    <Check className="w-5 h-5 text-emerald-700" /> {t('landing.thankYouRequestReceived')}
+                  </h4>
+                  <p className="text-sm text-stone-600">{t('landing.ourRepresentativeWillContactYou')}</p>
+                  <button onClick={() => setContactSubmitted(false)} className="text-sm font-semibold text-emerald-800 hover:underline cursor-pointer">
                     {t('landing.submitAnotherInquiry')}
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleContactSubmit} className="space-y-4 text-xs">
+                <form onSubmit={handleContactSubmit} className="space-y-4 text-sm">
                   <div>
-                    <label className="block text-slate-300 font-bold mb-1">{t('landing.name')}</label>
+                    <label className="block text-stone-700 font-medium mb-1" htmlFor="contact-name">{t('landing.name')}</label>
                     <input
+                      id="contact-name"
                       type="text"
                       required
                       placeholder={t('landing.eGRameshKumar')}
                       value={contactForm.name}
                       onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
-                      className="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-emerald-500"
+                      className={inputClass}
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-slate-300 font-bold mb-1">{t('landing.mobileNumber')}</label>
+                      <label className="block text-stone-700 font-medium mb-1" htmlFor="contact-phone">{t('landing.mobileNumber')}</label>
                       <input
+                        id="contact-phone"
                         type="tel"
                         inputMode="numeric"
                         autoComplete="tel"
@@ -900,186 +474,138 @@ export default function LandingPage() {
                         placeholder={t('landing.n10DigitMobile')}
                         value={contactForm.phone}
                         onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
-                        className="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-emerald-500"
+                        className={inputClass}
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-300 font-bold mb-1">{t('landing.mandiName')}</label>
+                      <label className="block text-stone-700 font-medium mb-1" htmlFor="contact-mandi">{t('landing.mandiName')}</label>
                       <input
+                        id="contact-mandi"
                         type="text"
                         placeholder={t('landing.eGAzadpurVashiKhanna')}
                         value={contactForm.mandiName}
                         onChange={(e) => setContactForm({ ...contactForm, mandiName: e.target.value })}
-                        className="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-emerald-500"
+                        className={inputClass}
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-slate-300 font-bold mb-1">{t('landing.emailOptional')}</label>
+                    <label className="block text-stone-700 font-medium mb-1" htmlFor="contact-email">{t('landing.emailOptional')}</label>
                     <input
+                      id="contact-email"
                       type="email"
                       autoComplete="email"
                       placeholder={t('landing.emailPlaceholder')}
                       value={contactForm.email}
                       onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
-                      className="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-emerald-500"
+                      className={inputClass}
                     />
                   </div>
 
                   <div>
-                    <label className="block text-slate-300 font-bold mb-1">{t('landing.businessModel')}</label>
+                    <label className="block text-stone-700 font-medium mb-1" htmlFor="contact-type">{t('landing.businessModel')}</label>
                     <select
+                      id="contact-type"
                       value={contactForm.businessType}
                       onChange={(e) => setContactForm({ ...contactForm, businessType: e.target.value })}
-                      className="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-emerald-500"
+                      className={inputClass}
                     >
-                      <option value="banana_store">🍌 {t('landing.bananaStoreRipeningChamber')}</option>
-                      <option value="cold_storage">❄️ {t('landing.potatoAppleColdStorage')}</option>
-                      <option value="grain_mandi">🌾 {t('landing.grainAnajMandiCommission')}</option>
-                      <option value="fruit_vegetable">🍎 {t('landing.fruitVegetableApmcYard2')}</option>
-                      <option value="general_wholesale">📦 {t('landing.generalWholesaleTrading')}</option>
+                      <option value="fruit_vegetable">{t('landing.fruitVegetableApmcYard2')}</option>
+                      <option value="banana_store">{t('landing.bananaStoreRipeningChamber')}</option>
+                      <option value="cold_storage">{t('landing.potatoAppleColdStorage')}</option>
+                      <option value="grain_mandi">{t('landing.grainAnajMandiCommission')}</option>
+                      <option value="general_wholesale">{t('landing.generalWholesaleTrading')}</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="block text-slate-300 font-bold mb-1">{t('landing.optionalMessage')}</label>
+                    <label className="block text-stone-700 font-medium mb-1" htmlFor="contact-message">{t('landing.optionalMessage')}</label>
                     <textarea
+                      id="contact-message"
                       rows="3"
                       placeholder={t('landing.shopNumberDailyTruckCount')}
                       value={contactForm.message}
                       onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })}
-                      className="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-emerald-500"
+                      className={inputClass}
                     />
                   </div>
 
                   {contactError && (
-                    <p role="alert" className="p-3 rounded-xl bg-rose-950/60 border border-rose-800/60 text-rose-300 font-bold">
+                    <p role="alert" className="p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-800">
                       {contactError}
                     </p>
                   )}
 
-                  <button
-                    type="submit"
-                    disabled={contactSending}
-                    className="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-xl text-xs shadow-lg transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait"
-                  >
+                  <button type="submit" disabled={contactSending} className={`${primaryButton} w-full disabled:opacity-60 disabled:cursor-wait`}>
                     {contactSending ? t('landing.sending') : t('landing.bookDemoSetupCall')}
                   </button>
                 </form>
               )}
             </div>
-
           </div>
-
-        </div>
-      </section>
+        </section>
       )}
 
-
-      {/* ──────────────────────────────────────────────────────────────────────────
-          8. MODERN FOOTER
-      ────────────────────────────────────────────────────────────────────────── */}
-      <footer className="bg-slate-950 border-t border-slate-800 text-slate-400 text-xs py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-          
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-            
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <span className="text-2xl">🌾</span>
-                <span className="font-black text-lg text-white">{t('landing.arhatproMandiErp')}</span>
-              </div>
-              <p className="text-slate-500 text-[11px] leading-relaxed">
-                {t('landing.footerAbout')}
-              </p>
-              <div className="text-[10px] text-emerald-400 font-bold">
-                {t('landing.cloudNativePostgresqlApmcReady')}
-              </div>
+      {/* Footer */}
+      <footer className="text-sm text-stone-600 py-10 mt-auto">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
+          <div className="grid gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="space-y-3 max-w-sm">
+              <Logo t={t} />
+              <p className="text-stone-500 leading-relaxed">{t('landing.footerAbout')}</p>
             </div>
 
             {isSectionOn('solutions') && (
               <div>
-                <h4 className="font-bold text-white mb-3 text-xs uppercase tracking-wider">{t('landing.howNav')}</h4>
-                <ul className="space-y-2 text-[11px]">
-                  {HOW_STEPS.map(step => (
-                    <li key={step.id}><a href="#how" className="hover:text-white">{t(`landing.howStep${step.id}Title`)}</a></li>
+                <h4 className="font-semibold text-stone-900 mb-2">{t('landing.howNav')}</h4>
+                <ul className="space-y-1.5">
+                  {HOW_STEPS.map(id => (
+                    <li key={id}><a href="#how" className="hover:text-emerald-800">{t(`landing.howStep${id}Title`)}</a></li>
                   ))}
                 </ul>
               </div>
             )}
 
-            {isSectionOn('features') && (
-              <div>
-                <h4 className="font-bold text-white mb-3 text-xs uppercase tracking-wider">{t('landing.coreFeatures')}</h4>
-                <ul className="space-y-2 text-[11px]">
-                  <li><a href="#features" className="hover:text-white">{t('landing.n1MinuteQuickTrade')}</a></li>
-                  <li><a href="#features" className="hover:text-white">{t('landing.plasticCrateCirculation')}</a></li>
-                  <li><a href="#features" className="hover:text-white">{t('landing.driverFreightHeadLedger')}</a></li>
-                  <li><a href="#features" className="hover:text-white">{t('landing.doubleEntryRokadBahiKhata')}</a></li>
-                  <li><a href="#features" className="hover:text-white">{t('landing.shiftWiseAuditLogs')}</a></li>
-                </ul>
-              </div>
-            )}
-
             <div>
-              <h4 className="font-bold text-white mb-3 text-xs uppercase tracking-wider">{t('landing.quickLinks')}</h4>
-              <ul className="space-y-2 text-[11px]">
-                <li><button onClick={() => openAuth('login')} className="hover:text-white text-left cursor-pointer">🔐 {t('landing.merchantLogin')}</button></li>
-                <li><button onClick={() => openAuth('signup')} className="hover:text-white text-left cursor-pointer">🚀 {t('landing.createFreeAccount')}</button></li>
-                {isSectionOn('pricing') && <li><a href="#pricing" className="hover:text-white">💰 {t('landing.subscriptionPlans')}</a></li>}
-                {isSectionOn('contact') && <li><a href="#contact" className="hover:text-white">📞 {t('landing.helpSupport')}</a></li>}
-                {showBlog && <li><a href="/blog" className="hover:text-white">📰 {t('landing.blog')}</a></li>}
+              <h4 className="font-semibold text-stone-900 mb-2">{t('landing.quickLinks')}</h4>
+              <ul className="space-y-1.5">
+                <li><button onClick={() => openAuth('login')} className="hover:text-emerald-800 text-left cursor-pointer">{t('landing.merchantLogin')}</button></li>
+                <li><button onClick={() => openAuth('signup')} className="hover:text-emerald-800 text-left cursor-pointer">{t('landing.createFreeAccount')}</button></li>
+                {isSectionOn('pricing') && <li><a href="#pricing" className="hover:text-emerald-800">{t('landing.subscriptionPlans')}</a></li>}
+                {isSectionOn('contact') && <li><a href="#contact" className="hover:text-emerald-800">{t('landing.helpSupport')}</a></li>}
+                {showBlog && <li><a href="/blog" className="hover:text-emerald-800">{t('landing.blog')}</a></li>}
               </ul>
             </div>
-
           </div>
 
-          <div className="pt-8 border-t border-slate-900 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500">
-            <div>
-              {t('landing.copyright', { year: new Date().getFullYear() })}
-            </div>
-            <div className="flex gap-4">
-              <span>{t('landing.builtForApmcWorkflows')}</span>
-              <span>•</span>
-              <span>{t('landing.tenantIsolatedData')}</span>
-              <span>•</span>
-              <span>{t('landing.cloudDatabase')}</span>
-            </div>
+          <div className="pt-6 border-t border-stone-200 text-xs text-stone-500">
+            {t('landing.copyright', { year: new Date().getFullYear() })}
           </div>
-
         </div>
       </footer>
 
-
-      {/* ──────────────────────────────────────────────────────────────────────────
-          9. FLOATING WHATSAPP / CONTACT ACTION BUTTON
-      ────────────────────────────────────────────────────────────────────────── */}
+      {/* WhatsApp button */}
       {helpdeskLink && isSectionOn('whatsappButton') && (
         <a
           href={helpdeskLink}
           target="_blank"
           rel="noopener noreferrer"
-          className="fixed bottom-6 right-6 z-40 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-4 py-3 rounded-full shadow-2xl flex items-center gap-2 hover:scale-105 transition-all cursor-pointer"
+          className="fixed bottom-5 right-5 z-40 bg-emerald-800 hover:bg-emerald-900 text-white font-semibold text-sm px-4 py-2.5 rounded-full shadow-md flex items-center gap-2 cursor-pointer"
           title={t('landing.whatsappMandiHelpdesk')}
           aria-label={t('landing.whatsappMandiHelpdesk')}
         >
-          <span className="text-base" aria-hidden="true">💬</span>
+          <MessageCircle className="w-4 h-4" aria-hidden="true" />
           <span className="hidden sm:inline">{t('landing.mandiHelplineWhatsapp')}</span>
         </a>
       )}
 
-
-      {/* ──────────────────────────────────────────────────────────────────────────
-          10. AUTH MODAL (LOGIN / SIGNUP POPUP)
-      ────────────────────────────────────────────────────────────────────────── */}
       <AuthModal
         isModal={true}
         isOpen={authModalOpen}
         initialTab={authModalTab}
         onClose={() => setAuthModalOpen(false)}
       />
-
     </div>
   );
 }

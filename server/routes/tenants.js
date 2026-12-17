@@ -10,7 +10,8 @@ const { verifyTenantAccess } = require('../utils/tenantAccess');
 const { quotePlan } = require('../utils/plans');
 const { resetUserSecret } = require('../utils/passwords');
 const { applySubscription } = require('../utils/subscription');
-const { withPlanState, getUsage, assertUserQuota, sendPlanError } = require('../utils/planAccess');
+const { withPlanState, getUsage, getPlanState, assertUserQuota, sendPlanError } = require('../utils/planAccess');
+const { EXTRAS, extrasAllowed } = require('../utils/extras');
 
 // 1. List Accessible Tenants for Current User (Strict Multi-Tenant Isolation)
 router.get('/', authenticate, async (req, res) => {
@@ -190,7 +191,7 @@ router.put('/:id', authenticate, async (req, res) => {
     ]);
 
     const updated = await queryOne(`SELECT * FROM tenants WHERE id = ?`, [tId]);
-    res.json({ message: 'White-Label branding and settings updated!', tenant: updated });
+    res.json({ message: 'White-Label branding and settings updated.', tenant: updated });
   } catch (err) {
     return sendSafeError(res, err, 'Could not update settings.');
   }
@@ -203,7 +204,9 @@ router.put('/:id', authenticate, async (req, res) => {
 //   otherCrops: ['Litchi', ...]        names the owner typed, added as commodities
 //   mandiName, shopNo                  printed on bills; empty keeps what is saved
 // Produce already in the agency's list (same English name) is not added again.
-const SWITCHES = ['showCrates', 'showChambers', 'showDriverFreight', 'showAgent'];
+// An extra the agency's plan does not include (and the super admin did not switch on) cannot be
+// switched on here: 402 PLAN_FEATURE. Switching one off is always allowed.
+const SWITCHES = EXTRAS;
 router.post('/:id/setup', authenticate, async (req, res) => {
   try {
     const tId = req.params.id;
@@ -214,6 +217,17 @@ router.post('/:id/setup', authenticate, async (req, res) => {
     for (const key of SWITCHES) {
       if (body[key] !== undefined && typeof body[key] !== 'boolean') {
         return res.status(400).json({ error: 'Please answer each question with yes or no.', code: 'BAD_SETUP' });
+      }
+    }
+    if (req.user.role !== 'super_admin' && SWITCHES.some(key => body[key] === true)) {
+      const planState = await getPlanState(tId);
+      const allowed = extrasAllowed(access.tenant, planState.effectivePlan);
+      const locked = SWITCHES.filter(key => body[key] === true && !allowed[key]);
+      if (locked.length) {
+        return res.status(402).json({
+          error: 'This feature is in the Pro plan. Upgrade in Settings > Subscription.',
+          code: 'PLAN_FEATURE', feature: 'extras', locked, plan: planState.effectivePlan
+        });
       }
     }
     const crops = Array.isArray(body.crops) ? body.crops : [];
@@ -352,7 +366,7 @@ router.post('/:id/team', authenticate, async (req, res) => {
     ]);
 
     res.status(201).json({
-      message: `Staff member "${name}" added with role "${role}"!`,
+      message: `Staff member "${name}" added with role "${role}".`,
       member: {
         id: newStaffId,
         name: name.trim(),
@@ -414,7 +428,7 @@ router.delete('/:id/team/:userId', authenticate, async (req, res) => {
     }
 
     await run(`DELETE FROM users WHERE id = ? AND tenant_id = ? AND role != 'super_admin'`, [req.params.userId, req.params.id]);
-    res.json({ message: 'Staff member removed successfully.' });
+    res.json({ message: 'Staff member removed.' });
   } catch (err) {
     return sendSafeError(res, err, 'Could not remove staff member.');
   }

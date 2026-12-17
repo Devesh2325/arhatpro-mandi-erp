@@ -3,6 +3,9 @@
 export const formatRupees = (amount, decimals = 0) =>
   `₹${(Number(amount) || 0).toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
 
+// A number with Indian digit grouping (2,09,900); nothing for a missing value
+export const formatIndian = (value) => (value == null ? '' : Number(value).toLocaleString('en-IN'));
+
 // 'YYYY-MM-DD' in India Standard Time, `offsetDays` from today. Use this for business
 // dates: toISOString() is UTC, so before 5:30 AM IST it gives yesterday's date.
 // Keep in step with server/utils/dates.js (todayIST).

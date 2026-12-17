@@ -44,7 +44,8 @@ const PLAN_LIMITS = {
 
 // Paid features, and the plans that include them
 const PLAN_FEATURES = {
-  books: ['Pro', 'Enterprise'] // Trial Balance and Balance Sheet
+  books: ['Pro', 'Enterprise'], // Trial Balance and Balance Sheet
+  extras: ['Pro', 'Enterprise'] // crates, chambers, driver freight, agent (see utils/extras.js)
 };
 
 const TRIAL_PLAN = 'Pro';

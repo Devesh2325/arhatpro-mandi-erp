@@ -95,15 +95,62 @@ const activeSettlementForLot = (tenantId, lotId) => queryOne(
   [tenantId, lotId]
 );
 
+// ─────────────────────────── Which farmer a row belongs to ───────────────────────────
+// Lots, pattis and payments carry farmer_party_id when the farmer is a saved party; older rows
+// have only the name. A name that belongs to just one party counts as that party, so a farmer's
+// old and new rows stay together; two farmers with the same name (two parties) stay apart.
+async function loadFarmerKeys(tenantId) {
+  const [parties, tagged] = await Promise.all([
+    query(`SELECT id, name FROM parties WHERE tenant_id = ? AND type = 'Farmer'`, [tenantId]),
+    query(`
+      SELECT farmer_party_id AS pid, farmer_name AS name FROM sales_lots WHERE tenant_id = ? AND farmer_party_id IS NOT NULL
+      UNION SELECT farmer_party_id, farmer_name FROM farmer_settlements WHERE tenant_id = ? AND farmer_party_id IS NOT NULL
+    `, [tenantId, tenantId])
+  ]);
+  const pidsByName = {};
+  const add = (name, pid) => {
+    const k = nameKey(name);
+    if (k && pid) (pidsByName[k] = pidsByName[k] || new Set()).add(pid);
+  };
+  parties.forEach(p => add(p.name, p.id));
+  tagged.forEach(r => add(r.name, r.pid));
+  const keyOf = (pid, name) => {
+    if (pid) return `id:${pid}`;
+    const pids = pidsByName[nameKey(name)];
+    return pids && pids.size === 1 ? `id:${[...pids][0]}` : `name:${nameKey(name)}`;
+  };
+  const sharedName = (name) => ((pidsByName[nameKey(name)] || new Set()).size > 1);
+  return { keyOf, sharedName };
+}
+
+// The rows of one farmer, picked by party id and/or name. `where(alias)` + `params` narrow the
+// SQL to rows of that party or that name; `belongs(row)` then decides exactly.
+async function farmerScope(tenantId, { farmerName, farmerPartyId }) {
+  const keys = await loadFarmerKeys(tenantId);
+  const key = keys.keyOf(farmerPartyId || null, farmerName);
+  const pid = key.startsWith('id:') ? key.slice(3) : null;
+  const name = String(farmerName || '').trim();
+  const where = (alias = '') => {
+    const a = alias ? `${alias}.` : '';
+    return pid
+      ? `(${a}farmer_party_id = ? OR LOWER(TRIM(${a}farmer_name)) = LOWER(TRIM(?)))`
+      : `LOWER(TRIM(${a}farmer_name)) = LOWER(TRIM(?))`;
+  };
+  const params = pid ? [pid, name] : [name];
+  const belongs = (row) => keys.keyOf(row.farmer_party_id, row.farmer_name) === key;
+  return { key, pid, where, params, belongs };
+}
+
 // Advance (dadani) given to a farmer and not yet adjusted against a patti
-async function unallocatedAdvance(tenantId, farmerName) {
-  const row = await queryOne(`
-    SELECT
-      COALESCE(SUM(CASE WHEN settlement_id IS NULL AND mode != ? THEN amount ELSE 0 END), 0) AS given,
-      COALESCE(SUM(CASE WHEN mode = ? THEN amount ELSE 0 END), 0) AS adjusted
-    FROM farmer_payments WHERE tenant_id = ? AND LOWER(TRIM(farmer_name)) = LOWER(TRIM(?))
-  `, [ADVANCE_ADJUST, ADVANCE_ADJUST, tenantId, farmerName]);
-  return round2(Math.max(0, num(row && row.given) - num(row && row.adjusted)));
+async function unallocatedAdvance(tenantId, farmerName, farmerPartyId = null) {
+  const scope = await farmerScope(tenantId, { farmerName, farmerPartyId });
+  const rows = (await query(
+    `SELECT settlement_id, mode, amount, farmer_name, farmer_party_id FROM farmer_payments WHERE tenant_id = ? AND ${scope.where()}`,
+    [tenantId, ...scope.params]
+  )).filter(scope.belongs);
+  const given = rows.filter(r => !r.settlement_id && r.mode !== ADVANCE_ADJUST).reduce((s, r) => s + num(r.amount), 0);
+  const adjusted = rows.filter(r => r.mode === ADVANCE_ADJUST).reduce((s, r) => s + num(r.amount), 0);
+  return round2(Math.max(0, given - adjusted));
 }
 
 // Record that `amount` of a patti has been paid; returns the new status
@@ -115,12 +162,12 @@ async function applyToSettlement(settlementId, amount) {
   return status;
 }
 
-async function insertPayment({ tenantId, paymentNo, settlementId, farmerName, date, amount, mode, reference, narration, createdBy }) {
+async function insertPayment({ tenantId, paymentNo, settlementId, farmerName, farmerPartyId, date, amount, mode, reference, narration, createdBy }) {
   const id = uid('FP');
   await run(`
-    INSERT INTO farmer_payments (id, tenant_id, payment_no, settlement_id, farmer_name, date, amount, mode, reference, narration, created_by)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `, [id, tenantId, paymentNo, settlementId || null, farmerName, date, round2(amount), mode, reference || null, narration || null, createdBy || null]);
+    INSERT INTO farmer_payments (id, tenant_id, payment_no, settlement_id, farmer_name, farmer_party_id, date, amount, mode, reference, narration, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `, [id, tenantId, paymentNo, settlementId || null, farmerName, farmerPartyId || null, date, round2(amount), mode, reference || null, narration || null, createdBy || null]);
   return id;
 }
 
@@ -176,6 +223,8 @@ router.get('/lots', authenticate, async (req, res) => {
         commodity: lot.commodity_name,
         variety: lot.variety,
         truckNo: lot.truck_no,
+        // The agent (dalal) who sent the goods, from the New Entry
+        agentName: lot.agent_name || (arrival && arrival.agent_name) || '',
         model: preview.model,
         totalQty: preview.totalQty,
         soldQty: preview.soldQty,
@@ -211,7 +260,7 @@ router.get('/preview/:lotId', authenticate, async (req, res) => {
     if (!ctx) return res.status(404).json({ error: 'Lot not found.' });
     const preview = computeLotSettlement({ ...ctx, overrides: readOverrides(req.query) });
     const existing = await activeSettlementForLot(tenantId, ctx.lot.id);
-    const advance = await unallocatedAdvance(tenantId, ctx.lot.farmer_name);
+    const advance = await unallocatedAdvance(tenantId, ctx.lot.farmer_name, ctx.lot.farmer_party_id);
     res.json({
       ...preview,
       sales: ctx.sales.map(saleLine),
@@ -271,24 +320,26 @@ router.post('/', authenticate, async (req, res) => {
           id, tenant_id, settlement_no, lot_id, date, farmer_name, farmer_phone, commodity, variety, truck_no, unit,
           model, arrival_rate, total_qty, sold_qty, unsold_qty, sale_value, gross,
           commission_pct, commission, market_fee_pct, market_fee, unloading_rate, unloading, freight,
-          other_deductions, other_total, total_deductions, net_payable, amount_paid, status, lot_closed, notes, created_by, wastage_qty
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+          other_deductions, other_total, total_deductions, net_payable, amount_paid, status, lot_closed, notes, created_by, wastage_qty,
+          farmer_party_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)
       `, [
         id, tenantId, settlementNo, lotId, date, p.farmerName || 'Farmer', p.farmerPhone || null, p.commodity, p.variety, p.truckNo, p.unit,
         p.model, p.arrivalRate, p.totalQty, p.soldQty, unsold, p.saleValue, p.gross,
         p.commissionPct, p.commission, p.marketFeePct, p.marketFee, p.unloadingRate, p.unloading, p.freight,
         JSON.stringify(p.otherDeductions), p.otherTotal, p.totalDeductions, p.netPayable,
-        statusFor(p.netPayable, 0), unsold > 0 ? 1 : 0, notes || null, req.user.name || null, p.wastageQty || 0
+        statusFor(p.netPayable, 0), unsold > 0 ? 1 : 0, notes || null, req.user.name || null, p.wastageQty || 0,
+        ctx.lot.farmer_party_id || null
       ]);
 
       // Adjust advance already given to this farmer against the new patti
       let advanceAdjusted = 0;
       if (adjustAdvance && p.netPayable > 0) {
-        const available = await unallocatedAdvance(tenantId, p.farmerName);
+        const available = await unallocatedAdvance(tenantId, p.farmerName, ctx.lot.farmer_party_id);
         advanceAdjusted = round2(Math.min(available, p.netPayable));
         if (advanceAdjusted > 0) {
           await insertPayment({
-            tenantId, paymentNo: uid('KPAY'), settlementId: id, farmerName: p.farmerName, date,
+            tenantId, paymentNo: uid('KPAY'), settlementId: id, farmerName: p.farmerName, farmerPartyId: ctx.lot.farmer_party_id, date,
             amount: advanceAdjusted, mode: ADVANCE_ADJUST, narration: `Advance adjusted on patti ${settlementNo}`,
             createdBy: req.user.name
           });
@@ -322,9 +373,12 @@ router.get('/', authenticate, async (req, res) => {
     const tenantId = req.user.tenantId;
     let q = `SELECT * FROM farmer_settlements WHERE tenant_id = ?`;
     const params = [tenantId];
-    if (req.query.farmer) {
-      q += ` AND LOWER(TRIM(farmer_name)) = LOWER(TRIM(?))`;
-      params.push(String(req.query.farmer));
+    // One farmer: by name, or by party (farmerPartyId) when two farmers share the name
+    let scope = null;
+    if (req.query.farmer || req.query.farmerPartyId) {
+      scope = await farmerScope(tenantId, { farmerName: req.query.farmer, farmerPartyId: req.query.farmerPartyId });
+      q += ` AND ${scope.where()}`;
+      params.push(...scope.params);
     }
     const status = String(req.query.status || '').trim();
     if (status === 'open') q += ` AND status IN ('Pending', 'Partial')`;
@@ -337,11 +391,18 @@ router.get('/', authenticate, async (req, res) => {
         OR LOWER(COALESCE(commodity, '')) LIKE ? OR LOWER(COALESCE(truck_no, '')) LIKE ?)`;
       params.push(term, term, term, term, term);
     }
+    const order = ` ORDER BY date DESC, created_at DESC, id DESC`;
     const paging = readPaging(req.query);
+    if (scope) {
+      // Few rows per farmer: pick them exactly here, then page
+      const all = (await query(q + order, params)).filter(scope.belongs).map(settlementView);
+      const rows = paging ? all.slice(paging.offset, paging.offset + paging.limit) : all;
+      return sendList(res, paging, rows, all.length);
+    }
     const total = paging
       ? parseInt((await queryOne(q.replace('SELECT * FROM', 'SELECT COUNT(*) AS n FROM'), params)).n, 10) || 0
       : null;
-    q += ` ORDER BY date DESC, created_at DESC, id DESC`;
+    q += order;
     if (paging) q += ` LIMIT ${paging.limit} OFFSET ${paging.offset}`;
     const rows = (await query(q, params)).map(settlementView);
     return sendList(res, paging, rows, paging ? total : rows.length);
@@ -359,18 +420,22 @@ router.get('/farmers/statement', authenticate, async (req, res) => {
   try {
     const tenantId = req.user.tenantId;
     const farmer = String(req.query.farmer || '').trim();
-    if (!farmer) return res.status(400).json({ error: 'Farmer name is required.' });
+    const farmerPartyId = String(req.query.farmerPartyId || '').trim() || null;
+    if (!farmer && !farmerPartyId) return res.status(400).json({ error: 'Farmer name is required.' });
     const fromDate = filterDate(req.query.fromDate);
     const toDate = filterDate(req.query.toDate);
+    const scope = await farmerScope(tenantId, { farmerName: farmer, farmerPartyId });
     const [pattis, payments, party] = await Promise.all([
-      query(`SELECT * FROM farmer_settlements WHERE tenant_id = ? AND status != 'Cancelled' AND LOWER(TRIM(farmer_name)) = LOWER(TRIM(?))`, [tenantId, farmer]),
+      query(`SELECT * FROM farmer_settlements WHERE tenant_id = ? AND status != 'Cancelled' AND ${scope.where()}`, [tenantId, ...scope.params]),
       query(`
         SELECT p.*, s.settlement_no FROM farmer_payments p LEFT JOIN farmer_settlements s ON s.id = p.settlement_id
-        WHERE p.tenant_id = ? AND LOWER(TRIM(p.farmer_name)) = LOWER(TRIM(?))
+        WHERE p.tenant_id = ? AND ${scope.where('p')}
           AND p.mode != ? AND p.reversal_of IS NULL AND COALESCE(p.reversed, 0) = 0
-      `, [tenantId, farmer, ADVANCE_ADJUST]),
-      queryOne(`SELECT name, mobile, city, address FROM parties WHERE tenant_id = ? AND LOWER(TRIM(name)) = LOWER(TRIM(?)) ORDER BY CASE WHEN type = 'Farmer' THEN 0 ELSE 1 END LIMIT 1`, [tenantId, farmer])
-    ]);
+      `, [tenantId, ...scope.params, ADVANCE_ADJUST]),
+      scope.pid
+        ? queryOne(`SELECT name, mobile, city, address FROM parties WHERE tenant_id = ? AND id = ?`, [tenantId, scope.pid])
+        : queryOne(`SELECT name, mobile, city, address FROM parties WHERE tenant_id = ? AND LOWER(TRIM(name)) = LOWER(TRIM(?)) ORDER BY CASE WHEN type = 'Farmer' THEN 0 ELSE 1 END LIMIT 1`, [tenantId, farmer])
+    ]).then(([s, p, party]) => [s.filter(scope.belongs), p.filter(scope.belongs), party]);
     if (!pattis.length && !payments.length && !party) return res.status(404).json({ error: 'Farmer not found.' });
 
     const timeOf = (v) => {
@@ -405,7 +470,10 @@ router.get('/farmers/statement', authenticate, async (req, res) => {
 
     // Lots sold but not yet settled on a patti (shown for information, not in the balance)
     const settledLots = new Set(pattis.map(p => p.lot_id));
-    const lots = await query(`SELECT id FROM sales_lots WHERE tenant_id = ? AND LOWER(TRIM(farmer_name)) = LOWER(TRIM(?)) AND COALESCE(status, '') != 'cancelled'`, [tenantId, farmer]);
+    const lots = (await query(
+      `SELECT id, farmer_name, farmer_party_id FROM sales_lots WHERE tenant_id = ? AND ${scope.where()} AND COALESCE(status, '') != 'cancelled'`,
+      [tenantId, ...scope.params]
+    )).filter(scope.belongs);
     const openLotIds = lots.map(l => l.id).filter(id => !settledLots.has(id));
     let unsettledSaleValue = 0;
     for (let i = 0; i < openLotIds.length; i += 200) {
@@ -416,7 +484,7 @@ router.get('/farmers/statement', authenticate, async (req, res) => {
     const phone = (party && party.mobile) || (pattis.find(p => p.farmer_phone) || {}).farmer_phone || '';
 
     res.json({
-      party: { type: 'farmer', name: (party && party.name) || farmer, phone, address: (party && (party.city || party.address)) || '' },
+      party: { type: 'farmer', name: (party && party.name) || farmer || (pattis[0] && pattis[0].farmer_name) || '', partyId: scope.pid, phone, address: (party && (party.city || party.address)) || '' },
       fromDate, toDate,
       asOn: todayIST(),
       openingBalance: round2(opening),
@@ -435,31 +503,41 @@ router.get('/farmers/statement', authenticate, async (req, res) => {
 router.get('/farmers', authenticate, async (req, res) => {
   try {
     const tenantId = req.user.tenantId;
-    const [settlements, payments, lots, sales] = await Promise.all([
-      query(`SELECT id, farmer_name, farmer_phone, net_payable, amount_paid, status FROM farmer_settlements WHERE tenant_id = ? AND status != 'Cancelled'`, [tenantId]),
-      query(`SELECT settlement_id, farmer_name, amount, mode FROM farmer_payments WHERE tenant_id = ?`, [tenantId]),
-      query(`SELECT id, farmer_name, farmer_phone FROM sales_lots WHERE tenant_id = ?`, [tenantId]),
-      query(`SELECT lot_id, quantity, rate, gross_amount FROM split_sales WHERE tenant_id = ? AND ${ACTIVE_SALE}`, [tenantId])
+    const [settlements, payments, lots, sales, keys, parties] = await Promise.all([
+      query(`SELECT id, farmer_name, farmer_phone, farmer_party_id, net_payable, amount_paid, status FROM farmer_settlements WHERE tenant_id = ? AND status != 'Cancelled'`, [tenantId]),
+      query(`SELECT settlement_id, farmer_name, farmer_party_id, amount, mode FROM farmer_payments WHERE tenant_id = ?`, [tenantId]),
+      query(`SELECT id, farmer_name, farmer_phone, farmer_location, farmer_party_id FROM sales_lots WHERE tenant_id = ?`, [tenantId]),
+      query(`SELECT lot_id, quantity, rate, gross_amount FROM split_sales WHERE tenant_id = ? AND ${ACTIVE_SALE}`, [tenantId]),
+      loadFarmerKeys(tenantId),
+      query(`SELECT id, name, mobile, city, address FROM parties WHERE tenant_id = ?`, [tenantId])
     ]);
+    const partyById = {};
+    parties.forEach(p => { partyById[p.id] = p; });
 
+    // One entry per farmer: their party, or their name when they are not a saved party
     const map = {};
-    const entry = (name, phone) => {
-      const key = nameKey(name);
-      if (!key) return null;
+    const entry = (row, phone, place) => {
+      if (!nameKey(row.farmer_name) && !row.farmer_party_id) return null;
+      const key = keys.keyOf(row.farmer_party_id, row.farmer_name);
       if (!map[key]) {
+        const pid = key.startsWith('id:') ? key.slice(3) : null;
+        const party = pid ? partyById[pid] : null;
         map[key] = {
-          farmerName: String(name).trim(), phone: phone || '', pattis: 0, openPattis: 0, netPayable: 0,
+          key, farmerPartyId: pid, farmerName: String((party && party.name) || row.farmer_name || '').trim(),
+          phone: (party && party.mobile) || phone || '', place: (party && (party.address || party.city)) || place || '',
+          sameName: false, pattis: 0, openPattis: 0, netPayable: 0,
           paidOnPattis: 0, balanceDue: 0, advanceGiven: 0, advanceAdjusted: 0, unallocatedAdvance: 0,
           totalPaid: 0, unsettledLots: 0, unsettledSaleValue: 0, netPosition: 0
         };
       }
       if (!map[key].phone && phone) map[key].phone = phone;
+      if (!map[key].place && place) map[key].place = place;
       return map[key];
     };
 
     const settledLots = new Set();
     settlements.forEach(s => {
-      const e = entry(s.farmer_name, s.farmer_phone);
+      const e = entry(s, s.farmer_phone);
       if (!e) return;
       e.pattis += 1;
       if (s.status === 'Pending' || s.status === 'Partial') e.openPattis += 1;
@@ -470,7 +548,7 @@ router.get('/farmers', authenticate, async (req, res) => {
       .forEach(r => settledLots.add(r.lot_id));
 
     payments.forEach(p => {
-      const e = entry(p.farmer_name);
+      const e = entry(p);
       if (!e) return;
       const amt = num(p.amount);
       if (p.mode === ADVANCE_ADJUST) e.advanceAdjusted += amt;
@@ -484,7 +562,7 @@ router.get('/farmers', authenticate, async (req, res) => {
     sales.forEach(s => { saleValueByLot[s.lot_id] = (saleValueByLot[s.lot_id] || 0) + saleGross(s); });
     lots.forEach(l => {
       if (settledLots.has(l.id) || !saleValueByLot[l.id]) return;
-      const e = entry(l.farmer_name, l.farmer_phone);
+      const e = entry(l, l.farmer_phone, l.farmer_location);
       if (!e) return;
       e.unsettledLots += 1;
       e.unsettledSaleValue += saleValueByLot[l.id];
@@ -508,6 +586,11 @@ router.get('/farmers', authenticate, async (req, res) => {
       };
     }).sort((a, b) => b.netPosition - a.netPosition || a.farmerName.localeCompare(b.farmerName));
 
+    // Two farmers with the same name: the screen shows their village / phone to tell them apart
+    const nameCount = {};
+    list.forEach(e => { nameCount[nameKey(e.farmerName)] = (nameCount[nameKey(e.farmerName)] || 0) + 1; });
+    list.forEach(e => { e.sameName = nameCount[nameKey(e.farmerName)] > 1; });
+
     res.json(list);
   } catch (err) {
     return sendSafeError(res, err, 'Could not fetch farmer balances.');
@@ -522,12 +605,15 @@ router.get('/payments', authenticate, async (req, res) => {
       LEFT JOIN farmer_settlements s ON s.id = p.settlement_id
       WHERE p.tenant_id = ?`;
     const params = [tenantId];
-    if (req.query.farmer) {
-      q += ` AND LOWER(TRIM(p.farmer_name)) = LOWER(TRIM(?))`;
-      params.push(String(req.query.farmer));
+    let scope = null;
+    if (req.query.farmer || req.query.farmerPartyId) {
+      scope = await farmerScope(tenantId, { farmerName: req.query.farmer, farmerPartyId: req.query.farmerPartyId });
+      q += ` AND ${scope.where('p')}`;
+      params.push(...scope.params);
     }
     q += ` ORDER BY p.date DESC, p.created_at DESC LIMIT 500`;
-    const rows = await query(q, params);
+    let rows = await query(q, params);
+    if (scope) rows = rows.filter(scope.belongs);
     res.json(rows.map(r => ({ ...r, date: toDateStr(r.date) })));
   } catch (err) {
     return sendSafeError(res, err, 'Could not fetch farmer payments.');
@@ -548,6 +634,8 @@ router.post('/payments', authenticate, canPay, async (req, res) => {
     const settlementId = String(req.body.settlementId || '').trim();
     const asAdvance = req.body.asAdvance === true || req.body.asAdvance === 'true';
     let farmerName = String(req.body.farmerName || '').trim().slice(0, 150);
+    // Which of two farmers with the same name (optional; the patti decides when one is picked)
+    let farmerPartyId = String(req.body.farmerPartyId || '').trim() || null;
 
     const paymentNo = uid('KPAY');
     const allocations = []; // [{ settlementId, settlementNo, amount }]
@@ -559,22 +647,31 @@ router.post('/payments', authenticate, canPay, async (req, res) => {
         if (!s) throw Object.assign(new Error('Patti not found.'), { status: 404 });
         if (s.status === 'Cancelled') throw Object.assign(new Error('This patti is cancelled.'), { status: 400 });
         farmerName = s.farmer_name;
+        farmerPartyId = s.farmer_party_id || null;
         const due = round2(num(s.net_payable) - num(s.amount_paid));
         if (amount > due + 0.5) {
           throw Object.assign(new Error(`Only ₹${Math.max(0, due)} is due on patti ${s.settlement_no}.`), { status: 400, code: 'OVERPAYMENT', due });
         }
         allocations.push({ settlementId: s.id, settlementNo: s.settlement_no, amount });
       } else {
-        if (!farmerName) throw Object.assign(new Error('Farmer name is required.'), { status: 400 });
+        if (!farmerName && !farmerPartyId) throw Object.assign(new Error('Farmer name is required.'), { status: 400 });
         if (mode === ADVANCE_ADJUST) throw Object.assign(new Error('Choose a patti to adjust the advance against.'), { status: 400 });
+        const scope = await farmerScope(tenantId, { farmerName, farmerPartyId });
+        // The farmer's party (also when only the name was given and it belongs to one party)
+        farmerPartyId = scope.pid;
+        if (!farmerName && scope.pid) {
+          const party = await queryOne(`SELECT name FROM parties WHERE id = ? AND tenant_id = ?`, [scope.pid, tenantId]);
+          farmerName = String((party && party.name) || '').trim();
+          if (!farmerName) throw Object.assign(new Error('Farmer not found.'), { status: 404 });
+        }
         let remaining = amount;
         if (!asAdvance) {
           // Pay the oldest open pattis first; anything left over is an advance
-          const open = await query(`
-            SELECT id, settlement_no, net_payable, amount_paid FROM farmer_settlements
-            WHERE tenant_id = ? AND LOWER(TRIM(farmer_name)) = LOWER(TRIM(?)) AND status IN ('Pending', 'Partial')
+          const open = (await query(`
+            SELECT id, settlement_no, net_payable, amount_paid, farmer_name, farmer_party_id FROM farmer_settlements
+            WHERE tenant_id = ? AND ${scope.where()} AND status IN ('Pending', 'Partial')
             ORDER BY date ASC, created_at ASC
-          `, [tenantId, farmerName]);
+          `, [tenantId, ...scope.params])).filter(scope.belongs);
           for (const s of open) {
             if (remaining <= 0.005) break;
             const due = round2(num(s.net_payable) - num(s.amount_paid));
@@ -588,7 +685,7 @@ router.post('/payments', authenticate, canPay, async (req, res) => {
       }
 
       if (mode === ADVANCE_ADJUST) {
-        const available = await unallocatedAdvance(tenantId, farmerName);
+        const available = await unallocatedAdvance(tenantId, farmerName, farmerPartyId);
         if (amount > available + 0.005) {
           throw Object.assign(new Error(`Only ₹${available} of advance is available to adjust.`), { status: 400, code: 'NO_ADVANCE', available });
         }
@@ -596,14 +693,14 @@ router.post('/payments', authenticate, canPay, async (req, res) => {
 
       for (const a of allocations) {
         await insertPayment({
-          tenantId, paymentNo, settlementId: a.settlementId, farmerName, date, amount: a.amount, mode, reference,
+          tenantId, paymentNo, settlementId: a.settlementId, farmerName, farmerPartyId, date, amount: a.amount, mode, reference,
           narration: narration || `Payment on patti ${a.settlementNo}`, createdBy: req.user.name
         });
         a.status = await applyToSettlement(a.settlementId, a.amount);
       }
       if (advanceAmount > 0) {
         await insertPayment({
-          tenantId, paymentNo, settlementId: null, farmerName, date, amount: advanceAmount, mode, reference,
+          tenantId, paymentNo, settlementId: null, farmerName, farmerPartyId, date, amount: advanceAmount, mode, reference,
           narration: narration || 'Advance to farmer', createdBy: req.user.name
         });
       }
@@ -638,6 +735,7 @@ router.post('/payments', authenticate, canPay, async (req, res) => {
       message: `Payment of ₹${amount} to ${farmerName} recorded.`,
       paymentNo,
       farmerName,
+      farmerPartyId,
       allocations,
       advanceAmount
     });
@@ -675,7 +773,7 @@ router.post('/payments/:paymentNo/cancel', authenticate, requireRole('shop_admin
       const farmerName = rows[0].farmer_name;
       const advancePart = round2(rows.filter(r => !r.settlement_id).reduce((s, r) => s + num(r.amount), 0));
       if (advancePart > 0) {
-        const available = await unallocatedAdvance(tenantId, farmerName);
+        const available = await unallocatedAdvance(tenantId, farmerName, rows[0].farmer_party_id);
         if (advancePart > available + 0.005) {
           throw Object.assign(new Error('Part of this advance is already adjusted on a patti. Cancel that patti first.'), { status: 409, code: 'ADVANCE_USED' });
         }
@@ -687,9 +785,9 @@ router.post('/payments/:paymentNo/cancel', authenticate, requireRole('shop_admin
         total += amt;
         const revId = uid('FP');
         await run(`
-          INSERT INTO farmer_payments (id, tenant_id, payment_no, settlement_id, farmer_name, date, amount, mode, reference, narration, created_by, reversal_of)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `, [revId, tenantId, `REV-${paymentNo}`, r.settlement_id || null, r.farmer_name, today, -round2(amt), r.mode,
+          INSERT INTO farmer_payments (id, tenant_id, payment_no, settlement_id, farmer_name, farmer_party_id, date, amount, mode, reference, narration, created_by, reversal_of)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `, [revId, tenantId, `REV-${paymentNo}`, r.settlement_id || null, r.farmer_name, r.farmer_party_id || null, today, -round2(amt), r.mode,
           r.reference || null, `Cancelled: ${reason}`.slice(0, 250), req.user.name || null, r.id]);
         await run(`UPDATE farmer_payments SET reversed = 1 WHERE id = ?`, [r.id]);
         if (r.settlement_id) await applyToSettlement(r.settlement_id, -amt);
@@ -734,8 +832,11 @@ router.get('/:id', authenticate, async (req, res) => {
     if (!row) return res.status(404).json({ error: 'Patti not found.' });
     const sales = await query(`SELECT * FROM split_sales WHERE lot_id = ? AND tenant_id = ? AND ${ACTIVE_SALE} ORDER BY created_at ASC`, [row.lot_id, tenantId]);
     const payments = await query(`SELECT * FROM farmer_payments WHERE settlement_id = ? AND tenant_id = ? ORDER BY date ASC, created_at ASC`, [row.id, tenantId]);
+    // The agent (dalal) of the lot, shown on the patti
+    const lot = await queryOne(`SELECT agent_name FROM sales_lots WHERE id = ? AND tenant_id = ?`, [row.lot_id, tenantId]);
     res.json({
       ...settlementView(row),
+      agent_name: lot?.agent_name || '',
       sales: sales.map(saleLine),
       payments: payments.map(p => ({ ...p, date: toDateStr(p.date) }))
     });

@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import en from '../i18n/en.json';
-import hi from '../i18n/hi.json';
+import { getDictionary, loadDictionary, LANGUAGE_CODES } from '../i18n/dictionaries';
 
 /**
  * Application i18n.
@@ -18,13 +17,12 @@ import hi from '../i18n/hi.json';
  * between them with localize(englishValue, hindiValue).
  */
 
-const DICTIONARIES = { en, hi };
 const DEFAULT_LANGUAGE = 'en';
 const STORAGE_KEY = 'mandi_lang';
 
 export const SUPPORTED_LANGUAGES = [
-  { code: 'en', nativeName: 'English', flag: '🇬🇧' },
-  { code: 'hi', nativeName: 'हिन्दी', flag: '🇮🇳' }
+  { code: 'en', nativeName: 'English' },
+  { code: 'hi', nativeName: 'हिन्दी' }
 ];
 
 const LanguageContext = createContext(null);
@@ -40,28 +38,46 @@ function interpolate(text, vars) {
 
 function initialLanguage() {
   const saved = localStorage.getItem(STORAGE_KEY);
-  return DICTIONARIES[saved] ? saved : DEFAULT_LANGUAGE;
+  return LANGUAGE_CODES.includes(saved) ? saved : DEFAULT_LANGUAGE;
+}
+
+/** Loads the saved language's text before the first render (main.jsx), so it opens in that language */
+export function preloadSavedLanguage() {
+  let saved = null;
+  try { saved = localStorage.getItem(STORAGE_KEY); } catch { /* storage blocked */ }
+  return LANGUAGE_CODES.includes(saved) ? loadDictionary(saved).catch(() => null) : Promise.resolve(null);
 }
 
 export function LanguageProvider({ children }) {
   const [language, setLanguageState] = useState(initialLanguage);
+  // Counts dictionaries that finished loading, so text re-renders once a language arrives
+  const [loadedCount, setLoadedCount] = useState(0);
   // Website text changed by the super admin: { en: { 'landing.key': 'text' }, hi: {...} }.
   // Used before the built-in text; only keys the server allows (landing.*) are ever set.
   const [overrides, setOverrides] = useState({});
   const setContentOverrides = useCallback((content) => {
     const clean = {};
-    for (const lang of Object.keys(DICTIONARIES)) {
+    for (const lang of LANGUAGE_CODES) {
       const texts = content && typeof content[lang] === 'object' ? content[lang] : {};
       clean[lang] = Object.fromEntries(Object.entries(texts).filter(([k, v]) => k.startsWith('landing.') && typeof v === 'string' && v));
     }
     setOverrides(clean);
   }, []);
 
+  // Switches once the language's text has loaded (a moment, the first time)
   const setLanguage = useCallback((lang) => {
-    if (!DICTIONARIES[lang]) return;
-    setLanguageState(lang);
+    if (!LANGUAGE_CODES.includes(lang)) return;
     localStorage.setItem(STORAGE_KEY, lang);
+    loadDictionary(lang)
+      .then(() => { setLanguageState(lang); setLoadedCount(n => n + 1); })
+      .catch(() => { /* offline: stay in the current language */ });
   }, []);
+
+  // The saved language if main.jsx could not load it before the first render
+  useEffect(() => {
+    if (getDictionary(language)) return;
+    loadDictionary(language).then(() => setLoadedCount(n => n + 1)).catch(() => {});
+  }, [language]);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -69,15 +85,16 @@ export function LanguageProvider({ children }) {
 
   const t = useCallback((key, vars) => {
     const value = overrides[language]?.[key]
-      ?? lookup(DICTIONARIES[language], key)
+      ?? lookup(getDictionary(language), key)
       ?? overrides[DEFAULT_LANGUAGE]?.[key]
-      ?? lookup(DICTIONARIES[DEFAULT_LANGUAGE], key);
+      ?? lookup(getDictionary(DEFAULT_LANGUAGE), key);
     if (typeof value !== 'string') {
       if (import.meta.env.DEV) console.warn(`[i18n] Missing translation key: "${key}"`);
       return key;
     }
     return interpolate(value, vars);
-  }, [language, overrides]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language, overrides, loadedCount]);
 
   const localize = useCallback((englishValue, hindiValue) => {
     if (language === 'hi' && hindiValue) return hindiValue;

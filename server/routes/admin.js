@@ -7,6 +7,7 @@ const { requireHiddenRole } = require('../middleware/auth');
 const { sendSafeError } = require('../middleware/security');
 const { PLAN_PRICES, CYCLE_DAYS, LEGACY_PLANS, TRIAL_PLAN, TRIAL_DAYS, normalizePlan, normalizeCycle, computePlanState, monthlyValue } = require('../utils/plans');
 const { withPlanState } = require('../utils/planAccess');
+const { EXTRAS, OVERRIDE_VALUES, parseOverrides } = require('../utils/extras');
 const { todayIST, toDateStr } = require('../utils/dates');
 const { resetUserSecret } = require('../utils/passwords');
 const { sendEmail, emailStatus, isValidEmail } = require('../utils/mailer');
@@ -155,7 +156,7 @@ router.post('/subscriptions/:tenantId/extend', async (req, res) => {
       UPDATE subscriptions SET valid_until = ?, status = 'Active' WHERE tenant_id = ?
     `, [newValidUntil, tenantId]);
 
-    res.json({ message: `Extended subscription by +${days} days! Valid till: ${newValidUntil}`, newValidUntil });
+    res.json({ message: `Extended subscription by +${days} days. Valid till: ${newValidUntil}`, newValidUntil });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to extend subscription.');
   }
@@ -175,6 +176,37 @@ router.put('/tenants/:tenantId/status', async (req, res) => {
     res.json({ message: `Agency status changed to ${newStatus}.`, newStatus });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to toggle agency status.');
+  }
+});
+
+// 5b. Extras for one agency (crates, chambers, driver freight, agent), over what its plan gives.
+// Body: { showCrates: 'on' | 'off' | 'plan', ... }; 'plan' (or null) goes back to the plan. Keys left out stay.
+router.put('/tenants/:tenantId/extras', async (req, res) => {
+  try {
+    const tenantId = req.params.tenantId;
+    const t = await queryOne(`SELECT id, feature_overrides FROM tenants WHERE id = ?`, [tenantId]);
+    if (!t) return res.status(404).json({ error: 'Agency not found.' });
+
+    const body = req.body || {};
+    const overrides = parseOverrides(t.feature_overrides);
+    for (const key of Object.keys(body)) {
+      const value = body[key];
+      if (!EXTRAS.includes(key) || !(value === null || value === 'plan' || OVERRIDE_VALUES.includes(value))) {
+        return res.status(400).json({ error: 'Please choose on, off or as per plan for each part.', code: 'BAD_EXTRAS' });
+      }
+      if (value === null || value === 'plan') delete overrides[key];
+      else overrides[key] = value;
+    }
+    await run(`UPDATE tenants SET feature_overrides = ? WHERE id = ?`, [JSON.stringify(overrides), tenantId]);
+
+    const row = await queryOne(
+      `SELECT t.*, s.plan, s.valid_until, s.price, s.status as sub_status, s.billing_cycle
+       FROM tenants t LEFT JOIN subscriptions s ON t.id = s.tenant_id WHERE t.id = ?`,
+      [tenantId]
+    );
+    res.json({ message: 'Extras for this agency are saved.', tenant: withPlanState(row) });
+  } catch (err) {
+    return sendSafeError(res, err, 'Could not save the extras.');
   }
 });
 
@@ -395,7 +427,7 @@ router.post('/requests/:id/approve', async (req, res) => {
     await run(`UPDATE pending_requests SET status = 'Approved' WHERE id = ?`, [req.params.id]);
 
     res.json({
-      message: `Approved! Workspace for "${reqItem.firm_name}" is live. Temporary PIN: ${tempPin}`,
+      message: `Approved. Workspace for "${reqItem.firm_name}" is live. Temporary PIN: ${tempPin}`,
       tenantId
     });
   } catch (err) {

@@ -4,16 +4,17 @@ import { useAuth } from './AuthContext';
 
 const TenantContext = createContext(null);
 
+// The optional parts of the app (server/utils/extras.js): crates, chambers, driver freight, agent
+export const EXTRA_KEYS = ['showCrates', 'showChambers', 'showDriverFreight', 'showAgent'];
+
 // Screens of agencies made before the short sign-up form, by their saved business_type
-// (only used when such an agency has no workspace_config). New agencies answer a few
-// questions instead (components/FirstSetup.jsx). Display text lives in i18n under business.<id>.
+// (only used when such an agency has no workspace_config). New agencies start with every extra
+// off and switch them in Settings > My work. Display text lives in i18n under business.<id>.
 export const BUSINESS_PRESETS = [
   {
     id: 'banana_store',
-    icon: '🍌',
     config: {
       businessCategory: 'banana_store',
-      icon: '🍌',
       showCrates: true,
       showChambers: true,
       showDriverFreight: true,
@@ -24,10 +25,8 @@ export const BUSINESS_PRESETS = [
   },
   {
     id: 'cold_storage',
-    icon: '❄️',
     config: {
       businessCategory: 'cold_storage',
-      icon: '❄️',
       showCrates: true,
       showChambers: true,
       showDriverFreight: true,
@@ -38,10 +37,8 @@ export const BUSINESS_PRESETS = [
   },
   {
     id: 'grain_mandi',
-    icon: '🌾',
     config: {
       businessCategory: 'grain_mandi',
-      icon: '🌾',
       showCrates: false,
       showChambers: false,
       showDriverFreight: true,
@@ -52,10 +49,8 @@ export const BUSINESS_PRESETS = [
   },
   {
     id: 'fruit_vegetable',
-    icon: '🍎',
     config: {
       businessCategory: 'fruit_vegetable',
-      icon: '🍎',
       showCrates: true,
       showChambers: false,
       showDriverFreight: true,
@@ -66,10 +61,8 @@ export const BUSINESS_PRESETS = [
   },
   {
     id: 'general_wholesale',
-    icon: '📦',
     config: {
       businessCategory: 'general_wholesale',
-      icon: '📦',
       showCrates: false,
       showChambers: false,
       showDriverFreight: false,
@@ -132,8 +125,8 @@ export function TenantProvider({ children }) {
     loadTenants();
   }, [user, isImpersonating]);
 
-  // Derived workspace config based on tenant settings
-  const workspaceConfig = useMemo(() => {
+  // The owner's switches (Settings > My work), before the plan is applied
+  const ownerConfig = useMemo(() => {
     const defaultConfig = BUSINESS_PRESETS[3].config; // default Fruit & Veg
     if (!activeTenant) return defaultConfig;
 
@@ -155,6 +148,17 @@ export function TenantProvider({ children }) {
 
     return defaultConfig;
   }, [activeTenant]);
+
+  // Which extras the agency may use (its plan, or the super admin's switch), from the server
+  const extrasAllowed = activeTenant?.extras_allowed || null;
+
+  // What the screens show: an extra is on only when the owner switched it on AND it is allowed
+  const workspaceConfig = useMemo(() => {
+    if (!extrasAllowed) return ownerConfig;
+    const config = { ...ownerConfig };
+    for (const key of EXTRA_KEYS) config[key] = ownerConfig[key] !== false && extrasAllowed[key] === true;
+    return config;
+  }, [ownerConfig, extrasAllowed]);
 
   const switchTenant = (tenantId) => {
     const target = tenants.find(t => t.id === tenantId);
@@ -197,6 +201,8 @@ export function TenantProvider({ children }) {
       activeTenant,
       currentTenant: activeTenant,
       workspaceConfig,
+      ownerConfig,
+      extrasAllowed,
       loadingTenants,
       switchTenant,
       refreshTenant,
@@ -218,6 +224,8 @@ export function useTenant() {
       activeTenant: null,
       currentTenant: null,
       workspaceConfig: BUSINESS_PRESETS[3].config,
+      ownerConfig: BUSINESS_PRESETS[3].config,
+      extrasAllowed: null,
       loadingTenants: false,
       switchTenant: () => {},
       refreshTenant: () => {},

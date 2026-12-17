@@ -42,24 +42,25 @@ export default function BlogPage() {
   const slug = slugFromPath(path);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      <header className="bg-slate-900 text-white border-b border-slate-800">
+    <div className="min-h-screen bg-[#fbf9f4] text-stone-800 flex flex-col">
+      <header className="border-b border-stone-200">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <a href="/" className="flex items-center gap-2.5 min-w-0">
-            <span className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-amber-500 flex items-center justify-center text-lg" aria-hidden="true">🌾</span>
-            <span className="font-black text-lg truncate">{t('landing.arhatpro')}</span>
-            <span className="hidden sm:inline text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold">{t('blog.title')}</span>
+            <span className="w-9 h-9 rounded-md bg-emerald-800 text-white flex items-center justify-center shrink-0" aria-hidden="true"><BookOpen className="w-5 h-5" /></span>
+            <span className="font-semibold text-lg text-stone-900 truncate">{t('landing.arhatpro')}</span>
+            <span className="hidden sm:inline text-stone-400">/</span>
+            <span className="hidden sm:inline text-stone-600">{t('blog.title')}</span>
           </a>
           <div className="flex items-center gap-2">
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
-              className="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-bold text-slate-200 focus:outline-none"
+              className="bg-white border border-stone-300 rounded-md px-2 py-1.5 text-sm text-stone-700 focus:outline-none focus:ring-2 focus:ring-emerald-700"
               aria-label={t('landing.selectLanguage')}
             >
               {SUPPORTED_LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.nativeName}</option>)}
             </select>
-            <a href="/" className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black">
+            <a href="/" className="hidden sm:inline-flex items-center gap-1 px-3.5 py-2 rounded-md bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-semibold">
               {t('blog.tryFree')} <ArrowRight className="w-3.5 h-3.5" />
             </a>
           </div>
@@ -70,10 +71,10 @@ export default function BlogPage() {
         {slug ? <PostView slug={slug} navigate={navigate} /> : <PostList navigate={navigate} />}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 text-xs text-slate-500 flex flex-col sm:flex-row justify-between gap-2">
+      <footer className="border-t border-stone-200">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 text-xs text-stone-500 flex flex-col sm:flex-row justify-between gap-2">
           <span>{t('landing.copyright', { year: new Date().getFullYear() })}</span>
-          <a href="/" className="font-bold text-emerald-700 hover:underline">{t('blog.backToSite')}</a>
+          <a href="/" className="font-semibold text-emerald-800 hover:underline">{t('blog.backToSite')}</a>
         </div>
       </footer>
     </div>
@@ -115,9 +116,9 @@ function PostList({ navigate }) {
 
   return (
     <div className="space-y-8">
-      <div className="text-center max-w-2xl mx-auto space-y-2">
-        <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">{t('blog.heading')}</h1>
-        <p className="text-sm text-slate-500">{t('blog.subheading')}</p>
+      <div className="max-w-2xl space-y-2">
+        <h1 className="font-serif text-3xl sm:text-4xl text-stone-900">{t('blog.heading')}</h1>
+        <p className="text-stone-600">{t('blog.subheading')}</p>
       </div>
 
       {error && <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm text-center">{error}</div>}
@@ -135,18 +136,16 @@ function PostList({ navigate }) {
             key={p.slug}
             href={`/blog/${p.slug}`}
             onClick={navigate(`/blog/${p.slug}`)}
-            className="group bg-white rounded-2xl border border-slate-200 overflow-hidden hover:shadow-lg hover:border-emerald-300 transition-all flex flex-col"
+            className="group bg-white rounded-md border border-stone-300 overflow-hidden hover:border-emerald-800 transition-colors flex flex-col"
           >
-            {p.coverImage ? (
-              <img src={p.coverImage} alt="" loading="lazy" className="w-full aspect-[16/9] object-cover bg-slate-100" />
-            ) : (
-              <div className="w-full aspect-[16/9] bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-4xl" aria-hidden="true">🌾</div>
+            {p.coverImage && (
+              <img src={p.coverImage} alt="" loading="lazy" className="w-full aspect-[16/9] object-cover bg-stone-100" />
             )}
             <div className="p-5 flex-1 flex flex-col gap-2">
-              <div className="text-[11px] text-slate-400 font-semibold">{formatDate(p.publishedAt)}</div>
-              <h2 className="text-base font-black text-slate-900 leading-snug group-hover:text-emerald-700">{p.title}</h2>
-              {p.excerpt && <p className="text-sm text-slate-600 line-clamp-3">{p.excerpt}</p>}
-              <span className="mt-auto pt-2 text-xs font-bold text-emerald-700 inline-flex items-center gap-1">
+              <div className="text-xs text-stone-500">{formatDate(p.publishedAt)}</div>
+              <h2 className="font-semibold text-stone-900 leading-snug group-hover:text-emerald-800">{p.title}</h2>
+              {p.excerpt && <p className="text-sm text-stone-600 line-clamp-3">{p.excerpt}</p>}
+              <span className="mt-auto pt-2 text-sm font-semibold text-emerald-800 inline-flex items-center gap-1">
                 {t('blog.readMore')} <ArrowRight className="w-3.5 h-3.5" />
               </span>
             </div>
@@ -160,7 +159,7 @@ function PostList({ navigate }) {
             type="button"
             onClick={() => load(posts.length, langFilter)}
             disabled={loading}
-            className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold disabled:opacity-50"
+            className="px-5 py-2.5 rounded-md border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-sm font-semibold disabled:opacity-50"
           >
             {loading ? t('blog.loading') : t('blog.loadMore')}
           </button>
@@ -202,7 +201,7 @@ function PostView({ slug, navigate }) {
   }, [slug, t]);
 
   const back = (
-    <a href="/blog" onClick={navigate('/blog')} className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700 hover:underline">
+    <a href="/blog" onClick={navigate('/blog')} className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800 hover:underline">
       <ArrowLeft className="w-4 h-4" /> {t('blog.allPosts')}
     </a>
   );
@@ -221,23 +220,23 @@ function PostView({ slug, navigate }) {
     <article className="max-w-3xl mx-auto space-y-6">
       {back}
       <header className="space-y-3">
-        <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight leading-tight">{post.title}</h1>
-        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
+        <h1 className="font-serif text-3xl sm:text-4xl text-stone-900 leading-tight">{post.title}</h1>
+        <div className="flex flex-wrap items-center gap-4 text-xs text-stone-500">
           {post.publishedAt && <span className="inline-flex items-center gap-1"><Calendar className="w-3.5 h-3.5" />{formatDate(post.publishedAt)}</span>}
           {post.authorName && <span className="inline-flex items-center gap-1"><User className="w-3.5 h-3.5" />{post.authorName}</span>}
         </div>
-        {post.excerpt && <p className="text-lg text-slate-600 leading-relaxed">{post.excerpt}</p>}
+        {post.excerpt && <p className="text-lg text-stone-600 leading-relaxed">{post.excerpt}</p>}
       </header>
-      {post.coverImage && <img src={post.coverImage} alt="" className="w-full rounded-2xl border border-slate-200" />}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8">
+      {post.coverImage && <img src={post.coverImage} alt="" className="w-full rounded-md border border-stone-200" />}
+      <div className="bg-white rounded-md border border-stone-200 p-5 sm:p-8">
         <Markdown source={post.body} />
       </div>
-      <div className="rounded-2xl bg-slate-900 text-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="rounded-md border-2 border-emerald-800 bg-white p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="font-black text-lg">{t('blog.ctaTitle')}</div>
-          <div className="text-sm text-slate-300">{t('blog.ctaText')}</div>
+          <div className="font-semibold text-lg text-stone-900">{t('blog.ctaTitle')}</div>
+          <div className="text-sm text-stone-600">{t('blog.ctaText')}</div>
         </div>
-        <a href="/" className="shrink-0 inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-black">
+        <a href="/" className="shrink-0 inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-md bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-semibold">
           {t('blog.tryFree')} <ArrowRight className="w-4 h-4" />
         </a>
       </div>

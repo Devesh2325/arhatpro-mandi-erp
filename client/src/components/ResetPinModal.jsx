@@ -60,8 +60,8 @@ export default function ResetPinModal({ target, onReset, onClose, onDone }) {
     <Modal onClose={onClose} zIndex={60} className="max-w-md rounded-2xl p-6" ariaLabel={t('pinReset.title')}>
       <div className="space-y-4 text-xs">
         <div>
-          <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
-            <KeyRound className="w-5 h-5 text-indigo-600" /> {t('pinReset.title')}
+          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <KeyRound className="w-5 h-5 text-blue-600" /> {t('pinReset.title')}
           </h2>
           <p className="text-slate-600 mt-1">
             <b>{target.name}</b>
@@ -79,7 +79,7 @@ export default function ResetPinModal({ target, onReset, onClose, onDone }) {
             <div>
               <div className="font-bold text-slate-600 mb-1">{t('pinReset.newPinLabel')}</div>
               <div className="flex items-center gap-2">
-                <span className="flex-1 px-3 py-2.5 rounded-xl bg-slate-900 text-white font-mono text-xl font-black tracking-[0.3em] text-center">{result.pin}</span>
+                <span className="flex-1 px-3 py-2.5 rounded-xl bg-slate-900 text-white font-mono text-xl font-bold tracking-[0.3em] text-center">{result.pin}</span>
                 <button type="button" onClick={copyPin} className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700" title={t('pinReset.copy')}>
                   {copied ? <CheckCircle className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
                 </button>
@@ -139,7 +139,7 @@ export default function ResetPinModal({ target, onReset, onClose, onDone }) {
               <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">
                 {t('common.cancel')}
               </button>
-              <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl text-sm font-black bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50">
+              <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50">
                 {saving ? t('pinReset.saving') : t('pinReset.confirm')}
               </button>
             </div>
