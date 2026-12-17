@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useLanguage, SUPPORTED_LANGUAGES } from '../context/LanguageContext';
-import { BUSINESS_PRESETS } from '../context/TenantContext';
 import AuthModal from './AuthModal';
 import { api } from '../api';
 import { sanitizeText, isValidPhone } from '../utils/sanitize';
@@ -23,7 +22,10 @@ import {
   Zap,
   ChevronRight,
   Menu,
-  X
+  X,
+  Tag,
+  Wallet,
+  Sprout
 } from 'lucide-react';
 
 // Sample figures for the product preview card. Amounts are calculated, so they always add up.
@@ -41,6 +43,21 @@ const SAMPLE_COMMISSION = Math.round(SAMPLE_GROSS * SAMPLE_COMMISSION_PCT / 100)
 const SAMPLE_MARGIN = SAMPLE_GROSS - SAMPLE_AWAK_COST;
 const SAMPLE_MARGIN_PCT = (SAMPLE_MARGIN / SAMPLE_GROSS * 100).toFixed(1);
 
+// "How it works": one day in the mandi, in the order the app is used
+const HOW_STEPS = [
+  { id: 'Entry', icon: Truck, tone: 'emerald' },
+  { id: 'Sale', icon: Tag, tone: 'amber' },
+  { id: 'Patti', icon: Sprout, tone: 'teal' },
+  { id: 'Money', icon: Wallet, tone: 'indigo' }
+];
+const HOW_TONES = {
+  emerald: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400',
+  amber: 'bg-amber-500/10 border-amber-500/30 text-amber-400',
+  teal: 'bg-teal-500/10 border-teal-500/30 text-teal-400',
+  indigo: 'bg-indigo-500/10 border-indigo-500/30 text-indigo-400'
+};
+const MADE_FOR = ['madeForFruitVeg', 'madeForBanana', 'madeForPotatoOnion', 'madeForGrain', 'madeForColdStore', 'madeForTraders'];
+
 export default function LandingPage() {
   const { language, setLanguage, t } = useLanguage();
   // Sections, text, contact details and prices the super admin set (re-renders when they load)
@@ -49,7 +66,7 @@ export default function LandingPage() {
   // the "latest posts" block on this page only once a post is live.
   const showBlog = isSectionOn('blog');
   const navLinks = [
-    ['solutions', 'landing.mandiModels', '#solutions'],
+    ['solutions', 'landing.howNav', '#how'],
     ['features', 'landing.features', '#features'],
     ['pricing', 'landing.pricing', '#pricing'],
     ['blog', 'landing.blog', '/blog'],
@@ -306,22 +323,17 @@ export default function LandingPage() {
 
             {/* Trust Metrics Grid */}
             <div className="pt-10 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-3xl mx-auto text-left">
-              <div className="p-3.5 rounded-2xl bg-slate-800/50 border border-slate-700/60 backdrop-blur-xs">
-                <div className="text-2xl font-black text-emerald-400">{BUSINESS_PRESETS.length}</div>
-                <div className="text-xs text-slate-400 font-medium mt-0.5">{t('landing.statBusinessModels')}</div>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-slate-800/50 border border-slate-700/60 backdrop-blur-xs">
-                <div className="text-2xl font-black text-amber-400">{SUPPORTED_LANGUAGES.length}</div>
-                <div className="text-xs text-slate-400 font-medium mt-0.5">{t('landing.statLanguages')}</div>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-slate-800/50 border border-slate-700/60 backdrop-blur-xs">
-                <div className="text-2xl font-black text-teal-400">{t('landing.statCloudAccessValue')}</div>
-                <div className="text-xs text-slate-400 font-medium mt-0.5">{t('landing.statCloudAccess')}</div>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-slate-800/50 border border-slate-700/60 backdrop-blur-xs">
-                <div className="text-2xl font-black text-indigo-400">{t('landing.n1Click')}</div>
-                <div className="text-xs text-slate-400 font-medium mt-0.5">{t('landing.whatsappBillsJForm')}</div>
-              </div>
+              {[
+                ['1', 'landing.statOneScreen', 'text-emerald-400'],
+                [String(SUPPORTED_LANGUAGES.length), 'landing.statLanguages', 'text-amber-400'],
+                [t('landing.statCloudAccessValue'), 'landing.statCloudAccess', 'text-teal-400'],
+                [String(TRIAL_DAYS), 'landing.statTrialDays', 'text-indigo-400']
+              ].map(([value, label, tone]) => (
+                <div key={label} className="p-3.5 rounded-2xl bg-slate-800/50 border border-slate-700/60 backdrop-blur-xs">
+                  <div className={`text-2xl font-black ${tone}`}>{value}</div>
+                  <div className="text-xs text-slate-400 font-medium mt-0.5">{t(label)}</div>
+                </div>
+              ))}
             </div>
 
           </div>
@@ -454,225 +466,70 @@ export default function LandingPage() {
 
 
       {/* ──────────────────────────────────────────────────────────────────────────
-          3. TAILORED MANDI SOLUTIONS (THE 5 CORE MODELS)
+          3. HOW IT WORKS: ONE DAY IN THE MANDI
       ────────────────────────────────────────────────────────────────────────── */}
       {isSectionOn('solutions') && (
-      <section id="solutions" className="py-20 bg-slate-950 border-t border-slate-800 relative">
+      <section id="how" className="py-20 bg-slate-950 border-t border-slate-800 relative">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
+
+          <div className="text-center max-w-3xl mx-auto space-y-4 mb-14">
             <span className="text-xs font-black uppercase tracking-wider text-emerald-400 bg-emerald-950/60 px-3 py-1 rounded-full border border-emerald-800/60">
-              {t('landing.personalizedWorkspaces')}
+              {t('landing.howBadge')}
             </span>
             <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-              {t('landing.tailoredPlatformEveryBusinessMandi')}
+              {t('landing.howTitle')}
             </h2>
             <p className="text-sm text-slate-400">
-              {t('landing.youOnlySeeScreensFields')}
+              {t('landing.howSubtitle')}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            
-            {/* Card 1: Banana Store */}
-            <div className="bg-slate-900 rounded-3xl p-6 border border-amber-500/20 hover:border-amber-500/40 transition-all hover:shadow-xl hover:shadow-amber-950/20 flex flex-col justify-between space-y-5 group">
-              <div>
-                <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-3xl mb-4 group-hover:scale-110 transition-transform">
-                  🍌
-                </div>
-                <div className="flex items-center gap-2 mb-1">
-                  <h3 className="text-lg font-black text-white">{t('landing.bananaStoreRipening')}</h3>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 font-bold">{t('landing.chambers')}</span>
-                </div>
-                <p className="text-xs text-slate-400 leading-relaxed mb-4">
-                  {t('landing.bananaRipeningChambersDailyCrate')}
-                </p>
+          <ol className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            {HOW_STEPS.map((step, i) => {
+              const Icon = step.icon;
+              return (
+                <li key={step.id} className="bg-slate-900 rounded-3xl p-6 border border-slate-800 flex flex-col gap-4">
+                  <div className="flex items-center justify-between">
+                    <span className={`w-11 h-11 rounded-2xl border flex items-center justify-center ${HOW_TONES[step.tone]}`}>
+                      <Icon className="w-5 h-5" />
+                    </span>
+                    <span className="text-4xl font-black text-slate-800 font-mono" aria-hidden="true">{i + 1}</span>
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-black text-white">{t(`landing.howStep${step.id}Title`)}</h3>
+                    <p className="text-xs text-slate-400 leading-relaxed mt-1">{t(`landing.howStep${step.id}Text`)}</p>
+                  </div>
+                  <ul className="space-y-2 text-xs text-slate-300 mt-auto">
+                    {[1, 2, 3].map(n => (
+                      <li key={n} className="flex items-start gap-2">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                        <span>{t(`landing.howStep${step.id}Point${n}`)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              );
+            })}
+          </ol>
 
-                <div className="space-y-2 text-xs text-slate-300">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>{t('landing.plasticCrateOutCirculation')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>{t('landing.ripeningChamberLotAllocation')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>{t('landing.driverFreightAdvanceLedger')}</span>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                onClick={() => openAuth('signup', 'banana_store')}
-                className="w-full py-2.5 px-4 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-xl font-bold text-xs flex items-center justify-between cursor-pointer transition-colors"
-              >
-                <span>{t('landing.startBananaStore')}</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
+          <div className="mt-12 text-center space-y-4">
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-500">{t('landing.madeForTitle')}</div>
+            <div className="flex flex-wrap justify-center gap-2">
+              {MADE_FOR.map(key => (
+                <span key={key} className="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs font-bold text-slate-300">
+                  {t(`landing.${key}`)}
+                </span>
+              ))}
             </div>
-
-            {/* Card 2: Cold Storage */}
-            <div className="bg-slate-900 rounded-3xl p-6 border border-blue-500/20 hover:border-blue-500/40 transition-all hover:shadow-xl hover:shadow-blue-950/20 flex flex-col justify-between space-y-5 group">
-              <div>
-                <div className="w-12 h-12 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-3xl mb-4 group-hover:scale-110 transition-transform">
-                  ❄️
-                </div>
-                <div className="flex items-center gap-2 mb-1">
-                  <h3 className="text-lg font-black text-white">{t('landing.coldStorageWarehousing')}</h3>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-blue-400/20 text-blue-300 font-bold">{t('landing.coldStore')}</span>
-                </div>
-                <p className="text-xs text-slate-400 leading-relaxed mb-4">
-                  {t('landing.potatoAppleSackArrivalsCold')}
-                </p>
-
-                <div className="space-y-2 text-xs text-slate-300">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                    <span>{t('landing.inwardSack50kgBagConsignments')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                    <span>{t('landing.chamberLotAllocationStorageRent')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                    <span>{t('landing.gatePassDeliveryPurchaPrint')}</span>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                onClick={() => openAuth('signup', 'cold_storage')}
-                className="w-full py-2.5 px-4 bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/30 rounded-xl font-bold text-xs flex items-center justify-between cursor-pointer transition-colors"
-              >
-                <span>{t('landing.startColdStorage')}</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Card 3: Grain Mandi */}
-            <div className="bg-slate-900 rounded-3xl p-6 border border-emerald-500/20 hover:border-emerald-500/40 transition-all hover:shadow-xl hover:shadow-emerald-950/20 flex flex-col justify-between space-y-5 group">
-              <div>
-                <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-3xl mb-4 group-hover:scale-110 transition-transform">
-                  🌾
-                </div>
-                <div className="flex items-center gap-2 mb-1">
-                  <h3 className="text-lg font-black text-white">{t('landing.grainAnajMandiCommission')}</h3>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-400/20 text-emerald-300 font-bold">{t('landing.grainMandi')}</span>
-                </div>
-                <p className="text-xs text-slate-400 leading-relaxed mb-4">
-                  {t('landing.wheatPaddyMustardPulsesAuctions')}
-                </p>
-
-                <div className="space-y-2 text-xs text-slate-300">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>{t('landing.quintalWeighbridgeCalculations')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>{t('landing.cleanScreenNoCratesChambers')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>{t('landing.jFormFarmerPassbookBrokerage')}</span>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                onClick={() => openAuth('signup', 'grain_mandi')}
-                className="w-full py-2.5 px-4 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-xl font-bold text-xs flex items-center justify-between cursor-pointer transition-colors"
-              >
-                <span>{t('landing.startGrainMandi')}</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Card 4: Fruit & Veg APMC Mandi */}
-            <div className="bg-slate-900 rounded-3xl p-6 border border-rose-500/20 hover:border-rose-500/40 transition-all hover:shadow-xl hover:shadow-rose-950/20 flex flex-col justify-between space-y-5 group">
-              <div>
-                <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-3xl mb-4 group-hover:scale-110 transition-transform">
-                  🍎
-                </div>
-                <div className="flex items-center gap-2 mb-1">
-                  <h3 className="text-lg font-black text-white">{t('landing.fruitVegetableApmcYard')}</h3>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-rose-400/20 text-rose-300 font-bold">{t('landing.fruitVeg')}</span>
-                </div>
-                <p className="text-xs text-slate-400 leading-relaxed mb-4">
-                  {t('landing.builtHighVolumeYardsLike')}
-                </p>
-
-                <div className="space-y-2 text-xs text-slate-300">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                    <span>{t('landing.superfastMultiBuyerSpotAuctions')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                    <span>{t('landing.marketFeesPalledariRdfStatutory')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                    <span>{t('landing.instantTeepWhatsappSlipShare')}</span>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                onClick={() => openAuth('signup', 'fruit_vegetable')}
-                className="w-full py-2.5 px-4 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded-xl font-bold text-xs flex items-center justify-between cursor-pointer transition-colors"
-              >
-                <span>{t('landing.startFruitVegAgency')}</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Card 5: General Wholesale */}
-            <div className="bg-slate-900 rounded-3xl p-6 border border-purple-500/20 hover:border-purple-500/40 transition-all hover:shadow-xl hover:shadow-purple-950/20 flex flex-col justify-between space-y-5 group md:col-span-2 lg:col-span-2">
-              <div>
-                <div className="w-12 h-12 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-3xl mb-4 group-hover:scale-110 transition-transform">
-                  📦
-                </div>
-                <div className="flex items-center gap-2 mb-1">
-                  <h3 className="text-lg font-black text-white">{t('landing.generalWholesaleTrading')}</h3>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-purple-400/20 text-purple-300 font-bold">{t('landing.wholesale')}</span>
-                </div>
-                <p className="text-xs text-slate-400 leading-relaxed mb-4">
-                  {t('landing.simpleWholesaleBuyingSellingMinimal')}
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                    <span>{t('landing.cleanMinimalistInterface')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                    <span>{t('landing.customerUdhaarLedgerAging')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                    <span>{t('landing.openingCashDailyRokadRegister')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                    <span>{t('landing.zeroComplexMandatorySteps')}</span>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                onClick={() => openAuth('signup', 'general_wholesale')}
-                className="w-full py-2.5 px-4 bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 rounded-xl font-bold text-xs flex items-center justify-between cursor-pointer transition-colors"
-              >
-                <span>{t('landing.startWholesaleTrading')}</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-
+            <p className="text-xs text-slate-500 max-w-xl mx-auto">{t('landing.madeForNote')}</p>
+            <button
+              type="button"
+              onClick={() => openAuth('signup')}
+              className="mt-2 px-6 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-2xl font-black text-sm cursor-pointer inline-flex items-center gap-2"
+            >
+              {t('landing.howCta')}
+              <ArrowRight className="w-4 h-4" />
+            </button>
           </div>
 
         </div>
@@ -1143,13 +1000,11 @@ export default function LandingPage() {
 
             {isSectionOn('solutions') && (
               <div>
-                <h4 className="font-bold text-white mb-3 text-xs uppercase tracking-wider">{t('landing.mandiModels')}</h4>
+                <h4 className="font-bold text-white mb-3 text-xs uppercase tracking-wider">{t('landing.howNav')}</h4>
                 <ul className="space-y-2 text-[11px]">
-                  <li><a href="#solutions" className="hover:text-white">{t('landing.bananaStoreRipeningChamber')}</a></li>
-                  <li><a href="#solutions" className="hover:text-white">{t('landing.potatoAppleColdStorage2')}</a></li>
-                  <li><a href="#solutions" className="hover:text-white">{t('landing.grainAnajMandiAgency')}</a></li>
-                  <li><a href="#solutions" className="hover:text-white">{t('landing.fruitVegetableApmcMandi')}</a></li>
-                  <li><a href="#solutions" className="hover:text-white">{t('landing.generalWholesaleTrading2')}</a></li>
+                  {HOW_STEPS.map(step => (
+                    <li key={step.id}><a href="#how" className="hover:text-white">{t(`landing.howStep${step.id}Title`)}</a></li>
+                  ))}
                 </ul>
               </div>
             )}

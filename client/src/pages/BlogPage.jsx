@@ -81,17 +81,24 @@ export default function BlogPage() {
 }
 
 function PostList({ navigate }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [posts, setPosts] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  // Posts in the reader's language; all posts when there are none in it
+  const [langFilter, setLangFilter] = useState(language);
 
-  const load = useCallback(async (offset) => {
+  const load = useCallback(async (offset, lang) => {
     setLoading(true);
     setError('');
     try {
-      const res = await api.getBlogPosts({ limit: PAGE_SIZE, offset });
+      let res = await api.getBlogPosts({ limit: PAGE_SIZE, offset, lang });
+      if (!offset && lang && !(res.total > 0)) {
+        lang = '';
+        res = await api.getBlogPosts({ limit: PAGE_SIZE, offset });
+      }
+      setLangFilter(lang);
       setPosts(prev => (offset ? [...prev, ...(res.posts || [])] : (res.posts || [])));
       setTotal(res.total || 0);
     } catch (err) {
@@ -103,8 +110,8 @@ function PostList({ navigate }) {
 
   useEffect(() => {
     document.title = `${t('blog.title')} | ${t('landing.arhatpro')}`;
-    load(0);
-  }, [load, t]);
+    load(0, language);
+  }, [load, t, language]);
 
   return (
     <div className="space-y-8">
@@ -151,7 +158,7 @@ function PostList({ navigate }) {
         <div className="text-center">
           <button
             type="button"
-            onClick={() => load(posts.length)}
+            onClick={() => load(posts.length, langFilter)}
             disabled={loading}
             className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold disabled:opacity-50"
           >

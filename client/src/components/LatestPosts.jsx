@@ -14,16 +14,18 @@ const formatDate = (iso) => {
 
 // Home page: the newest blog posts, with a link to the whole blog. Shows nothing until there is a post.
 export default function LatestPosts() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [posts, setPosts] = useState([]);
 
+  // Newest posts in the reader's language; any language when there are none in it
   useEffect(() => {
     let alive = true;
-    api.getBlogPosts({ limit: COUNT, offset: 0 })
+    api.getBlogPosts({ limit: COUNT, offset: 0, lang: language })
+      .then(res => (res.posts?.length ? res : api.getBlogPosts({ limit: COUNT, offset: 0 })))
       .then(res => { if (alive) setPosts(res.posts || []); })
       .catch(() => { /* the home page works without the blog */ });
     return () => { alive = false; };
-  }, []);
+  }, [language]);
 
   if (!posts.length) return null;
 

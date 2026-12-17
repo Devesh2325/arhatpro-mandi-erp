@@ -480,7 +480,8 @@ export const API = {
   saveSiteSetting: (key, value) => apiRequest(`/admin/site/${encodeURIComponent(key)}`, 'PUT', { value }),
   resetSiteSetting: (key) => apiRequest(`/admin/site/${encodeURIComponent(key)}`, 'DELETE'),
   // Blog: public read, super admin write. A post: { title, slug, excerpt, postBody, coverImage, language, status, seoTitle, seoDescription }
-  getBlogPosts: ({ limit = 12, offset = 0 } = {}) => apiRequest(`/blog?limit=${limit}&offset=${offset}`),
+  getBlogPosts: ({ limit = 12, offset = 0, lang = '' } = {}) =>
+    apiRequest(`/blog?limit=${limit}&offset=${offset}${lang ? `&lang=${encodeURIComponent(lang)}` : ''}`),
   getBlogPost: (slug) => apiRequest(`/blog/${encodeURIComponent(slug)}`),
   getAdminPosts: () => apiRequest('/admin/blog'),
   getAdminPost: (id) => apiRequest(`/admin/blog/${encodeURIComponent(id)}`),

@@ -87,6 +87,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
                 type="button"
                 onClick={() => {
                   sessionStorage.setItem('settings_active_subtab', 'PLANS');
+                  window.dispatchEvent(new CustomEvent('settings:subtab', { detail: 'PLANS' }));
                   setActiveTab('settings');
                 }}
                 className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wide border cursor-pointer hover:shadow-xs hover:scale-105 transition-all flex items-center gap-1 ${planStyles[subPlan] || 'bg-slate-100 text-slate-700'}`}

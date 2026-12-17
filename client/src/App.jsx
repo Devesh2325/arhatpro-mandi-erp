@@ -15,6 +15,8 @@ import ReportsHub from './pages/ReportsHub';
 import Settings from './pages/Settings';
 import SuperAdmin from './pages/SuperAdmin';
 import FirstSetupModal from './components/FirstSetup';
+import ColorModeToggle from './components/ColorModeToggle';
+import { setColorModeEnabled } from './utils/colorMode';
 import LandingPage from './pages/LandingPage';
 import BlogPage, { isBlogPath } from './pages/BlogPage';
 import ChangePinModal from './components/ChangePinModal';
@@ -49,7 +51,7 @@ const PLAN_STYLES = {
 
 function MandiApp() {
   const { user, isAuthenticated, loading, logout, isImpersonating, sessionError, retrySession } = useAuth();
-  const { currentTenant, activeTenant, workspaceConfig } = useTenant();
+  const { currentTenant, activeTenant } = useTenant();
   const { language, setLanguage, t } = useLanguage();
   const tenant = currentTenant || activeTenant;
 
@@ -57,15 +59,15 @@ function MandiApp() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [changePinOpen, setChangePinOpen] = useState(false);
 
+  // The app always opens on "Today", which has the New Entry button on top
   useEffect(() => {
-    if (isImpersonating) {
-      setActiveTab('dashboard');
-    } else if (workspaceConfig?.primaryFlow) {
-      setActiveTab(workspaceConfig.primaryFlow);
-    } else {
-      setActiveTab('dashboard');
-    }
-  }, [user, isImpersonating, workspaceConfig?.primaryFlow]);
+    setActiveTab('dashboard');
+  }, [user, isImpersonating]);
+
+  // Light / dark mode is for the signed-in app; the website, blog and sign-in pages keep their own look
+  useEffect(() => {
+    setColorModeEnabled(isAuthenticated && !(isBlogPath() && !isAdminPath()));
+  });
 
   // Global F1-F9 keyboard navigation (when focus is outside form inputs)
   useEffect(() => {
@@ -286,6 +288,9 @@ function MandiApp() {
                   ))}
                 </select>
               </div>
+
+              {/* Light / dark mode (this device) */}
+              <ColorModeToggle />
 
               {/* Buy Plan / Upgrade Button — shows current plan, click to upgrade */}
               {user?.role !== 'super_admin' && (

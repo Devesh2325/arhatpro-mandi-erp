@@ -3,6 +3,7 @@ import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useTenant } from '../context/TenantContext';
 import { useLanguage, SUPPORTED_LANGUAGES } from '../context/LanguageContext';
+import ColorModeToggle from '../components/ColorModeToggle';
 import SuperAdminUsers from '../components/SuperAdminUsers';
 import SuperAdminEnquiries, { formatDateTime } from '../components/SuperAdminEnquiries';
 import {
@@ -234,6 +235,7 @@ export default function SuperAdmin({ onChangePin }) {
                 ))}
               </select>
             </div>
+            <ColorModeToggle />
             <button
               type="button"
               onClick={loadAll}
