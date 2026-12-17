@@ -21,8 +21,8 @@ const DEFAULT_LANGUAGE = 'en';
 const STORAGE_KEY = 'mandi_lang';
 
 export const SUPPORTED_LANGUAGES = [
-  { code: 'en', nativeName: 'English', flag: '🇬🇧' },
-  { code: 'hi', nativeName: 'हिन्दी', flag: '🇮🇳' }
+  { code: 'en', nativeName: 'English' },
+  { code: 'hi', nativeName: 'हिन्दी' }
 ];
 
 const LanguageContext = createContext(null);

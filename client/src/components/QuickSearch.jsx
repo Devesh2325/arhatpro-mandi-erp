@@ -139,7 +139,7 @@ export default function QuickSearch({ open, onClose, setActiveTab }) {
             const first = i === 0 || results[i - 1].kind !== r.kind;
             return (
               <React.Fragment key={r.key}>
-                {first && <div className="px-4 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">{groupTitle[r.kind]}</div>}
+                {first && <div className="px-4 pt-2 pb-1 text-[10px] font-bold text-slate-400">{groupTitle[r.kind]}</div>}
                 <button
                   type="button"
                   data-result-index={i}

@@ -25,7 +25,6 @@ function PageLoading() {
     </div>
   );
 }
-import FirstSetupModal from './components/FirstSetup';
 import ColorModeToggle from './components/ColorModeToggle';
 import { setColorModeEnabled } from './utils/colorMode';
 import LandingPage from './pages/LandingPage';
@@ -33,7 +32,7 @@ import BlogPage, { isBlogPath } from './pages/BlogPage';
 import ChangePinModal from './components/ChangePinModal';
 import QuickSearch from './components/QuickSearch';
 import PlanBanner from './components/PlanBanner';
-import { Menu, Sparkles, Languages, Crown, Zap, LogOut, KeyRound, Search } from 'lucide-react';
+import { Menu, Layers, Languages, Crown, PenLine, LogOut, KeyRound, Search } from 'lucide-react';
 
 // The separate admin sign-in page is shown only on:
 //   - an admin.* domain (e.g. admin.arhatpro.in), at any path
@@ -130,7 +129,7 @@ function MandiApp() {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-white">
         <div className="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-4" />
-        <div className="text-base font-bold tracking-wider uppercase">{t('app.loadingArhatproMandiErp')}</div>
+        <div className="text-base font-bold">{t('app.loadingArhatproMandiErp')}</div>
         <div className="text-xs text-emerald-400 mt-1">{t('app.connectingRelationalSqlDatabaseExpress')}</div>
       </div>
     );
@@ -141,13 +140,13 @@ function MandiApp() {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4 text-white">
         <div className="max-w-sm w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-4">
-          <div className="text-base font-black">{t('app.sessionCheckFailed')}</div>
+          <div className="text-base font-bold">{t('app.sessionCheckFailed')}</div>
           <p className="text-sm text-slate-400">{t('app.sessionCheckHelp')}</p>
           <div className="flex gap-2 justify-center">
             <button
               type="button"
               onClick={retrySession}
-              className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-black cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold cursor-pointer"
             >
               {t('app.tryAgain')}
             </button>
@@ -193,10 +192,6 @@ function MandiApp() {
       </>
     );
   }
-
-  // A new agency's owner has not answered the first-time questions yet (the PIN comes first)
-  const needsSetup = !!tenant && Number(tenant.onboarding_completed) === 0
-    && user?.role === 'shop_admin' && !isImpersonating && !mustChangePin;
 
   // The plan the agency is on now (Free once a trial or a paid plan's grace days are over)
   const currentPlan = tenant?.plan_state?.effectivePlan || tenant?.plan || 'Free';
@@ -280,34 +275,13 @@ function MandiApp() {
                 <Menu className="w-5 h-5" />
               </button>
 
-              {/* Desktop: the open screen's name (the sidebar shows the firm) */}
+              {/* The open screen's name, on every size (the sidebar / menu drawer shows the firm) */}
               {pageTitleKey && (
-                <h1 data-page-title className="hidden md:block text-base font-bold text-slate-900 truncate">
+                <h1 data-page-title className="text-base font-semibold text-slate-900 truncate">
                   {t(pageTitleKey)}
-                  {isImpersonating && <span className="ml-2 text-xs text-amber-600 font-bold">{t('app.auditMode')}</span>}
+                  {isImpersonating && <span className="ml-2 text-xs text-amber-600 font-medium">{t('app.auditMode')}</span>}
                 </h1>
               )}
-
-              {/* Tablet: firm logo + name + mandi details (the sidebar is a hidden drawer there; phones
-                  have no room next to the buttons, and the drawer and Today screen show the firm) */}
-              <div className="hidden sm:flex md:hidden items-center gap-2 min-w-0">
-                <div
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-base font-black shadow-xs shrink-0 border border-slate-200"
-                  style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#fff' }}
-                >
-                  {tenant?.logo_icon || '🍎'}
-                </div>
-                <div className="min-w-0">
-                  <div className="font-black text-slate-900 text-sm leading-tight truncate max-w-[140px] sm:max-w-xs">
-                    {tenant?.firm_name || t('app.arhatproMandi')}
-                  </div>
-                  <div className="text-[10px] text-slate-400 truncate hidden sm:block">
-                    {tenant?.shop_no && <span>{tenant.shop_no} • </span>}
-                    {tenant?.mandi_name}
-                    {isImpersonating && <span className="ml-1 text-amber-500 font-bold">{t('app.auditMode')}</span>}
-                  </div>
-                </div>
-              </div>
             </div>
 
             {/* RIGHT: Actions */}
@@ -339,7 +313,7 @@ function MandiApp() {
                 >
                   {SUPPORTED_LANGUAGES.map(lang => (
                     <option key={lang.code} value={lang.code} className="text-slate-900 bg-white">
-                      {lang.flag} {lang.nativeName}
+                      {lang.nativeName}
                     </option>
                   ))}
                 </select>
@@ -352,7 +326,7 @@ function MandiApp() {
               {user?.role !== 'super_admin' && (
                 <button
                   onClick={openPlans}
-                  className={`md:hidden flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-black transition-all hover:shadow-sm cursor-pointer ${
+                  className={`md:hidden flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-all hover:shadow-sm cursor-pointer ${
                     (PLAN_STYLES[currentPlan] || PLAN_STYLES.Free).badge
                   }`}
                   title={t('app.upgradeBuyPlan')}
@@ -372,7 +346,7 @@ function MandiApp() {
                 className="flex items-center gap-1 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
                 title={t('menu.newEntryF2')}
               >
-                <Zap className="w-3.5 h-3.5 shrink-0" />
+                <PenLine className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden sm:inline">{t('menu.newEntry')}</span>
               </button>
 
@@ -417,9 +391,6 @@ function MandiApp() {
         </div>
 
       </div>
-
-      {/* New agency (short sign-up): its owner answers what they handle, once */}
-      {needsSetup && <FirstSetupModal tenant={tenant} />}
 
       {/* Ctrl+K: find a buyer, farmer, lot or screen */}
       <QuickSearch open={searchOpen} onClose={() => setSearchOpen(false)} setActiveTab={setActiveTab} />

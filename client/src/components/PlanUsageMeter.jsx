@@ -17,7 +17,7 @@ function Meter({ icon: Icon, label, used, limit, t }) {
         <span className="font-bold text-slate-700 flex items-center gap-1.5">
           <Icon className="w-4 h-4 text-slate-500" /> {label}
         </span>
-        <span className="font-mono font-black text-slate-900">
+        <span className="font-mono font-bold text-slate-900">
           {unlimited ? t('planUsage.usedUnlimited', { used }) : t('planUsage.usedOf', { used, limit })}
         </span>
       </div>
@@ -41,8 +41,8 @@ export default function PlanUsageMeter({ usage }) {
   const plan = t(`plans.${String(usage.effectivePlan || 'free').toLowerCase()}`);
 
   return (
-    <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 text-xs space-y-4">
-      <h3 className="font-black text-slate-900 text-sm">{t('planUsage.title', { plan })}</h3>
+    <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 text-xs space-y-4">
+      <h3 className="font-bold text-slate-900 text-sm">{t('planUsage.title', { plan })}</h3>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
         <Meter icon={Truck} label={t('planUsage.gaadiThisMonth')} used={usage.usage.consignmentsThisMonth} limit={usage.limits.consignmentsPerMonth} t={t} />
         <Meter icon={Users} label={t('planUsage.userLogins')} used={usage.usage.users} limit={usage.limits.users} t={t} />

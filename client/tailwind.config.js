@@ -108,6 +108,11 @@ export default {
     borderColor: { ...palette('border'), DEFAULT: `rgb(var(${varName('border', 'gray-200')}) / <alpha-value>)` },
     divideColor: { ...palette('border'), DEFAULT: `rgb(var(${varName('border', 'gray-200')}) / <alpha-value>)` },
     extend: {
+      // "font-mono" on amounts and lot numbers uses the body font; digits still line up
+      // because the body uses tabular numbers (src/index.css)
+      fontFamily: {
+        mono: ['inherit']
+      },
       colors: {
         mandi: {
           50: '#f0fdf4',

@@ -60,7 +60,7 @@ export default function ReminderListModal({ debtors, creditDays, onClose, onOpen
       <div data-reminder-list>
         <div className="px-5 pt-5 pb-3 border-b border-slate-100 flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-black text-slate-900">{t('reminders.title')}</h2>
+            <h2 className="text-lg font-bold text-slate-900">{t('reminders.title')}</h2>
             <p className="text-xs text-slate-500 mt-1">{t('reminders.help')}</p>
           </div>
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100" aria-label={t('common.close')}>

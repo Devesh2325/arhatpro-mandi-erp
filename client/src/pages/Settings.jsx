@@ -31,7 +31,7 @@ import {
   CreditCard,
   QrCode,
   Edit,
-  Sparkles,
+  Layers,
   Receipt,
   Crown,
   Check,
@@ -47,9 +47,9 @@ import PlanUsageMeter from '../components/PlanUsageMeter';
 
 // Settings screens, grouped the way an agency thinks of them
 const SETTINGS_GROUPS = [
-  { id: 'shop', tabs: [{ id: 'PROFILE', icon: Building2 }, { id: 'WORKSPACE', icon: Sparkles }, { id: 'PRINTER', icon: Printer }] },
+  { id: 'shop', tabs: [{ id: 'PROFILE', icon: Building2 }, { id: 'WORKSPACE', icon: Layers }, { id: 'PRINTER', icon: Printer }] },
   { id: 'rates', tabs: [{ id: 'STATUTORY', icon: Scale }, { id: 'EXPENSES', icon: Receipt }] },
-  { id: 'masters', tabs: [{ id: 'PARTIES', icon: Tag }, { id: 'COMMODITIES', icon: Apple }, { id: 'VARIETIES', icon: Sparkles }] },
+  { id: 'masters', tabs: [{ id: 'PARTIES', icon: Tag }, { id: 'COMMODITIES', icon: Apple }, { id: 'VARIETIES', icon: Layers }] },
   { id: 'team', tabs: [{ id: 'TEAM', icon: Users }, { id: 'PLANS', icon: Crown }, { id: 'AUDIT_LOGS', icon: History }] }
 ];
 
@@ -148,7 +148,7 @@ export default function Settings() {
     bank_name: '',
     account_no: '',
     ifsc: '',
-    logo_icon: '🍎',
+    logo_icon: '',
     logo_url: ''
   });
 
@@ -259,7 +259,7 @@ export default function Settings() {
         bank_name: tenant.bank_name || '',
         account_no: tenant.account_no || '',
         ifsc: tenant.ifsc || '',
-        logo_icon: tenant.logo_icon || '🍎',
+        logo_icon: tenant.logo_icon || '',
         logo_url: tenant.logo_url || ''
       });
 
@@ -716,6 +716,7 @@ export default function Settings() {
         t('plans.proFeature2'),
         t('plans.proFeature3'),
         t('plans.proFeature4'),
+        t('plans.proFeatureExtras'),
         t('plans.proFeature5'),
         t('plans.proFeature6'),
         t('plans.proFeature7')
@@ -1142,15 +1143,7 @@ export default function Settings() {
   return (
     <div className="space-y-6 max-w-5xl">
       {/* Page Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
-          <Building2 className="w-7 h-7 text-emerald-700" />
-          {t('settings.pageTitle')}
-        </h1>
-        <p className="text-sm text-gray-500 mt-1">
-          {t('settings.pageHelp')}
-        </p>
-      </div>
+      <p className="text-sm text-slate-500">{t('settings.pageHelp')}</p>
 
       {message && (
         <div className={`p-4 rounded-xl flex items-center gap-3 text-xs font-bold ${
@@ -1165,7 +1158,7 @@ export default function Settings() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 select-none">
         {SETTINGS_GROUPS.map(group => (
           <div key={group.id} className="bg-white rounded-2xl border border-slate-200 p-2.5 space-y-1">
-            <div className="px-2 pt-0.5 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">
+            <div className="px-2 pt-0.5 pb-1 text-[10px] font-bold text-slate-400">
               {t(`settings.group_${group.id}`)}
             </div>
             {group.tabs.map(tItem => {
@@ -1219,10 +1212,10 @@ export default function Settings() {
             <div className="flex flex-col sm:flex-row items-center gap-4">
               {/* Logo Preview */}
               <div 
-                className="w-16 h-16 rounded-2xl flex items-center justify-center font-black text-3xl shadow-sm border border-slate-300 overflow-hidden shrink-0"
+                className="w-16 h-16 rounded-xl flex items-center justify-center font-bold text-xl border border-slate-300 overflow-hidden shrink-0"
                 style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#ffffff' }}
               >
-                <FirmLogo src={sanitizeSafeUrl(profileForm.logo_url, { allowDataImage: true })} icon={profileForm.logo_icon} alt={t('settings.logo')} />
+                <FirmLogo src={sanitizeSafeUrl(profileForm.logo_url, { allowDataImage: true })} name={profileForm.firm_name} alt={t('settings.logo')} />
               </div>
 
               {/* Upload & URL Inputs */}
@@ -1248,28 +1241,7 @@ export default function Settings() {
                     />
                   </div>
                 </div>
-
-                {/* Quick Emoji Picker */}
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1 text-[11px]">{t('settings.chooseStandardMandiEmojiIcon')}</label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {['🍎', '🥭', '🍇', '🍌', '🥔', '🧅', '🌾', '🌽', '🥦', '🥑', '🏢', '📦', '⚖️', '💰', '🚚'].map(emoji => (
-                      <button
-                        key={emoji}
-                        type="button"
-                        onClick={() => setProfileForm({ ...profileForm, logo_icon: emoji })}
-                        className={`w-7 h-7 text-base rounded-lg flex items-center justify-center transition-all cursor-pointer ${
-                          profileForm.logo_icon === emoji && !profileForm.logo_url
-                            ? 'bg-slate-900 text-white ring-2 ring-slate-900/30 shadow-xs'
-                            : 'bg-white border border-slate-200 hover:bg-slate-100'
-                        }`}
-                        title={t('settings.selectIcon', { icon: emoji })}
-                      >
-                        {emoji}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <p className="text-[11px] text-slate-500">{t('settings.logoInitialsHelp')}</p>
               </div>
             </div>
           </div>
@@ -1608,8 +1580,7 @@ export default function Settings() {
                     : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                 }`}
               >
-                <div className="text-base mb-1">🧾</div>
-                <div>{t('settings.thermalPosReceipt80mm58mm')}</div>
+                                <div>{t('settings.thermalPosReceipt80mm58mm')}</div>
                 <div className="text-[10px] font-normal text-slate-500 mt-0.5">{t('settings.highSpeedRollPrinterFast')}</div>
               </button>
 
@@ -1622,8 +1593,7 @@ export default function Settings() {
                     : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                 }`}
               >
-                <div className="text-base mb-1">📄</div>
-                <div>{t('settings.standardA4A5LegalBill')}</div>
+                                <div>{t('settings.standardA4A5LegalBill')}</div>
                 <div className="text-[10px] font-normal text-slate-500 mt-0.5">{t('settings.fullPageInvoiceOfficialAccounting')}</div>
               </button>
             </div>
@@ -1722,7 +1692,7 @@ export default function Settings() {
 
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold text-[10px]">
                 <tr>
                   <th className="p-3">{t('settings.shortCode')}</th>
                   <th className="p-3">{t('settings.partyNameDetails')}</th>
@@ -1740,7 +1710,7 @@ export default function Settings() {
                 ) : (
                   filteredParties.map(p => (
                     <tr key={p.id} className="hover:bg-slate-50">
-                      <td className="p-3 font-mono font-black text-emerald-800 text-sm">{p.short_code}</td>
+                      <td className="p-3 font-mono font-bold text-emerald-800 text-sm">{p.short_code}</td>
                       <td className="p-3 font-bold text-slate-900">
                         <div className="flex items-center gap-1.5">
                           <span>{p.name}</span>
@@ -1768,18 +1738,18 @@ export default function Settings() {
                         <div className="font-mono text-xs">{p.mobile || '—'}</div>
                         {(p.bank_name || p.account_no) && (
                           <div className="text-[10px] font-mono text-slate-500 flex items-center gap-1">
-                            <span>🏦 {p.bank_name || t('settings.bank')}</span>
+                            <span>{p.bank_name || t('settings.bank')}</span>
                             {p.account_no && <span>• ...{p.account_no.slice(-4)}</span>}
                           </div>
                         )}
                         {p.upi_id && (
                           <div className="text-[10px] font-mono text-emerald-700 font-bold">
-                            ⚡ {p.upi_id}
+                            {p.upi_id}
                           </div>
                         )}
                       </td>
                       <td className="p-3 text-right">
-                        <div className="font-mono font-bold text-slate-900">₹{(p.credit_limit || 0).toLocaleString()}</div>
+                        <div className="font-mono font-bold text-slate-900">₹{(p.credit_limit || 0).toLocaleString('en-IN')}</div>
                         <div className="text-[10px] text-slate-400 font-mono">
                           {p.payment_terms_days ? t('settings.days', { payment_terms_days: p.payment_terms_days }) : t('settings.n15Days')} {t('settings.credit')}
                         </div>
@@ -1832,7 +1802,7 @@ export default function Settings() {
 
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold text-[10px]">
                 <tr>
                   <th className="p-3">{t('settings.commodityName')}</th>
                   <th className="p-3 text-center">{t('settings.category')}</th>
@@ -1854,7 +1824,7 @@ export default function Settings() {
                         {c.name_hi && <span className="block text-[10px] font-normal text-slate-500">{c.name_hi}</span>}
                       </td>
                       <td className="p-3 text-center">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
                           {c.category || t('settings.produce')}
                         </span>
                       </td>
@@ -1897,7 +1867,7 @@ export default function Settings() {
             </div>
             <button
               onClick={() => setShowAddMemberModal(true)}
-              className="px-3.5 py-1.5 bg-purple-700 hover:bg-purple-800 text-white rounded-xl font-bold shadow-xs flex items-center gap-1 cursor-pointer"
+              className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-xs flex items-center gap-1 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> {t('settings.addStaffMember')}
             </button>
@@ -1905,7 +1875,7 @@ export default function Settings() {
 
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold text-[10px]">
                 <tr>
                   <th className="p-3">{t('settings.staffName')}</th>
                   <th className="p-3">{t('settings.roleResponsibilities')}</th>
@@ -1926,7 +1896,7 @@ export default function Settings() {
                           <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9px] font-bold">{t('settings.pinResetRequested')}</span>
                         )}
                         {Number(m.must_change_pin) === 1 && (
-                          <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[9px] font-bold">{t('settings.tempPinActive')}</span>
+                          <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[9px] font-bold">{t('settings.tempPinActive')}</span>
                         )}
                       </td>
                       <td className="p-3">
@@ -1940,7 +1910,7 @@ export default function Settings() {
                         {canResetPins && m.id !== user?.id && m.role !== 'super_admin' && (
                           <button
                             onClick={() => setPinTarget(m)}
-                            className="p-1 mr-1 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 rounded"
+                            className="p-1 mr-1 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded"
                             title={t('settings.resetMemberPin')}
                             aria-label={t('settings.resetMemberPin')}
                           >
@@ -1981,7 +1951,7 @@ export default function Settings() {
           <div className="flex justify-between items-center flex-wrap gap-2">
             <div>
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-purple-600" />
+                <Layers className="w-4 h-4 text-emerald-700" />
                 {t('settings.varietiesQualityGradesMaster')}
               </h3>
               <p className="text-slate-500 text-[11px]">
@@ -1993,7 +1963,7 @@ export default function Settings() {
                 setVarietyForm({ commodityName: commodities[0]?.name_en || commodities[0]?.name || 'Produce', name: '', nameHi: '', grade: 'Grade A', defaultRate: '' });
                 setShowAddVarietyModal(true);
               }}
-              className="px-3.5 py-1.5 bg-purple-700 hover:bg-purple-800 text-white rounded-xl font-bold shadow-xs flex items-center gap-1 cursor-pointer transition-colors"
+              className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-xs flex items-center gap-1 cursor-pointer transition-colors"
             >
               <Plus className="w-3.5 h-3.5" /> {t('settings.addVariety')}
             </button>
@@ -2001,7 +1971,7 @@ export default function Settings() {
 
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold text-[10px]">
                 <tr>
                   <th className="p-3">{t('settings.varietyQualityName')}</th>
                   <th className="p-3">{t('settings.linkedCommodity')}</th>
@@ -2014,7 +1984,7 @@ export default function Settings() {
                 {varieties.length === 0 ? (
                   <tr>
                     <td colSpan="5" className="text-center py-10 text-slate-400">
-                      <Sparkles className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                      <Layers className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                       {t('settings.noProduceVarietiesRegisteredYet')}
                     </td>
                   </tr>
@@ -2031,7 +2001,7 @@ export default function Settings() {
                         </span>
                       </td>
                       <td className="p-3 text-center">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-purple-200">
                           {v.grade || t('settings.standard')}
                         </span>
                       </td>
@@ -2089,7 +2059,7 @@ export default function Settings() {
 
           {/* Filter Bar */}
           <div className="flex items-center gap-2 pt-1 border-b border-slate-100 pb-2">
-            <span className="text-slate-400 font-bold uppercase text-[10px]">{t('settings.filterTarget')}</span>
+            <span className="text-slate-400 font-bold text-[10px]">{t('settings.filterTarget')}</span>
             {[
               { id: 'ALL', label: t('settings.allExpenses') },
               { id: 'farmer', label: t('settings.farmerDeductions') },
@@ -2112,7 +2082,7 @@ export default function Settings() {
 
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold text-[10px]">
                 <tr>
                   <th className="p-3">{t('settings.expenseHead')}</th>
                   <th className="p-3 text-center">{t('settings.appliedTarget')}</th>
@@ -2196,13 +2166,13 @@ export default function Settings() {
       {activeTab === 'PLANS' && (
         <div className="space-y-6">
           {/* Active Plan Header Banner */}
-          <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white rounded-3xl p-6 shadow-xl relative overflow-hidden">
+          <div className="bg-slate-900 text-white rounded-xl p-6 relative overflow-hidden">
             <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <div>
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 mb-2">
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 mb-2">
                   <Crown className="w-3.5 h-3.5" /> {t('settings.currentActivePlan')}
                 </span>
-                <h2 className="text-2xl font-black tracking-tight flex items-center gap-2 flex-wrap">
+                <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2 flex-wrap">
                   {t(`plans.${currentPlanId.toLowerCase()}`).toUpperCase()} {t('settings.tier')}
                   <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${
                     ['grace', 'expired', 'trial_ended'].includes(planState?.state)
@@ -2241,7 +2211,7 @@ export default function Settings() {
                   }`}
                 >
                   {t('settings.annual')}
-                  <span className="bg-amber-400 text-slate-900 text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase">
+                  <span className="bg-amber-400 text-slate-900 text-[9px] font-bold px-1.5 py-0.5 rounded-full">
                     {t('settings.savePct', { pct: annualSavingPct() })}
                   </span>
                 </button>
@@ -2263,14 +2233,14 @@ export default function Settings() {
               return (
                 <div
                   key={plan.id}
-                  className={`relative rounded-3xl p-5 flex flex-col justify-between transition-all duration-200 ${
+                  className={`relative rounded-xl p-5 flex flex-col justify-between transition-all duration-200 ${
                     plan.popular
                       ? 'bg-white border-2 border-emerald-500 shadow-xl ring-2 ring-emerald-500/20'
                       : 'bg-white border border-slate-200 shadow-sm hover:shadow-md'
                   }`}
                 >
                   {plan.popular && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-emerald-600 text-white text-[10px] font-black uppercase px-3 py-0.5 rounded-full shadow-sm tracking-wider">
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-emerald-600 text-white text-[10px] font-bold px-3 py-0.5 rounded-full shadow-sm">
                       {t('settings.mostPopular2')}
                     </div>
                   )}
@@ -2278,25 +2248,25 @@ export default function Settings() {
                   <div>
                     {/* Header */}
                     <div className="flex items-center justify-between gap-1 mb-2">
-                      <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md ${
-                        plan.id === 'Pro'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : plan.id === 'Enterprise'
-                          ? 'bg-purple-100 text-purple-800'
-                          : plan.id === 'Starter'
-                          ? 'bg-blue-100 text-blue-800'
-                          : 'bg-slate-100 text-slate-700'
-                      }`}>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+ plan.id === 'Pro'
+ ? 'bg-emerald-100 text-emerald-800'
+ : plan.id === 'Enterprise'
+ ? 'bg-purple-100 text-purple-800'
+ : plan.id === 'Starter'
+ ? 'bg-blue-100 text-blue-800'
+ : 'bg-slate-100 text-slate-700'
+ }`}>
                         {plan.tag}
                       </span>
                     </div>
 
-                    <h3 className="font-black text-slate-900 text-base">{plan.name}</h3>
+                    <h3 className="font-bold text-slate-900 text-base">{plan.name}</h3>
 
                     {/* Price */}
                     <div className="mt-3 mb-4">
                       <div className="flex items-baseline gap-1">
-                        <span className="text-3xl font-black text-slate-900 tracking-tight">
+                        <span className="text-3xl font-bold text-slate-900 tracking-tight">
                           ₹{price.toLocaleString('en-IN')}
                         </span>
                         <span className="text-slate-400 text-xs font-medium">{period}</span>
@@ -2340,7 +2310,7 @@ export default function Settings() {
                           plan.popular
                             ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
                             : plan.id === 'Enterprise'
-                            ? 'bg-purple-700 hover:bg-purple-800 text-white'
+                            ? 'bg-emerald-700 hover:bg-emerald-800 text-white'
                             : 'bg-slate-900 hover:bg-slate-800 text-white'
                         }`}
                       >
@@ -2354,8 +2324,8 @@ export default function Settings() {
           </div>
 
           {/* Payment History */}
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 text-xs space-y-3">
-            <h3 className="font-black text-slate-900 text-sm flex items-center gap-2">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 text-xs space-y-3">
+            <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
               <Receipt className="w-4 h-4 text-emerald-700" /> {t('settings.paymentHistory')}
             </h3>
             {paymentHistory.length === 0 ? (
@@ -2364,12 +2334,12 @@ export default function Settings() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left">
                   <thead>
-                    <tr className="text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                      <th className="py-2 pr-3 font-black">{t('settings.phDate')}</th>
-                      <th className="py-2 pr-3 font-black">{t('settings.phPlan')}</th>
-                      <th className="py-2 pr-3 font-black text-right">{t('settings.phAmount')}</th>
-                      <th className="py-2 pr-3 font-black">{t('settings.phStatus')}</th>
-                      <th className="py-2 font-black">{t('settings.phInvoice')}</th>
+                    <tr className="text-[10px] text-slate-500 border-b border-slate-200">
+                      <th className="py-2 pr-3 font-bold">{t('settings.phDate')}</th>
+                      <th className="py-2 pr-3 font-bold">{t('settings.phPlan')}</th>
+                      <th className="py-2 pr-3 font-bold text-right">{t('settings.phAmount')}</th>
+                      <th className="py-2 pr-3 font-bold">{t('settings.phStatus')}</th>
+                      <th className="py-2 font-bold">{t('settings.phInvoice')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2380,11 +2350,11 @@ export default function Settings() {
                         </td>
                         <td className="py-2 pr-3 font-bold text-slate-800 whitespace-nowrap">
                           {p.plan} · {t(p.billingCycle === 'annual' ? 'settings.annual' : 'settings.monthly')}
-                          {p.testMode && <span className="ml-1.5 text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">{t('settings.testBadge')}</span>}
+                          {p.testMode && <span className="ml-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">{t('settings.testBadge')}</span>}
                         </td>
                         <td className="py-2 pr-3 text-right font-mono font-bold">₹{Number(p.amount).toLocaleString('en-IN')}</td>
                         <td className="py-2 pr-3">
-                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                             p.status === 'paid' ? 'bg-emerald-100 text-emerald-800' : p.status === 'failed' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'
                           }`}>
                             {t(`settings.payStatus_${['paid', 'failed'].includes(p.status) ? p.status : 'created'}`)}
@@ -2518,7 +2488,7 @@ export default function Settings() {
           {/* Audit Logs Table */}
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold text-[10px]">
                 <tr>
                   <th className="p-3">{t('settings.timestamp')}</th>
                   <th className="p-3">{t('settings.userRole')}</th>
@@ -2563,7 +2533,7 @@ export default function Settings() {
                           </td>
                           <td className="p-3">
                             <div className="font-bold text-slate-900">{log.user_name || t('settings.systemAdmin')}</div>
-                            <span className="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                               {log.user_role || t('settings.staff')}
                             </span>
                           </td>
@@ -2597,7 +2567,7 @@ export default function Settings() {
 
       {/* ================= MODAL 1: ADD PARTY ================= */}
       {showAddPartyModal && (
-        <Modal onClose={() => setShowAddPartyModal(false)} className="rounded-3xl max-w-xl p-6 space-y-4">
+        <Modal onClose={() => setShowAddPartyModal(false)} className="rounded-xl max-w-xl p-6 space-y-4">
           <div className="flex justify-between items-center border-b pb-3">
             <div>
               <h3 className="font-bold text-slate-900 text-sm">{t('settings.addNewPartyMaster')}</h3>
@@ -2641,7 +2611,7 @@ export default function Settings() {
                       placeholder={t('settings.eGAgw')}
                       value={partyForm.shortCode}
                       onChange={(e) => setPartyForm({ ...partyForm, shortCode: e.target.value.toUpperCase() })}
-                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase font-black text-emerald-800 focus:ring-2 focus:ring-emerald-600 outline-none"
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase font-bold text-emerald-800 focus:ring-2 focus:ring-emerald-600 outline-none"
                     />
                   </div>
                   <div>
@@ -2909,7 +2879,7 @@ export default function Settings() {
 
       {/* ================= MODAL 1B: EDIT PARTY ================= */}
       {showEditPartyModal && (
-        <Modal onClose={() => setShowEditPartyModal(false)} className="rounded-3xl max-w-xl p-6 space-y-4">
+        <Modal onClose={() => setShowEditPartyModal(false)} className="rounded-xl max-w-xl p-6 space-y-4">
           <div className="flex justify-between items-center border-b pb-3">
             <div>
               <h3 className="font-bold text-slate-900 text-sm">{t('settings.editPartyDetails')}</h3>
@@ -2952,7 +2922,7 @@ export default function Settings() {
                       required
                       value={editPartyForm.shortCode}
                       onChange={(e) => setEditPartyForm({ ...editPartyForm, shortCode: e.target.value.toUpperCase() })}
-                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase font-black text-blue-900 focus:ring-2 focus:ring-blue-600 outline-none"
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-mono uppercase font-bold text-blue-900 focus:ring-2 focus:ring-blue-600 outline-none"
                     />
                   </div>
                   <div>
@@ -3215,7 +3185,7 @@ export default function Settings() {
 
       {/* ================= MODAL 2: ADD COMMODITY ================= */}
       {showAddCommodityModal && (
-        <Modal onClose={() => setShowAddCommodityModal(false)} className="rounded-3xl max-w-sm p-5 space-y-4">
+        <Modal onClose={() => setShowAddCommodityModal(false)} className="rounded-xl max-w-sm p-5 space-y-4">
           <div className="flex justify-between items-center border-b pb-3">
             <h3 className="font-bold text-slate-900 text-sm">{t('settings.addCommodity')}</h3>
             <button onClick={() => setShowAddCommodityModal(false)} className="text-slate-400">✕</button>
@@ -3290,7 +3260,7 @@ export default function Settings() {
 
       {/* ================= MODAL 2B: EDIT COMMODITY CONFIGURATION ================= */}
       {showEditCommodityModal && (
-        <Modal onClose={() => setShowEditCommodityModal(false)} className="rounded-3xl max-w-md p-6 space-y-4">
+        <Modal onClose={() => setShowEditCommodityModal(false)} className="rounded-xl max-w-md p-6 space-y-4">
           <div className="flex justify-between items-center border-b pb-3">
             <div>
               <h3 className="font-bold text-slate-900 text-sm">{t('settings.editCommodityConfiguration')}</h3>
@@ -3423,7 +3393,7 @@ export default function Settings() {
 
       {/* ================= MODAL 3: ADD STAFF ================= */}
       {showAddMemberModal && (
-        <Modal onClose={() => setShowAddMemberModal(false)} className="rounded-3xl max-w-sm p-5 space-y-4">
+        <Modal onClose={() => setShowAddMemberModal(false)} className="rounded-xl max-w-sm p-5 space-y-4">
           <div className="flex justify-between items-center border-b pb-3">
             <h3 className="font-bold text-slate-900 text-sm">{t('settings.addStaffMunshi')}</h3>
             <button onClick={() => setShowAddMemberModal(false)} className="text-slate-400">✕</button>
@@ -3477,7 +3447,7 @@ export default function Settings() {
               </div>
             </div>
             <div className="flex gap-2 pt-2">
-              <button type="submit" className="flex-1 py-2.5 bg-purple-700 hover:bg-purple-800 text-white rounded-xl font-bold">
+              <button type="submit" className="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold">
                 {t('settings.confirmAddStaff')}
               </button>
               <button type="button" onClick={() => setShowAddMemberModal(false)} className="px-4 py-2.5 border rounded-xl">
@@ -3490,11 +3460,11 @@ export default function Settings() {
 
       {/* ================= MODAL: ADD VARIETY ================= */}
       {showAddVarietyModal && (
-        <Modal onClose={() => setShowAddVarietyModal(false)} className="rounded-3xl max-w-md p-6 space-y-4">
+        <Modal onClose={() => setShowAddVarietyModal(false)} className="rounded-xl max-w-md p-6 space-y-4">
           <div className="flex justify-between items-center border-b pb-3">
             <div>
               <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-purple-600" />
+                <Layers className="w-4 h-4 text-emerald-700" />
                 {t('settings.addVarietyGrade')}
               </h3>
               <p className="text-[11px] text-slate-500">{t('settings.configureQualityGradeBenchmarkRate')}</p>
@@ -3574,7 +3544,7 @@ export default function Settings() {
             </div>
 
             <div className="flex gap-2 pt-3 border-t">
-              <button type="submit" className="flex-1 py-2.5 bg-purple-700 hover:bg-purple-800 text-white rounded-xl font-bold shadow-xs cursor-pointer">
+              <button type="submit" className="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-xs cursor-pointer">
                 {t('settings.saveVariety')}
               </button>
               <button type="button" onClick={() => setShowAddVarietyModal(false)} className="px-4 py-2.5 border rounded-xl cursor-pointer">
@@ -3587,7 +3557,7 @@ export default function Settings() {
 
       {/* ================= MODAL: EDIT VARIETY ================= */}
       {showEditVarietyModal && (
-        <Modal onClose={() => setShowEditVarietyModal(false)} className="rounded-3xl max-w-md p-6 space-y-4">
+        <Modal onClose={() => setShowEditVarietyModal(false)} className="rounded-xl max-w-md p-6 space-y-4">
           <div className="flex justify-between items-center border-b pb-3">
             <div>
               <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
@@ -3681,7 +3651,7 @@ export default function Settings() {
 
       {/* ================= MODAL: ADD EXPENSE HEAD ================= */}
       {showAddExpenseModal && (
-        <Modal onClose={() => setShowAddExpenseModal(false)} className="rounded-3xl max-w-md p-6 space-y-4">
+        <Modal onClose={() => setShowAddExpenseModal(false)} className="rounded-xl max-w-md p-6 space-y-4">
           <div className="flex justify-between items-center border-b pb-3">
             <div>
               <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
@@ -3785,7 +3755,7 @@ export default function Settings() {
 
       {/* ================= MODAL: EDIT EXPENSE HEAD ================= */}
       {showEditExpenseModal && (
-        <Modal onClose={() => setShowEditExpenseModal(false)} className="rounded-3xl max-w-md p-6 space-y-4">
+        <Modal onClose={() => setShowEditExpenseModal(false)} className="rounded-xl max-w-md p-6 space-y-4">
           <div className="flex justify-between items-center border-b pb-3">
             <div>
               <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
@@ -3895,11 +3865,11 @@ export default function Settings() {
 
       {/* ================= MODAL: BUY PLAN / CHECKOUT ================= */}
       {showBuyPlanModal && selectedPlanForBuy && (
-        <Modal onClose={closeBuyPlanModal} className="rounded-3xl max-w-lg p-6 space-y-4">
+        <Modal onClose={closeBuyPlanModal} className="rounded-xl max-w-lg p-6 space-y-4">
           <div className="flex justify-between items-center border-b pb-3">
             <div>
-              <span className="text-[10px] font-black uppercase text-emerald-600 tracking-wider">{t('settings.checkoutBuyPlan')}</span>
-              <h3 className="font-black text-slate-900 text-base flex items-center gap-2">
+              <span className="text-[10px] font-bold text-emerald-600">{t('settings.checkoutBuyPlan')}</span>
+              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
                 <Crown className="w-5 h-5 text-emerald-600" />
                 {t('settings.upgrade')} {selectedPlanForBuy.name}
               </h3>
@@ -3912,7 +3882,7 @@ export default function Settings() {
             <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
               <div className="flex justify-between items-center">
                 <span className="font-bold text-slate-600">{t('settings.selectedPlanTier')}</span>
-                <span className="font-black text-slate-900 text-sm">{selectedPlanForBuy.id.toUpperCase()}</span>
+                <span className="font-bold text-slate-900 text-sm">{selectedPlanForBuy.id.toUpperCase()}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="font-bold text-slate-600">{t('settings.billingCycle')}</span>
@@ -3942,8 +3912,8 @@ export default function Settings() {
                 if (!q || q.total === 0) {
                   return (
                     <div className="flex justify-between items-center pt-2 border-t border-slate-200">
-                      <span className="font-black text-slate-900 text-sm">{t('settings.totalPayable')}</span>
-                      <span className="font-black text-emerald-700 text-lg">₹0</span>
+                      <span className="font-bold text-slate-900 text-sm">{t('settings.totalPayable')}</span>
+                      <span className="font-bold text-emerald-700 text-lg">₹0</span>
                     </div>
                   );
                 }
@@ -3958,8 +3928,8 @@ export default function Settings() {
                       <span className="font-mono font-bold">₹{q.tax.toLocaleString('en-IN')}</span>
                     </div>
                     <div className="flex justify-between items-center pt-2 border-t border-slate-200">
-                      <span className="font-black text-slate-900 text-sm">{t('settings.totalPayable')}</span>
-                      <span className="font-black text-emerald-700 text-lg">₹{q.total.toLocaleString('en-IN')}</span>
+                      <span className="font-bold text-slate-900 text-sm">{t('settings.totalPayable')}</span>
+                      <span className="font-bold text-emerald-700 text-lg">₹{q.total.toLocaleString('en-IN')}</span>
                     </div>
                   </>
                 );
@@ -3981,8 +3951,8 @@ export default function Settings() {
                   </div>
                   {paymentConfig?.testMode && (
                     <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-[11px] text-amber-900 space-y-1">
-                      <p className="font-black flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      <p className="font-bold flex items-center gap-1.5">
+                        <Layers className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                         {t('settings.razorpayTestMode')}
                       </p>
                       <p className="text-amber-800 text-[10px] leading-relaxed">{t('settings.razorpayTestHint')}</p>

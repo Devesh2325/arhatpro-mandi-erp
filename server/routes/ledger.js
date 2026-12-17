@@ -180,7 +180,7 @@ router.post('/payment', authenticate, async (req, res) => {
       ipAddress: req.ip
     });
 
-    res.json({ message: `Payment of ₹${amt} received from ${acc.party_name}!`, balanceRemaining: newOutstanding, receiptId, receiptNo });
+    res.json({ message: `Payment of ₹${amt} received from ${acc.party_name}.`, balanceRemaining: newOutstanding, receiptId, receiptNo });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to record payment.');
   }
@@ -560,7 +560,7 @@ router.post('/cashbook', authenticate, async (req, res) => {
       ipAddress: req.ip
     });
 
-    res.status(201).json({ message: `${type === 'JAMA' ? 'Receipt' : 'Payment'} of ₹${amt} logged in ${moneyMode === 'bank' ? 'Bank Book' : 'Rokad'}!`, id, voucherNo });
+    res.status(201).json({ message: `${type === 'JAMA' ? 'Receipt' : 'Payment'} of ₹${amt} logged in ${moneyMode === 'bank' ? 'Bank Book' : 'Rokad'}.`, id, voucherNo });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to log cashbook entry.');
   }
@@ -770,7 +770,7 @@ router.post('/journal', authenticate, async (req, res) => {
     });
 
     res.status(201).json({
-      message: `Journal Voucher ${vNo} saved & ledgers balanced!`,
+      message: `Journal Voucher ${vNo} saved & ledgers balanced.`,
       voucherNo: vNo,
       amount: drAmt
     });
@@ -1295,7 +1295,7 @@ router.post('/drivers/payment', authenticate, async (req, res) => {
       ipAddress: req.ip
     });
 
-    res.json({ message: `Successfully paid ₹${amt} to driver ${dName}!`, voucherNo: autoVoucherNo });
+    res.json({ message: `Paid ₹${amt} to driver ${dName}.`, voucherNo: autoVoucherNo });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to record driver payment.');
   }
@@ -1552,7 +1552,7 @@ router.post('/crates/movement', authenticate, async (req, res) => {
       ipAddress: req.ip
     });
 
-    res.status(201).json({ message: `Successfully recorded ${count} crates ${safeMovement.toLowerCase()} for ${cleanEntity}!`, txId });
+    res.status(201).json({ message: `Recorded ${count} crates ${safeMovement.toLowerCase()} for ${cleanEntity}.`, txId });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to record crate movement.');
   }

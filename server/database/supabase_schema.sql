@@ -548,3 +548,9 @@ CREATE TABLE IF NOT EXISTS tenant_followups (
   created_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_tenant_followups_tenant ON tenant_followups(tenant_id, created_at);
+
+-- ---- Extras (crates, chambers, driver freight, agent): the owner's switches, and the super admin's
+-- per-agency 'on' / 'off' over the plan (JSON { "showCrates": "on" }, see server/utils/extras.js) ----
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS workspace_config TEXT;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS onboarding_completed INTEGER DEFAULT 1;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS feature_overrides TEXT;

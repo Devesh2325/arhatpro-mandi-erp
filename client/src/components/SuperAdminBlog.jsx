@@ -14,7 +14,7 @@ const EMPTY_POST = {
   title: '', slug: '', excerpt: '', postBody: '', coverImage: '', language: 'en', status: 'draft', seoTitle: '', seoDescription: ''
 };
 const MAX_UPLOAD_BYTES = 140 * 1024; // an uploaded cover is stored in the post; bigger pictures need a link
-const inputCls = 'w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500 bg-white';
+const inputCls = 'w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-emerald-500 bg-white';
 const BLOG_PATH = '/blog/';
 const postUrl = (slug) => `${publicSiteUrl()}blog/${slug}`;
 const BACKUP_PREFIX = 'blog_editor_backup_';
@@ -131,7 +131,7 @@ export default function SuperAdminBlog() {
           <button
             type="button"
             onClick={() => { setNotice(null); setEditing({ id: null }); }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold"
           >
             <Plus className="w-4 h-4" /> {t('blogAdmin.newPost')}
           </button>
@@ -172,7 +172,7 @@ export default function SuperAdminBlog() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+              <thead className="bg-slate-50 text-[10px] text-slate-500 border-b border-slate-200">
                 <tr>
                   <th className="text-left px-4 py-3">{t('blogAdmin.colTitle')}</th>
                   <th className="text-left px-4 py-3">{t('blogAdmin.colStatus')}</th>
@@ -190,7 +190,7 @@ export default function SuperAdminBlog() {
                   return (
                     <tr key={p.id} className="hover:bg-slate-50">
                       <td className="px-4 py-3">
-                        <button type="button" onClick={() => { setNotice(null); setEditing({ id: p.id }); }} className="font-bold text-slate-900 hover:text-indigo-700 text-left">
+                        <button type="button" onClick={() => { setNotice(null); setEditing({ id: p.id }); }} className="font-bold text-slate-900 hover:text-blue-700 text-left">
                           {p.title}
                         </button>
                         <div className="text-[11px] text-slate-400 font-mono">{BLOG_PATH}{p.slug}</div>
@@ -211,7 +211,7 @@ export default function SuperAdminBlog() {
                             <ExternalLink className="w-4 h-4" />
                           </a>
                         )}
-                        <button type="button" onClick={() => { setNotice(null); setEditing({ id: p.id }); }} className="inline-flex p-2 rounded-lg text-indigo-600 hover:bg-indigo-50" title={t('blogAdmin.edit')} aria-label={t('blogAdmin.edit')}>
+                        <button type="button" onClick={() => { setNotice(null); setEditing({ id: p.id }); }} className="inline-flex p-2 rounded-lg text-blue-600 hover:bg-blue-50" title={t('blogAdmin.edit')} aria-label={t('blogAdmin.edit')}>
                           <Pencil className="w-4 h-4" />
                         </button>
                         <button type="button" onClick={() => { setNotice(null); setEditing({ copyFrom: p.id }); }} className="inline-flex p-2 rounded-lg text-slate-500 hover:bg-slate-100" title={t('blogAdmin.duplicate')} aria-label={t('blogAdmin.duplicate')}>
@@ -454,7 +454,7 @@ function PostEditor({ postId, copyFrom, onClose }) {
             maxLength={200}
             aria-label={t('blogAdmin.title')}
             placeholder={t('blogAdmin.titlePlaceholder')}
-            className="w-full px-1 py-2 text-2xl font-black text-slate-900 border-0 border-b-2 border-slate-200 focus:border-indigo-500 outline-none bg-transparent"
+            className="w-full px-1 py-2 text-2xl font-bold text-slate-900 border-0 border-b-2 border-slate-200 focus:border-emerald-500 outline-none bg-transparent"
           />
           <label className="block">
             <span className="text-xs font-bold text-slate-700">{t('blogAdmin.excerpt')}</span>
@@ -475,7 +475,7 @@ function PostEditor({ postId, copyFrom, onClose }) {
         {/* Settings */}
         <div className="space-y-4">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
-            <div className="text-xs font-black text-slate-800 uppercase tracking-wider">{t('blogAdmin.publishing')}</div>
+            <div className="text-xs font-bold text-slate-800">{t('blogAdmin.publishing')}</div>
             {state !== 'draft' && publishedAt && (
               <div className="text-xs text-slate-600">
                 {state === 'scheduled'
@@ -510,7 +510,7 @@ function PostEditor({ postId, copyFrom, onClose }) {
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
-            <div className="text-xs font-black text-slate-800 uppercase tracking-wider">{t('blogAdmin.settings')}</div>
+            <div className="text-xs font-bold text-slate-800">{t('blogAdmin.settings')}</div>
             <label className="block">
               <span className="text-xs font-bold text-slate-700">{t('blogAdmin.language')}</span>
               <select value={form.language} onChange={set('language')} className={`${inputCls} mt-1`}>
@@ -522,7 +522,7 @@ function PostEditor({ postId, copyFrom, onClose }) {
               <span className="text-xs font-bold text-slate-700">{t('blogAdmin.slug')}</span>
               <div className="flex items-center mt-1">
                 <span className="px-2 py-2 text-xs text-slate-500 bg-slate-100 border border-r-0 border-slate-300 rounded-l-lg font-mono">{BLOG_PATH}</span>
-                <input value={form.slug} onChange={set('slug')} maxLength={80} placeholder={t('blogAdmin.slugPlaceholder')} className="flex-1 min-w-0 px-3 py-2 border border-slate-300 rounded-r-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500 font-mono" />
+                <input value={form.slug} onChange={set('slug')} maxLength={80} placeholder={t('blogAdmin.slugPlaceholder')} className="flex-1 min-w-0 px-3 py-2 border border-slate-300 rounded-r-lg text-sm outline-none focus:ring-2 focus:ring-emerald-500 font-mono" />
               </div>
             </label>
             <div>
@@ -553,7 +553,7 @@ function PostEditor({ postId, copyFrom, onClose }) {
           </div>
 
           <details className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
-            <summary className="text-xs font-black text-slate-800 uppercase tracking-wider cursor-pointer">{t('blogAdmin.seo')}</summary>
+            <summary className="text-xs font-bold text-slate-800 cursor-pointer">{t('blogAdmin.seo')}</summary>
             <div className="space-y-3 mt-3">
               <label className="block">
                 <span className="text-xs font-bold text-slate-700">{t('blogAdmin.seoTitle')}</span>

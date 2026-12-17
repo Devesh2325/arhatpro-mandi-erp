@@ -146,11 +146,11 @@ function FollowupCard({ item: f, onChanged, onError }) {
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-black text-slate-900 text-base">{f.firmName}</h3>
+            <h3 className="font-bold text-slate-900 text-base">{f.firmName}</h3>
             <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${REASON_STYLES[f.reason] || REASON_STYLES.expired}`}>
               {t(`followups.reason_${f.reason}`)}
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold">{planName}</span>
+            <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold">{planName}</span>
           </div>
           <div className="text-xs text-slate-600">
             {[f.ownerName, f.phone, f.email].filter(Boolean).join(' · ')}
@@ -206,7 +206,7 @@ function FollowupCard({ item: f, onChanged, onError }) {
                   }, t('followups.extended', { days, firm: f.firmName }));
                 }
               }}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold disabled:opacity-50"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold disabled:opacity-50"
             >
               <CalendarPlus className="w-3.5 h-3.5" /> {t('followups.extendDays', { days })}
             </button>

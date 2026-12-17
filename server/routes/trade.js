@@ -9,6 +9,8 @@ const { nowTimeIST, cleanDate, todayIST, toDateStr } = require('../utils/dates')
 const { moneyModeOf, bookAccount, recordMoney, postJournalLine, reverseMoney, reverseVoucher } = require('../utils/money');
 const { readPaging, filterDate, searchTerm, sendList } = require('../utils/paging');
 const { assertConsignmentQuota, sendPlanError } = require('../utils/planAccess');
+const crypto = require('crypto');
+const { CROPS, OTHER_CROP } = require('../utils/crops');
 
 // "12 Bag @ ₹100/unit" or "12 Bag, 1180 kg net @ ₹2450/qtl" for narrations
 function saleQtyText(qty, unit, rate, amt) {
@@ -35,6 +37,29 @@ async function unitForProduce(tenantId, commodity, given) {
     if (row && String(row.default_unit || '').trim()) return String(row.default_unit).trim();
   }
   return 'Box (20kg)';
+}
+
+// The produce of a New Entry, added to the agency's list the first time it is typed.
+// A name matching saved produce (English or Hindi, any case) uses that produce; a known crop
+// ("Banana" / "केला") gets its usual starting values; any other name gets plain ones.
+// Returns the English name to save on the entry ('' when none was given).
+async function ensureProduce(tenantId, typed) {
+  const name = String(typed || '').trim().slice(0, 60);
+  if (!name) return '';
+  const lower = name.toLowerCase();
+  const saved = await queryOne(
+    `SELECT name_en FROM commodities WHERE tenant_id = ? AND (LOWER(TRIM(name_en)) = ? OR LOWER(TRIM(COALESCE(name_hi, ''))) = ?) ORDER BY active DESC LIMIT 1`,
+    [tenantId, lower, lower]
+  );
+  if (saved) return String(saved.name_en).trim();
+  const known = Object.values(CROPS).find(c => c.nameEn.toLowerCase() === lower || c.nameHi === name);
+  const crop = known || { ...OTHER_CROP, nameEn: name, nameHi: '' };
+  await run(
+    `INSERT INTO commodities (id, tenant_id, name_en, name_hi, category, default_unit, unit_weight_kg, tare_deduction_kg, standard_commission_pct, palledari_rate_per_unit, active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+    [`COMM-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, tenantId, crop.nameEn, crop.nameHi, crop.category, crop.unit, crop.weight, crop.tare, crop.commission, crop.palledari]
+  );
+  return crop.nameEn;
 }
 
 // Freight advance paid at arrival: 'cash' (Rokad) or 'bank' (UPI/bank) moves money now;
@@ -200,7 +225,7 @@ router.post('/commodities', authenticate, async (req, res) => {
       Number.isFinite(palledari) && palledari >= 0 ? palledari : 10
     ]);
 
-    res.status(201).json({ message: 'Commodity added!', id });
+    res.status(201).json({ message: 'Commodity added.', id });
   } catch (err) {
     return sendSafeError(res, err, 'Could not add commodity.');
   }
@@ -243,7 +268,7 @@ router.put('/commodities/:id', authenticate, async (req, res) => {
       tenantId
     ]);
 
-    res.json({ message: 'Commodity configuration updated successfully!', id });
+    res.json({ message: 'Commodity configuration updated.', id });
   } catch (err) {
     return sendSafeError(res, err, 'Could not update commodity.');
   }
@@ -254,7 +279,7 @@ router.delete('/commodities/:id', authenticate, requireRole('shop_admin', 'super
     const tenantId = req.user.tenantId;
     const { id } = req.params;
     await run(`DELETE FROM commodities WHERE id = ? AND tenant_id = ?`, [id, tenantId]);
-    res.json({ message: 'Commodity deleted successfully.' });
+    res.json({ message: 'Commodity deleted.' });
   } catch (err) {
     return sendSafeError(res, err, 'Could not delete commodity.');
   }
@@ -284,7 +309,7 @@ router.post('/varieties', authenticate, async (req, res) => {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `, [id, tenantId, commodityId || null, commodityName || '', cleanVar, nameHi || '', grade || 'Grade A', Number.isFinite(defRate) && defRate >= 0 ? defRate : 0]);
 
-    res.status(201).json({ message: 'Variety added successfully!', id });
+    res.status(201).json({ message: 'Variety added.', id });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to add variety.');
   }
@@ -307,7 +332,7 @@ router.put('/varieties/:id', authenticate, async (req, res) => {
       WHERE id = ? AND tenant_id = ?
     `, [commodityId || null, commodityName || null, name ? name.trim().slice(0, 120) : null, nameHi || null, grade || null, defaultRate !== undefined ? parseFloat(defaultRate) : null, id, tenantId]);
 
-    res.json({ message: 'Variety updated successfully!' });
+    res.json({ message: 'Variety updated.' });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to update variety.');
   }
@@ -316,7 +341,7 @@ router.put('/varieties/:id', authenticate, async (req, res) => {
 router.delete('/varieties/:id', authenticate, requireRole('shop_admin', 'super_admin'), async (req, res) => {
   try {
     await run(`DELETE FROM varieties WHERE id = ? AND tenant_id = ?`, [req.params.id, req.user.tenantId]);
-    res.json({ message: 'Variety removed successfully.' });
+    res.json({ message: 'Variety removed.' });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to delete variety.');
   }
@@ -346,7 +371,7 @@ router.post('/expenses', authenticate, async (req, res) => {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
     `, [id, tenantId, cleanExp, hindiName || '', target || 'farmer', type || 'per_unit', Number.isFinite(defAmt) && defAmt >= 0 ? defAmt : 0, isMandatory ? 1 : 0]);
 
-    res.status(201).json({ message: 'Expense head created!', id });
+    res.status(201).json({ message: 'Expense head created.', id });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to create expense head.');
   }
@@ -380,7 +405,7 @@ router.put('/expenses/:id', authenticate, async (req, res) => {
       tenantId
     ]);
 
-    res.json({ message: 'Expense head updated!' });
+    res.json({ message: 'Expense head updated.' });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to update expense head.');
   }
@@ -489,7 +514,7 @@ router.post('/parties', authenticate, async (req, res) => {
       ipAddress: req.ip
     });
 
-    res.status(201).json({ message: 'Party registered successfully!', id, shortCode: cleanCode });
+    res.status(201).json({ message: 'Party registered.', id, shortCode: cleanCode });
   } catch (err) {
     return sendSafeError(res, err, 'Could not create party.');
   }
@@ -587,7 +612,7 @@ router.post('/parties/import', authenticate, async (req, res) => {
       ipAddress: req.ip
     });
 
-    res.json({ message: `Successfully imported ${importedCount} parties!`, importedCount });
+    res.json({ message: `Imported ${importedCount} parties.`, importedCount });
   } catch (err) {
     return sendSafeError(res, err, 'Party import failed.');
   }
@@ -691,7 +716,7 @@ router.put('/parties/:id', authenticate, async (req, res) => {
       ipAddress: req.ip
     });
 
-    res.json({ message: 'Party details updated successfully!', id });
+    res.json({ message: 'Party details updated.', id });
   } catch (err) {
     return sendSafeError(res, err, 'Could not update party.');
   }
@@ -714,14 +739,14 @@ router.delete('/parties/:id', authenticate, requireRole('shop_admin', 'super_adm
       ipAddress: req.ip
     });
 
-    res.json({ message: 'Party deleted successfully.' });
+    res.json({ message: 'Party deleted.' });
   } catch (err) {
     return sendSafeError(res, err, 'Could not delete party.');
   }
 });
 
 // ================= 3. INWARD ARRIVALS (गाड़ी आवक) =================
-// Optional filters: fromDate, toDate, q (truck / farmer / lot / commodity), status (open | done);
+// Optional filters: fromDate, toDate, q (truck / farmer / lot / commodity / agent), status (open | done);
 // paged with ?paged=1&limit=&offset= (see utils/paging.js)
 router.get('/arrivals', authenticate, async (req, res) => {
   try {
@@ -736,8 +761,8 @@ router.get('/arrivals', authenticate, async (req, res) => {
     const q = searchTerm(req.query.q);
     if (q) {
       where += ` AND (LOWER(COALESCE(a.truck_no, '')) LIKE ? OR LOWER(COALESCE(a.farmer_name, '')) LIKE ? OR LOWER(COALESCE(a.lot_id, '')) LIKE ?
-        OR LOWER(COALESCE(a.manual_lot_no, '')) LIKE ? OR LOWER(COALESCE(a.commodity, '')) LIKE ?)`;
-      params.push(q, q, q, q, q);
+        OR LOWER(COALESCE(a.manual_lot_no, '')) LIKE ? OR LOWER(COALESCE(a.commodity, '')) LIKE ? OR LOWER(COALESCE(a.agent_name, '')) LIKE ?)`;
+      params.push(q, q, q, q, q, q);
     }
     if (req.query.status === 'open') where += ` AND COALESCE(l.remaining_quantity, 0) > 0`;
     if (req.query.status === 'done') where += ` AND COALESCE(l.remaining_quantity, 0) <= 0`;
@@ -903,7 +928,7 @@ router.post('/arrivals', authenticate, async (req, res) => {
       ipAddress: req.ip
     });
 
-    res.status(201).json({ message: 'Truck arrival logged & Sales Lot created!', id, lotId, arrivalRate: arrRate, totalArrivalAmount: totalArrAmount, manualLotNo, entryDate });
+    res.status(201).json({ message: 'Truck arrival logged & Sales Lot created.', id, lotId, arrivalRate: arrRate, totalArrivalAmount: totalArrAmount, manualLotNo, entryDate });
   } catch (err) {
     return sendSafeError(res, err, 'Could not log truck arrival.');
   }
@@ -1192,7 +1217,7 @@ router.post('/lots/:id/split', authenticate, async (req, res) => {
     });
 
     res.json({
-      message: `Sold ${qty} units to ${buyerName} at ₹${r}! Journal Voucher ${autoVoucherNo} posted.`,
+      message: `Sold ${qty} units to ${buyerName} at ₹${r}. Journal Voucher ${autoVoucherNo} posted.`,
       saleId,
       remaining: newRemaining,
       voucherNo: autoVoucherNo,
@@ -1213,7 +1238,8 @@ router.post('/quick-trade', authenticate, async (req, res) => {
     const tenantId = req.user.tenantId;
     // Monthly gaadi limit of the agency's plan
     try { await assertConsignmentQuota(req, tenantId); } catch (e) { if (sendPlanError(res, e)) return; throw e; }
-    const { truckNo, farmerName, farmerPhone, commodity, variety, totalFreight, freightAdvance, lots, splitSales, arrivalRate, manualLotNo, customExpenses } = req.body;
+    const { truckNo, farmerName, farmerPhone, variety, totalFreight, freightAdvance, lots, splitSales, arrivalRate, manualLotNo, customExpenses } = req.body;
+    let commodity = req.body.commodity;
     const agentName = (req.body.agentName || req.body.agent_name || '').trim();
     const agentPhone = (req.body.agentPhone || req.body.agent_phone || '').trim();
     const entryDate = cleanDate(req.body.entryDate || req.body.date);
@@ -1297,6 +1323,8 @@ router.post('/quick-trade', authenticate, async (req, res) => {
     const farmerCratesReturned = parseInt(req.body.farmerCratesReturned || req.body.farmer_crates_returned, 10) || 0;
     const farmerCratesBal = farmerCratesIn - farmerCratesReturned;
     const freightPaymentMode = (req.body.freightPaymentMode || req.body.freight_payment_mode || 'cash').trim();
+    // Produce typed for the first time is added to the agency's list (checks above have passed)
+    commodity = (await ensureProduce(tenantId, commodity)) || commodity;
     // Packing of this produce (crate, sack...): as sent, else the produce's own unit
     const lotUnit = await unitForProduce(tenantId, commodity, req.body.unit);
 
@@ -1441,7 +1469,7 @@ router.post('/quick-trade', authenticate, async (req, res) => {
     res.status(201).json({
       message: sellLater
         ? `Entry saved. Lot ${lotId} is in stock for sale.`
-        : `⚡ Consignment ${consignmentId} sealed & Teep finalized! Auto JV posted.`,
+        : `Entry ${consignmentId} saved with its sales. Teep and accounts are made.`,
       sellLater,
       consignmentId,
       lotId,

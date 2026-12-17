@@ -144,7 +144,7 @@ function MakePattiModal({ lot, onClose, onSaved }) {
     <Modal onClose={onClose} className="max-w-3xl rounded-2xl" ariaLabel={t('patti.makePatti')}>
       <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-emerald-50 rounded-t-2xl">
         <div>
-          <h2 className="text-base font-black text-emerald-950">{t('patti.makePatti')}</h2>
+          <h2 className="text-base font-bold text-emerald-950">{t('patti.makePatti')}</h2>
           <div className="text-xs text-emerald-800">{lot.farmerName} • {produceName(lot.commodity)} • {t('patti.lot')} {lot.lotId}</div>
         </div>
         <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1"><X className="w-5 h-5" /></button>
@@ -167,7 +167,7 @@ function MakePattiModal({ lot, onClose, onSaved }) {
             {/* Sales on the lot */}
             <div className="border border-slate-200 rounded-xl overflow-hidden">
               <table className="w-full text-xs">
-                <thead className="bg-slate-50 text-slate-600 font-bold uppercase text-[10px]">
+                <thead className="bg-slate-50 text-slate-600 font-bold text-[10px]">
                   <tr>
                     <th className="p-2 text-left">{t('patti.date')}</th>
                     <th className="p-2 text-left">{t('patti.buyer')}</th>
@@ -255,7 +255,7 @@ function MakePattiModal({ lot, onClose, onSaved }) {
               {preview.otherDeductions.map((d, i) => (
                 <div key={i} className="flex justify-between text-slate-600"><span>{d.name}</span><span className="font-mono">− {formatRupees(d.amount)}</span></div>
               ))}
-              <div className="flex justify-between border-t border-slate-300 pt-2 mt-2 text-base font-black text-emerald-800">
+              <div className="flex justify-between border-t border-slate-300 pt-2 mt-2 text-base font-bold text-emerald-800">
                 <span>{t('patti.netPayable')}</span><span className="font-mono">{formatRupees(preview.netPayable)}</span>
               </div>
             </div>
@@ -290,7 +290,7 @@ function MakePattiModal({ lot, onClose, onSaved }) {
           type="button"
           onClick={save}
           disabled={saving || loading || !preview || (unsold > 0 && !closeLot)}
-          className="px-4 py-2 rounded-xl text-sm font-black bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50"
+          className="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50"
         >
           {saving ? t('patti.saving') : t('patti.savePatti')}
         </button>
@@ -355,7 +355,7 @@ function PayFarmerModal({ farmerName: initialFarmer, farmerPartyId, settlement, 
     <Modal onClose={onClose} className="max-w-lg rounded-2xl" ariaLabel={t('patti.payFarmer')}>
       <form onSubmit={submit}>
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-emerald-50 rounded-t-2xl">
-          <h2 className="text-base font-black text-emerald-950">{t('patti.payFarmer')}</h2>
+          <h2 className="text-base font-bold text-emerald-950">{t('patti.payFarmer')}</h2>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1"><X className="w-5 h-5" /></button>
         </div>
         <div className="p-6 space-y-3 text-sm">
@@ -415,7 +415,7 @@ function PayFarmerModal({ farmerName: initialFarmer, farmerPartyId, settlement, 
         </div>
         <div className="px-6 py-4 border-t border-slate-100 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">{t('patti.cancel')}</button>
-          <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl text-sm font-black bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50">
+          <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50">
             {saving ? t('patti.saving') : t('patti.recordPayment')}
           </button>
         </div>
@@ -452,7 +452,7 @@ function ViewPattiModal({ id, tenant, onClose, isAdmin, onChanged }) {
   ].filter(Boolean).join('\n');
 
   const row = (label, value, strong = false) => (
-    <div className={`flex justify-between ${strong ? 'font-black text-base border-t border-slate-400 pt-2 mt-1' : ''}`}>
+    <div className={`flex justify-between ${strong ? 'font-bold text-base border-t border-slate-400 pt-2 mt-1' : ''}`}>
       <span>{label}</span><span className="font-mono">{value}</span>
     </div>
   );
@@ -475,9 +475,9 @@ function ViewPattiModal({ id, tenant, onClose, isAdmin, onChanged }) {
         {!p ? (!error && <div className="text-center py-10 text-slate-400">{t('patti.loading')}</div>) : (
           <>
             <div className="text-center border-b-2 border-slate-900 pb-3">
-              <div className="text-xl font-black uppercase">{tenant?.firm_name}</div>
+              <div className="text-xl font-bold">{tenant?.firm_name}</div>
               <div className="text-xs text-slate-500">{tenant?.shop_no} • {tenant?.mandi_name}</div>
-              <div className="mt-2 inline-block px-4 py-1 bg-slate-900 text-white rounded text-xs font-black uppercase tracking-widest">{t('patti.kisanPatti')}</div>
+              <div className="mt-2 inline-block px-4 py-1 bg-slate-900 text-white rounded text-xs font-bold">{t('patti.kisanPatti')}</div>
             </div>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div><span className="text-slate-500">{t('patti.farmer')}:</span> <b className="text-sm">{p.farmer_name}</b></div>
@@ -486,6 +486,9 @@ function ViewPattiModal({ id, tenant, onClose, isAdmin, onChanged }) {
               <div className="text-right"><span className="text-slate-500">{t('patti.date')}:</span> {showDate(p.date)}</div>
               <div><span className="text-slate-500">{t('patti.truck')}:</span> <span className="font-mono">{p.truck_no}</span></div>
               <div className="text-right"><span className="text-slate-500">{t('patti.lot')}:</span> <span className="font-mono">{p.lot_id}</span></div>
+              {p.agent_name && (
+                <div className="col-span-2" data-agent><span className="text-slate-500">{t('patti.agent')}:</span> {p.agent_name}</div>
+              )}
             </div>
 
             {p.model === 'fixed_rate' ? (
@@ -530,7 +533,7 @@ function ViewPattiModal({ id, tenant, onClose, isAdmin, onChanged }) {
 
             {p.payments.length > 0 && (
               <div className="text-xs space-y-1">
-                <div className="font-bold text-slate-600 uppercase">{t('patti.payments')}</div>
+                <div className="font-bold text-slate-600">{t('patti.payments')}</div>
                 {p.payments.map(pay => (
                   <div key={pay.id} className={`flex justify-between items-center gap-2 ${Number(pay.reversed) ? 'line-through text-slate-400' : ''}`}>
                     <span>
@@ -609,7 +612,7 @@ function CancelPattiModal({ settlement, onClose, onCancelled }) {
   return (
     <Modal onClose={onClose} className="max-w-md rounded-2xl p-6" ariaLabel={t('patti.cancelPatti')}>
       <form onSubmit={submit} className="space-y-3">
-        <h2 className="text-base font-black text-rose-800">{t('patti.cancelPattiNo', { no: settlement.settlement_no })}</h2>
+        <h2 className="text-base font-bold text-rose-800">{t('patti.cancelPattiNo', { no: settlement.settlement_no })}</h2>
         <p className="text-xs text-slate-600">{t('patti.cancelHelp')}</p>
         <Notice message={error ? { type: 'error', text: error } : null} />
         <textarea
@@ -621,7 +624,7 @@ function CancelPattiModal({ settlement, onClose, onCancelled }) {
         />
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">{t('patti.back')}</button>
-          <button type="submit" disabled={saving || !reason.trim()} className="px-4 py-2 rounded-xl text-sm font-black bg-rose-700 hover:bg-rose-800 text-white disabled:opacity-50">
+          <button type="submit" disabled={saving || !reason.trim()} className="px-4 py-2 rounded-xl text-sm font-bold bg-rose-700 hover:bg-rose-800 text-white disabled:opacity-50">
             {saving ? t('patti.saving') : t('patti.confirmCancel')}
           </button>
         </div>
@@ -681,7 +684,7 @@ export default function KisanPatti() {
 
   const q = search.trim().toLowerCase();
   const match = (...vals) => !q || vals.some(v => String(v || '').toLowerCase().includes(q));
-  const shownLots = lots.filter(l => match(l.farmerName, l.lotId, l.commodity, l.truckNo));
+  const shownLots = lots.filter(l => match(l.farmerName, l.lotId, l.commodity, l.truckNo, l.agentName));
   const shownPattis = pattis.filter(p => match(p.farmer_name, p.settlement_no, p.lot_id, p.commodity));
   const shownFarmers = farmers.filter(f => match(f.farmerName, f.phone, f.place));
 
@@ -698,15 +701,12 @@ export default function KisanPatti() {
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900">{t('patti.pageTitle')}</h1>
-          <p className="text-sm text-slate-500">{t('patti.pageSubtitle')}</p>
-        </div>
+        <p className="text-sm text-slate-500">{t('patti.pageSubtitle')}</p>
         {canPay && (
           <button
             type="button"
             onClick={() => setPayFor({})}
-            className="px-4 py-2 rounded-xl text-sm font-black bg-emerald-700 hover:bg-emerald-800 text-white flex items-center gap-2 self-start"
+            className="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-700 hover:bg-emerald-800 text-white flex items-center gap-2 self-start"
           >
             <IndianRupee className="w-4 h-4" /> {t('patti.payOrAdvance')}
           </button>
@@ -717,17 +717,17 @@ export default function KisanPatti() {
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('patti.owedOnPattis')}</span>
-          <div className="mt-2 text-2xl font-black text-rose-700 font-mono">{formatRupees(totalDue)}</div>
+          <span className="text-xs font-semibold text-slate-500">{t('patti.owedOnPattis')}</span>
+          <div className="mt-2 text-2xl font-bold text-rose-700 font-mono">{formatRupees(totalDue)}</div>
         </div>
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('patti.lotsAwaitingPatti')}</span>
-          <div className="mt-2 text-2xl font-black text-amber-600 font-mono">{formatRupees(unsettledValue)}</div>
+          <span className="text-xs font-semibold text-slate-500">{t('patti.lotsAwaitingPatti')}</span>
+          <div className="mt-2 text-2xl font-bold text-amber-600 font-mono">{formatRupees(unsettledValue)}</div>
           <span className="text-xs text-slate-500">{t('patti.lotsCount', { count: lots.length })}</span>
         </div>
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('patti.advancesOutstanding')}</span>
-          <div className="mt-2 text-2xl font-black text-blue-700 font-mono">{formatRupees(totalAdvance)}</div>
+          <span className="text-xs font-semibold text-slate-500">{t('patti.advancesOutstanding')}</span>
+          <div className="mt-2 text-2xl font-bold text-blue-700 font-mono">{formatRupees(totalAdvance)}</div>
         </div>
       </div>
 
@@ -764,7 +764,7 @@ export default function KisanPatti() {
           <div className="text-center py-12 text-slate-400">{t('patti.loading')}</div>
         ) : tab === 'PENDING' ? (
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-slate-600 font-bold uppercase text-[10px]">
+            <thead className="bg-slate-50 text-slate-600 font-bold text-[10px]">
               <tr>
                 <th className="p-3 text-left">{t('patti.date')}</th>
                 <th className="p-3 text-left">{t('patti.farmer')}</th>
@@ -781,7 +781,7 @@ export default function KisanPatti() {
               ) : shownLots.map(l => (
                 <tr key={l.lotId} className="hover:bg-slate-50">
                   <td className="p-3 whitespace-nowrap">{showDate(l.date)}</td>
-                  <td className="p-3 font-bold">{l.farmerName}<span className="block text-[11px] font-normal text-slate-500">{produceName(l.commodity)}{l.truckNo ? ` • ${l.truckNo}` : ''}</span></td>
+                  <td className="p-3 font-bold">{l.farmerName}<span className="block text-[11px] font-normal text-slate-500">{produceName(l.commodity)}{l.truckNo ? ` • ${l.truckNo}` : ''}</span>{l.agentName && <span className="block text-[11px] font-normal text-slate-500" data-agent>{t('patti.agentLine', { name: l.agentName })}</span>}</td>
                   <td className="p-3 font-mono text-xs">{l.lotId}</td>
                   <td className="p-3 text-right font-mono">
                     {l.soldQty} / {l.totalQty}
@@ -791,7 +791,7 @@ export default function KisanPatti() {
                   <td className="p-3 text-right font-mono font-bold text-emerald-700">{formatRupees(l.netPayable)}</td>
                   <td className="p-3 text-right">
                     {canWrite && (
-                      <button type="button" onClick={() => setMakeFor(l)} className="px-3 py-1.5 rounded-lg text-xs font-black bg-emerald-700 hover:bg-emerald-800 text-white whitespace-nowrap">
+                      <button type="button" onClick={() => setMakeFor(l)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white whitespace-nowrap">
                         {t('patti.makePatti')}
                       </button>
                     )}
@@ -802,7 +802,7 @@ export default function KisanPatti() {
           </table>
         ) : tab === 'PATTIS' ? (
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-slate-600 font-bold uppercase text-[10px]">
+            <thead className="bg-slate-50 text-slate-600 font-bold text-[10px]">
               <tr>
                 <th className="p-3 text-left">{t('patti.pattiNo')}</th>
                 <th className="p-3 text-left">{t('patti.date')}</th>
@@ -843,7 +843,7 @@ export default function KisanPatti() {
           </table>
         ) : (
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-slate-600 font-bold uppercase text-[10px]">
+            <thead className="bg-slate-50 text-slate-600 font-bold text-[10px]">
               <tr>
                 <th className="p-3 text-left">{t('patti.farmer')}</th>
                 <th className="p-3 text-right">{t('patti.netPayable')}</th>

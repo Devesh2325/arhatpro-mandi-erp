@@ -146,9 +146,9 @@ export default function StatementModal({ kind, accountId, farmerName, farmerPart
         ) : data && (
           <>
             <div className="text-center border-b-2 border-slate-900 pb-3">
-              <div className="text-lg font-black uppercase">{tenant?.firm_name}</div>
+              <div className="text-lg font-bold">{tenant?.firm_name}</div>
               <div className="text-xs text-slate-500">{[tenant?.shop_no, tenant?.mandi_name].filter(Boolean).join(' • ')}</div>
-              <div className="mt-2 inline-block px-4 py-1 bg-slate-900 text-white rounded text-xs font-black uppercase tracking-widest">{title}</div>
+              <div className="mt-2 inline-block px-4 py-1 bg-slate-900 text-white rounded text-xs font-bold">{title}</div>
             </div>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div>
@@ -198,7 +198,7 @@ export default function StatementModal({ kind, accountId, farmerName, farmerPart
                     </tr>
                   ))}
                 </tbody>
-                <tfoot className="bg-slate-100 font-black">
+                <tfoot className="bg-slate-100 font-bold">
                   <tr className="border-t-2 border-slate-400">
                     <td className="p-2" colSpan="3">{t('statement.closingBalance')}</td>
                     <td className="p-2 text-right font-mono">{formatRupees(data.totalDebit, 2)}</td>

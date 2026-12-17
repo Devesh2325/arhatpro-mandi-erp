@@ -182,7 +182,7 @@ function TabFooter({ note, message, busy, dirty, onSave, onReset, canReset = tru
           type="button"
           onClick={onSave}
           disabled={busy || !dirty}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-50"
         >
           <Save className="w-3.5 h-3.5" /> {busy ? t('siteEditor.saving') : t('siteEditor.save')}
         </button>
@@ -191,7 +191,7 @@ function TabFooter({ note, message, busy, dirty, onSave, onReset, canReset = tru
   );
 }
 
-const inputCls = 'w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-500 bg-white';
+const inputCls = 'w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-emerald-500 bg-white';
 
 function ContentTab({ saved, note, onSaved }) {
   const { t } = useLanguage();
@@ -237,11 +237,11 @@ function ContentTab({ saved, note, onSaved }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('siteEditor.textSearch')}
-              className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
           <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
-            <input type="checkbox" checked={onlyChanged} onChange={(e) => setOnlyChanged(e.target.checked)} className="w-4 h-4 accent-indigo-600" />
+            <input type="checkbox" checked={onlyChanged} onChange={(e) => setOnlyChanged(e.target.checked)} className="w-4 h-4 accent-blue-600" />
             {t('siteEditor.onlyChanged', { count: changedCount })}
           </label>
         </div>
@@ -254,7 +254,7 @@ function ContentTab({ saved, note, onSaved }) {
           const vars = varsOf(enDefault);
           const long = enDefault.length > 70;
           return (
-            <div key={key} className={`p-4 ${changed ? 'bg-indigo-50/40' : ''}`}>
+            <div key={key} className={`p-4 ${changed ? 'bg-blue-50/40' : ''}`}>
               <div className="flex items-start justify-between gap-2 mb-2">
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-slate-800 break-words">{enDefault}</div>
@@ -264,7 +264,7 @@ function ContentTab({ saved, note, onSaved }) {
                   )}
                 </div>
                 {changed && (
-                  <button type="button" onClick={() => resetRow(key)} className="text-[10px] font-bold text-indigo-600 hover:underline shrink-0">
+                  <button type="button" onClick={() => resetRow(key)} className="text-[10px] font-bold text-blue-600 hover:underline shrink-0">
                     {t('siteEditor.useDefault')}
                   </button>
                 )}
@@ -272,7 +272,7 @@ function ContentTab({ saved, note, onSaved }) {
               <div className="grid md:grid-cols-2 gap-2">
                 {[['en', enDefault], ['hi', hiDefault]].map(([lang, def]) => (
                   <label key={lang} className="block">
-                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">{t(`siteEditor.lang_${lang}`)}</span>
+                    <span className="text-[10px] font-bold text-slate-400">{t(`siteEditor.lang_${lang}`)}</span>
                     <textarea
                       value={draft[lang][key] || ''}
                       onChange={(e) => setText(lang, key, e.target.value)}
@@ -370,7 +370,7 @@ function SectionsTab({ saved, note, onSaved }) {
               <div className="text-sm font-bold text-slate-900">{t(`siteEditor.section_${id}`)}</div>
               <div className="text-[11px] text-slate-500">{t(`siteEditor.sectionHelp_${id}`)}</div>
             </div>
-            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black shrink-0 ${
+            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
               form[id] ? 'bg-emerald-600 text-white' : 'bg-slate-300 text-slate-700'
             }`}>
               {form[id] ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -412,7 +412,7 @@ function PricingTab({ saved, defaults, note, onSaved }) {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full max-w-3xl text-xs">
-            <thead className="text-[10px] uppercase tracking-wider text-slate-500">
+            <thead className="text-[10px] text-slate-500">
               <tr>
                 <th className="text-left py-2 pr-3">{t('siteEditor.plan')}</th>
                 <th className="text-left py-2 pr-3">{t('siteEditor.monthlyPrice')}</th>
@@ -433,7 +433,7 @@ function PricingTab({ saved, defaults, note, onSaved }) {
                           onChange={(e) => setPrice(p, cycle, e.target.value)}
                           inputMode="numeric"
                           aria-label={`${t(`plans.${p.toLowerCase()}`)} ${t(cycle === 'monthly' ? 'siteEditor.monthlyPrice' : 'siteEditor.annualPrice')}`}
-                          className="w-28 px-2 py-1.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
+                          className="w-28 px-2 py-1.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-emerald-500"
                         />
                       </div>
                       <div className="text-[10px] text-slate-400 mt-0.5">{t('siteEditor.withGst', { amount: withGst(form[p][cycle]) })}</div>
@@ -473,7 +473,7 @@ function SeoTab({ saved, note, onSaved }) {
         <div className="grid md:grid-cols-2 gap-4">
           {SEO_FIELDS.map(({ lang, title, description }) => (
             <div key={lang} className="space-y-3">
-              <div className="text-[10px] font-black text-slate-400 uppercase tracking-wider">{t(`siteEditor.lang_${lang}`)}</div>
+              <div className="text-[10px] font-bold text-slate-400">{t(`siteEditor.lang_${lang}`)}</div>
               <label className="block">
                 <span className="text-xs font-bold text-slate-700">{t('siteEditor.seoTitle')}</span>
                 <input value={form[title]} onChange={set(title)} maxLength={120} className={`${inputCls} mt-1`} />

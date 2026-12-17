@@ -8,6 +8,12 @@
   --primary-light: #dcfce7;
 }
 
+/* Amounts line up in columns: every digit has the same width (font-mono is the body font too,
+   see tailwind.config.js, so money and lot numbers read like the rest of the page) */
+body {
+  font-variant-numeric: tabular-nums;
+}
+
 @media screen {
   html.dark ::-webkit-scrollbar-track {
     background: #0b1220;

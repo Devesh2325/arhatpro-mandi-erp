@@ -14,13 +14,13 @@ export default function ImpersonationBanner() {
       <div className="flex items-center gap-2">
         <Lock className="w-4 h-4 animate-pulse text-slate-950" />
         <span>
-          {t('impersonation.superAdminImpersonationModeViewing')} <span className="underline font-black">"{auditedFirmName || t('impersonation.unnamedAgency')}"</span> {t('impersonation.auditModeViewOnlyChanges')}
+          {t('impersonation.superAdminImpersonationModeViewing')} <span className="underline font-bold">"{auditedFirmName || t('impersonation.unnamedAgency')}"</span> {t('impersonation.auditModeViewOnlyChanges')}
         </span>
       </div>
       <button
         data-testid="exit-impersonation-btn"
         onClick={stopImpersonation}
-        className="px-3.5 py-1.5 bg-slate-950 hover:bg-slate-800 text-white rounded-xl text-xs font-black shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+        className="px-3.5 py-1.5 bg-slate-950 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
       >
         <LogOut className="w-3.5 h-3.5" />
         {t('impersonation.exitImpersonation')}

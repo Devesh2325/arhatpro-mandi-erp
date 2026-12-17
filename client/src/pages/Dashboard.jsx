@@ -8,7 +8,7 @@ import { formatRupees, todayIST } from '../utils/format';
 import { useProduceName } from '../utils/produce';
 import { unitShort, commonUnitShort } from '../i18n/units';
 import {
-  Zap,
+  PenLine,
   Truck,
   Tag,
   Wallet,
@@ -289,7 +289,7 @@ export default function Dashboard({ setActiveTab }) {
       sub: t('today.cashSub', { jama: formatRupees(cashToday.jama || 0), kharch: formatRupees(cashToday.kharch || 0) })
     },
     {
-      id: 'stock', tab: 'sales', icon: Package, tone: 'text-violet-700 bg-violet-50',
+      id: 'stock', tab: 'sales', icon: Package, tone: 'text-blue-700 bg-blue-50',
       label: t('today.inStock'),
       value: t('today.units', { qty: stockQty.toLocaleString('en-IN'), unit: commonUnitShort(liveLots.map(l => l.unit), t) }),
       sub: t('today.lotsCount', { count: liveLots.length })
@@ -312,7 +312,7 @@ export default function Dashboard({ setActiveTab }) {
             onClick={() => setActiveTab('quick-trade')}
             className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm rounded-xl shadow-sm flex items-center gap-2 cursor-pointer"
           >
-            <Zap className="w-4 h-4" />
+            <PenLine className="w-4 h-4" />
             {t('today.newEntry')}
             <kbd className="hidden sm:inline text-[10px] font-mono bg-black/20 px-1.5 py-0.5 rounded">F2</kbd>
           </button>
@@ -511,7 +511,7 @@ export default function Dashboard({ setActiveTab }) {
         <section className={`${card} lg:col-span-2 overflow-hidden flex flex-col`}>
           <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
             <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-              <Package className="w-4 h-4 text-violet-600" />
+              <Package className="w-4 h-4 text-blue-600" />
               {t('today.stockTitle')}
               {liveLots.length > 0 && <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 rounded-full px-2 py-0.5">{liveLots.length}</span>}
             </h3>

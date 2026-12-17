@@ -3,18 +3,19 @@ import { API } from '../api';
 import { useTenant } from '../context/TenantContext';
 import { useLanguage } from '../context/LanguageContext';
 import { 
-  Zap, 
+  PenLine, 
   Plus, 
   Trash2, 
   CheckCircle2, 
   Truck, 
   User, 
   RotateCcw, 
-  Sparkles,
+  Layers,
   Users,
   Info,
   Calendar,
-  UserCheck
+  UserCheck,
+  AlertTriangle
 } from 'lucide-react';
 import PartySearchSelect from '../components/PartySearchSelect';
 import { todayIST } from '../utils/format';
@@ -78,15 +79,18 @@ export default function QuickTrade({ onGoToStock }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // Produce is typed or picked; one typed for the first time is added to the list by the server
+  const produceLabel = (c) => localize(c.name_en || c.name, c.name_hi);
+  const loadProduce = () => API.getCommodities()
+    .then(data => {
+      const list = Array.isArray(data) ? data : [];
+      setCommoditiesList(list);
+      if (list.length > 0) setCommodity(prev => prev || produceLabel(list[0]));
+    })
+    .catch(() => {});
+
   useEffect(() => {
-    API.getCommodities()
-      .then(data => {
-        setCommoditiesList(data);
-        if (data && data.length > 0 && !commodity) {
-          setCommodity(data[0].name_en || data[0].name);
-        }
-      })
-      .catch(() => {});
+    loadProduce();
 
     API.getVarieties()
       .then(data => {
@@ -217,8 +221,8 @@ export default function QuickTrade({ onGoToStock }) {
     setError('');
     setStockedLotId('');
 
-    if (commoditiesList.length === 0) {
-      setError(t('newEntry.addProduceFirst'));
+    if (!commodity.trim()) {
+      setError(t('newEntry.typeProduceFirst'));
       return;
     }
 
@@ -282,7 +286,7 @@ export default function QuickTrade({ onGoToStock }) {
         agentName,
         agentPhone,
         arrivalRate: parseFloat(arrivalRate) || 0,
-        commodity: commodity || commoditiesList[0]?.name_en || commoditiesList[0]?.name,
+        commodity: commodity.trim(),
         sellLater: !saleNow,
         totalFreight: parseFloat(totalFreight) || 0,
         freightAdvance: parseFloat(freightAdvance) || 0,
@@ -313,6 +317,9 @@ export default function QuickTrade({ onGoToStock }) {
         setMessage(t('newEntry.savedToStock', { lot: res.lotId, qty: res.totalArrived || totalArrived }));
         setStockedLotId(res.lotId || '');
       }
+
+      // A produce typed for the first time is now in the list
+      loadProduce();
 
       // Auto-reset form for fresh next trade
       setEntryDate(todayIST());
@@ -367,18 +374,8 @@ export default function QuickTrade({ onGoToStock }) {
       </datalist>
 
       {/* Header */}
-      <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold">
-              ⚡
-            </span>
-            <h1 className="text-xl font-black text-slate-900">{t('newEntry.title')}</h1>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            {t('newEntry.subtitle')}
-          </p>
-        </div>
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+        <p className="text-sm text-slate-500">{t('newEntry.subtitle')}</p>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
@@ -394,24 +391,24 @@ export default function QuickTrade({ onGoToStock }) {
           {parseFloat(arrivalRate) > 0 ? (
             <div className="flex items-center gap-2">
               <div className="bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl text-right">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block">{t('quickTrade.arrivalCost')}</span>
-                <span className="text-sm font-black text-slate-700">₹{totalArrivalCost.toLocaleString('en-IN')}</span>
+                <span className="text-[10px] text-slate-400 font-bold block">{t('quickTrade.arrivalCost')}</span>
+                <span className="text-sm font-bold text-slate-700">₹{totalArrivalCost.toLocaleString('en-IN')}</span>
               </div>
               <div className="bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl text-right">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block">{t('quickTrade.grossSale')}</span>
-                <span className="text-sm font-black text-emerald-800">₹{totalGrossValue.toLocaleString('en-IN')}</span>
+                <span className="text-[10px] text-slate-400 font-bold block">{t('quickTrade.grossSale')}</span>
+                <span className="text-sm font-bold text-emerald-800">₹{totalGrossValue.toLocaleString('en-IN')}</span>
               </div>
               <div className={`px-3 py-1.5 rounded-xl text-right border ${netTradingMargin >= 0 ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-rose-50 border-rose-300 text-rose-800'}`}>
-                <span className="text-[10px] font-bold uppercase block opacity-80">{t('quickTrade.netMargin')}</span>
-                <span className="text-base font-black">
+                <span className="text-[10px] font-bold block opacity-80">{t('quickTrade.netMargin')}</span>
+                <span className="text-base font-bold">
                   ₹{netTradingMargin.toLocaleString('en-IN')} <span className="text-xs font-normal">({marginPercent}%)</span>
                 </span>
               </div>
             </div>
           ) : (
             <div className="bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl text-right">
-              <span className="text-[10px] text-slate-400 font-bold uppercase block">{t('quickTrade.grossRealizedValue')}</span>
-              <span className="text-base font-black text-emerald-800">₹{totalGrossValue.toLocaleString('en-IN')}</span>
+              <span className="text-[10px] text-slate-400 font-bold block">{t('quickTrade.grossRealizedValue')}</span>
+              <span className="text-base font-bold text-emerald-800">₹{totalGrossValue.toLocaleString('en-IN')}</span>
             </div>
           )}
         </div>
@@ -437,7 +434,7 @@ export default function QuickTrade({ onGoToStock }) {
 
       {error && (
         <div className="p-4 bg-rose-50 border border-rose-300 rounded-2xl text-rose-900 font-bold text-xs flex items-center gap-2">
-          <span className="text-base">⚠️</span>
+          <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
@@ -445,11 +442,11 @@ export default function QuickTrade({ onGoToStock }) {
       <form onSubmit={handleSubmit} className="space-y-6">
         
         {/* Section 1: Inward Consignment Details */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
               <Truck className="w-4 h-4 text-emerald-700" />
-              <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wide">{t('quickTrade.n1InwardTruckFarmerDetails')}</h2>
+              <h2 className="text-sm font-bold text-slate-800">{t('quickTrade.n1InwardTruckFarmerDetails')}</h2>
             </div>
             <div className="flex items-center gap-2 text-xs text-slate-400">
               {farmers.length > 0 && (
@@ -486,7 +483,7 @@ export default function QuickTrade({ onGoToStock }) {
                   value={manualLotNo}
                   onChange={(e) => setManualLotNo(e.target.value.toUpperCase())}
                   placeholder={t('quickTrade.eGLotQt101Leave')}
-                  className="w-full p-2 border border-slate-300 rounded-xl font-mono uppercase font-black text-indigo-900 bg-white placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none text-xs"
+                  className="w-full p-2 border border-slate-300 rounded-xl font-mono uppercase font-bold text-blue-900 bg-white placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none text-xs"
                 />
               </div>
             </div>
@@ -507,7 +504,7 @@ export default function QuickTrade({ onGoToStock }) {
                   }`}
                 >
                   <div>
-                    <span className="font-black">{t('quickTrade.directYardAuctionPhad')}</span>
+                    <span className="font-bold">{t('quickTrade.directYardAuctionPhad')}</span>
                     <span className="text-[10px] text-slate-500 block">{t('quickTrade.directMandiAuctionSale')}</span>
                   </div>
                   {inwardType === 'direct' && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
@@ -519,22 +516,22 @@ export default function QuickTrade({ onGoToStock }) {
                     onClick={() => setInwardType('storage')}
                     className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between ${
                       inwardType === 'storage'
-                        ? 'border-indigo-600 bg-indigo-50 text-indigo-950 ring-2 ring-indigo-500/20'
+                        ? 'border-blue-600 bg-blue-50 text-blue-950 ring-2 ring-blue-500/20'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
                     <div>
-                      <span className="font-black">{t('quickTrade.storageRipeningChamber')}</span>
+                      <span className="font-bold">{t('quickTrade.storageRipeningChamber')}</span>
                       <span className="text-[10px] text-slate-500 block">{t('quickTrade.storageRipeningChamberBananaCold')}</span>
                     </div>
-                    {inwardType === 'storage' && <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0" />}
+                    {inwardType === 'storage' && <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />}
                   </button>
                 )}
               </div>
 
               {inwardType === 'storage' && (
-                <div className="p-2.5 bg-indigo-50 border border-indigo-200 rounded-xl mt-2">
-                  <label className="block text-xs font-bold text-indigo-950 mb-1">
+                <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl mt-2">
+                  <label className="block text-xs font-bold text-blue-950 mb-1">
                     {t('quickTrade.chamberStorageLocation')}
                   </label>
                   <input
@@ -542,7 +539,7 @@ export default function QuickTrade({ onGoToStock }) {
                     placeholder={t('quickTrade.eGChamber4Banana')}
                     value={storageLocation}
                     onChange={(e) => setStorageLocation(e.target.value)}
-                    className="w-full p-2 border border-indigo-300 rounded-lg text-xs font-bold text-indigo-950 bg-white focus:ring-1 focus:ring-indigo-600 outline-none"
+                    className="w-full p-2 border border-blue-300 rounded-lg text-xs font-bold text-blue-950 bg-white focus:ring-1 focus:ring-emerald-600 outline-none"
                   />
                 </div>
               )}
@@ -551,9 +548,9 @@ export default function QuickTrade({ onGoToStock }) {
 
           {/* Subcard A: Vehicle & Transporter Freight Logistics */}
           <div className="p-4 bg-slate-50/70 rounded-2xl border border-slate-200 space-y-3">
-            <span className="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
+            <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
               <Truck className="w-4 h-4 text-emerald-700" />
-              <span>{t('quickTrade.transporterDriverFreightHead')}</span>
+              <span>{workspaceConfig?.showDriverFreight !== false ? t('quickTrade.transporterDriverFreightHead') : t('quickTrade.vehicleHead')}</span>
             </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -568,6 +565,7 @@ export default function QuickTrade({ onGoToStock }) {
                   className="w-full p-2 border border-slate-300 rounded-xl font-mono font-bold uppercase focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none bg-white"
                 />
               </div>
+              {workspaceConfig?.showDriverFreight !== false && (<>
               <div>
                 <label className="font-bold text-slate-700 block mb-1">{t('quickTrade.driverName')}</label>
                 <input
@@ -588,8 +586,10 @@ export default function QuickTrade({ onGoToStock }) {
                   className="w-full p-2 border border-slate-300 rounded-xl font-mono focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none bg-white"
                 />
               </div>
+              </>)}
             </div>
 
+            {workspaceConfig?.showDriverFreight !== false && (
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs pt-1">
               <div>
                 <label className="font-bold text-slate-700 block mb-1">{t('quickTrade.totalFreight')}</label>
@@ -613,7 +613,7 @@ export default function QuickTrade({ onGoToStock }) {
               </div>
               <div>
                 <label className="font-bold text-slate-500 block mb-1">{t('quickTrade.balanceFreightDue')}</label>
-                <div className="w-full p-2 bg-white border border-slate-200 rounded-xl font-mono font-black text-rose-700 text-xs">
+                <div className="w-full p-2 bg-white border border-slate-200 rounded-xl font-mono font-bold text-rose-700 text-xs">
                   ₹{(Math.max(0, (parseFloat(totalFreight) || 0) - (parseFloat(freightAdvance) || 0))).toLocaleString('en-IN')}
                 </div>
               </div>
@@ -624,20 +624,21 @@ export default function QuickTrade({ onGoToStock }) {
                   onChange={(e) => setFreightPaymentMode(e.target.value)}
                   className="w-full p-2 border border-slate-300 rounded-xl font-bold bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none text-xs"
                 >
-                  <option value="cash">💵 {t('quickTrade.cashRokadPaidCash')}</option>
-                  <option value="bank">🏦 {t('quickTrade.bankUpiPaid')}</option>
-                  <option value="driver_ledger">🚚 {t('quickTrade.driverLedgerPayable')}</option>
-                  <option value="deduct_farmer">🌾 {t('quickTrade.deductFarmer')}</option>
+                  <option value="cash">{t('quickTrade.cashRokadPaidCash')}</option>
+                  <option value="bank">{t('quickTrade.bankUpiPaid')}</option>
+                  <option value="driver_ledger">{t('quickTrade.driverLedgerPayable')}</option>
+                  <option value="deduct_farmer">{t('quickTrade.deductFarmer')}</option>
                 </select>
               </div>
             </div>
+            )}
 
             {/* Driver Crate Accounting Box */}
             {workspaceConfig?.showCrates !== false && (
               <div className="bg-amber-50/80 p-3 rounded-xl border border-amber-200/80 space-y-2 mt-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
-                    <span>📦 {t('quickTrade.driverCrateTracking')}</span>
+                    <span>{t('quickTrade.driverCrateTracking')}</span>
                   </span>
                   <span className="text-[10px] text-amber-700 font-mono">
                     {t('quickTrade.outBalance')}
@@ -672,7 +673,7 @@ export default function QuickTrade({ onGoToStock }) {
                     <label className="block font-bold text-slate-700 mb-1">
                       {t('quickTrade.netBalanceCrates')}
                     </label>
-                    <div className="w-full p-1.5 bg-white border border-amber-300 rounded-lg font-mono font-black text-amber-900 flex items-center justify-between text-xs">
+                    <div className="w-full p-1.5 bg-white border border-amber-300 rounded-lg font-mono font-bold text-amber-900 flex items-center justify-between text-xs">
                       <span>{(parseInt(driverCratesIn, 10) || 0) - (parseInt(driverCratesOut, 10) || 0)} {t('quickTrade.crates')}</span>
                       <span className="text-[10px] text-slate-400">{t('quickTrade.balance')}</span>
                     </div>
@@ -684,7 +685,7 @@ export default function QuickTrade({ onGoToStock }) {
 
           {/* Subcard B: Farmer & Grower Inward Logistics */}
           <div className="p-4 bg-emerald-50/40 rounded-2xl border border-emerald-200/80 space-y-3">
-            <span className="text-xs font-bold text-emerald-950 uppercase tracking-wide flex items-center gap-1.5">
+            <span className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
               <UserCheck className="w-4 h-4 text-emerald-700" />
               <span>{t('quickTrade.farmerProduceDetails')}</span>
             </span>
@@ -746,21 +747,24 @@ export default function QuickTrade({ onGoToStock }) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">{t('quickTrade.commodity')}</label>
-                <select
+                <label htmlFor="qt-produce" className="font-bold text-slate-700 block mb-1">{t('quickTrade.commodity')}</label>
+                <input
+                  id="qt-produce"
+                  list="produce-datalist"
                   value={commodity}
                   onChange={(e) => setCommodity(e.target.value)}
+                  maxLength={60}
+                  placeholder={t('newEntry.producePlaceholder')}
                   className="w-full p-2 border border-slate-300 rounded-xl font-bold bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none"
-                >
+                />
+                <datalist id="produce-datalist">
                   {commoditiesList.map(c => (
-                    <option key={c.id} value={c.name_en || c.name}>
-                      {localize(c.name_en || c.name, c.name_hi)}
-                    </option>
+                    <option key={c.id} value={produceLabel(c)} />
                   ))}
-                  {commoditiesList.length === 0 && (
-                    <option value="">{t('newEntry.noProduceYet')}</option>
-                  )}
-                </select>
+                </datalist>
+                {commoditiesList.length === 0 && (
+                  <p className="text-[11px] text-slate-500 mt-1">{t('newEntry.produceSavedHelp')}</p>
+                )}
               </div>
 
               <div>
@@ -782,7 +786,7 @@ export default function QuickTrade({ onGoToStock }) {
             <div className="bg-emerald-100/60 p-3 rounded-xl border border-emerald-200 space-y-2 mt-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
-                  <span>🌾 {t('quickTrade.growerCrateTracking')}</span>
+                  <span>{t('quickTrade.growerCrateTracking')}</span>
                 </span>
                 <span className="text-[10px] text-emerald-800 font-mono">
                   {t('quickTrade.farmerOutBal')}
@@ -817,7 +821,7 @@ export default function QuickTrade({ onGoToStock }) {
                   <label className="block font-bold text-slate-700 mb-1">
                     {t('quickTrade.netCratesDueFarmer')}
                   </label>
-                  <div className="w-full p-1.5 bg-white border border-emerald-300 rounded-lg font-mono font-black text-emerald-900 flex items-center justify-between text-xs">
+                  <div className="w-full p-1.5 bg-white border border-emerald-300 rounded-lg font-mono font-bold text-emerald-900 flex items-center justify-between text-xs">
                     <span>{(parseInt(farmerCratesIn, 10) || 0) - (parseInt(farmerCratesReturned, 10) || 0)} {t('quickTrade.crates')}</span>
                     <span className="text-[10px] text-slate-400">{t('quickTrade.balance')}</span>
                   </div>
@@ -831,8 +835,8 @@ export default function QuickTrade({ onGoToStock }) {
           {(farmerExpenses.length > 0 || buyerExpenses.length > 0) && (
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3 text-xs">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
-                  <span className="text-emerald-700">⚖️</span> {t('quickTrade.applicableMandiExpensesDeductions')}
+                <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                  {t('quickTrade.applicableMandiExpensesDeductions')}
                 </span>
                 <span className="text-[11px] text-slate-500">{t('quickTrade.autoLoadedSettingsEditable')}</span>
               </div>
@@ -950,7 +954,7 @@ export default function QuickTrade({ onGoToStock }) {
               </div>
               <div className="text-xs bg-white px-3 py-2 rounded-xl border border-emerald-100 flex items-center justify-between font-mono">
                 <span className="text-slate-500">{t('quickTrade.totalInwardCost')}</span>
-                <span className="font-black text-emerald-800 text-sm">
+                <span className="font-bold text-emerald-800 text-sm">
                   ₹{totalArrivalCost.toLocaleString('en-IN')}
                 </span>
               </div>
@@ -959,10 +963,10 @@ export default function QuickTrade({ onGoToStock }) {
         </div>
 
         {/* Section 2: Consignment Lots */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
-              <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wide">{t('quickTrade.n2MultiLotMarksGrading')}</h2>
+              <h2 className="text-sm font-bold text-slate-800">{t('quickTrade.n2MultiLotMarksGrading')}</h2>
               <span className="text-xs text-slate-500">{t('quickTrade.totalArrivedUnits')} <strong className="text-slate-900">{totalArrived} {t('quickTrade.boxesBags')}</strong></span>
             </div>
             <button
@@ -979,7 +983,7 @@ export default function QuickTrade({ onGoToStock }) {
             {lots.map((lot, idx) => (
               <div key={lot.id} className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
                 <div className="flex justify-between items-center text-xs">
-                  <span className="font-mono font-black text-purple-900 bg-purple-100 px-2 py-0.5 rounded-lg">
+                  <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded-lg">
                     {lot.id}
                   </span>
                   {lots.length > 1 && (
@@ -1040,12 +1044,12 @@ export default function QuickTrade({ onGoToStock }) {
         </div>
 
         {/* Sold now, or kept in stock to sell later */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3">
-          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wide">{t('newEntry.soldNowQuestion')}</h2>
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-3">
+          <h2 className="text-sm font-bold text-slate-800">{t('newEntry.soldNowQuestion')}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs" role="radiogroup" aria-label={t('newEntry.soldNowQuestion')}>
             {[
-              { value: true, title: t('newEntry.soldNow'), help: t('newEntry.soldNowHelp'), icon: '🤝' },
-              { value: false, title: t('newEntry.sellLater'), help: t('newEntry.sellLaterHelp'), icon: '📦' }
+              { value: true, title: t('newEntry.soldNow'), help: t('newEntry.soldNowHelp') },
+              { value: false, title: t('newEntry.sellLater'), help: t('newEntry.sellLaterHelp') }
             ].map(option => {
               const selected = saleNow === option.value;
               return (
@@ -1061,9 +1065,8 @@ export default function QuickTrade({ onGoToStock }) {
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                   }`}
                 >
-                  <span className="text-xl leading-none" aria-hidden="true">{option.icon}</span>
                   <span className="flex-1">
-                    <span className="font-black text-sm block">{option.title}</span>
+                    <span className="font-bold text-sm block">{option.title}</span>
                     <span className="text-[11px] text-slate-500 block">{option.help}</span>
                   </span>
                   {selected && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
@@ -1075,16 +1078,16 @@ export default function QuickTrade({ onGoToStock }) {
 
         {/* Section 3: Buyer Split Allocations (only when sold now) */}
         {saleNow && (
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
-              <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wide">{t('quickTrade.n3BuyerSplitSales')}</h2>
+              <h2 className="text-sm font-bold text-slate-800">{t('quickTrade.n3BuyerSplitSales')}</h2>
               <div className="flex items-center gap-2 mt-0.5 text-xs">
                 <span className={`font-bold ${totalAllocated === totalArrived && totalArrived > 0 ? 'text-emerald-700' : 'text-amber-700'}`}>
                   {t('quickTrade.allocated')} {totalAllocated} / {totalArrived} {t('quickTrade.units')}
                 </span>
                 {totalAllocated === totalArrived && totalArrived > 0 && (
-                  <span className="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2 py-0.5 rounded-full">
+                  <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
                     ✓ {t('quickTrade.n100Balanced')}
                   </span>
                 )}
@@ -1120,7 +1123,7 @@ export default function QuickTrade({ onGoToStock }) {
           <div className="overflow-visible pb-2">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-400 font-bold uppercase text-[10px]">
+                <tr className="border-b border-slate-200 text-slate-400 font-bold text-[10px]">
                   <th className="p-2">{t('quickTrade.targetLot')}</th>
                   <th className="p-2">{t('common.buyer_name')}</th>
                   <th className="p-2">{t('newEntry.buyerPhone')}</th>
@@ -1260,9 +1263,9 @@ export default function QuickTrade({ onGoToStock }) {
         <button
           type="submit"
           disabled={loading || totalArrived === 0}
-          className="w-full py-4 bg-emerald-700 hover:bg-emerald-800 text-white rounded-2xl font-black text-sm shadow-md transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          className="w-full py-4 bg-emerald-700 hover:bg-emerald-800 text-white rounded-2xl font-bold text-sm shadow-md transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
-          <Zap className="w-4 h-4 text-amber-300" />
+          <PenLine className="w-4 h-4 text-amber-300" />
           {loading ? t('common.saving') : (saleNow ? t('newEntry.saveWithSale') : t('newEntry.saveToStock'))}
         </button>
 

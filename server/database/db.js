@@ -283,7 +283,7 @@ const crypto = require('crypto');
 let schemaFingerprintCache = null;
 function schemaFingerprint() {
   if (!schemaFingerprintCache) {
-    const source = [initSchema, seedInitialData, migrateLegacyPlans, migratePlaintextPasswords, migratePhase2Data, seedStarterBlogPosts, migrateOwnerNames, migrateFarmerPartyLinks, normalizeDdl]
+    const source = [initSchema, seedInitialData, migrateLegacyPlans, migratePlaintextPasswords, migratePhase2Data, seedStarterBlogPosts, migrateOwnerNames, migrateFarmerPartyLinks, migrateExtrasAccess, normalizeDdl]
       .map(fn => fn.toString()).join('\n');
     schemaFingerprintCache = 'schema:' + crypto.createHash('sha256').update(source).digest('hex').slice(0, 24);
   }
@@ -821,6 +821,8 @@ async function initSchema() {
   await safeAlter('tenants', "business_type TEXT DEFAULT 'fruit_vegetable'");
   await safeAlter('tenants', 'workspace_config TEXT');
   await safeAlter('tenants', 'onboarding_completed INTEGER DEFAULT 1');
+  // Super admin's per-agency switch for the extras (crates, chambers...): JSON { showCrates: 'on' | 'off' }
+  await safeAlter('tenants', 'feature_overrides TEXT');
   // Statutory rates & charges (see utils/rates.js for how they are used)
   await safeAlter('tenants', 'buyer_dami_pct REAL DEFAULT 2');
   await safeAlter('tenants', 'market_fee_pct REAL DEFAULT 1');
@@ -1072,6 +1074,8 @@ async function initSchema() {
       await migrateOwnerNames();
       // Pattis and farmer payments linked to the farmer's party
       await migrateFarmerPartyLinks();
+      // One-time: agencies made before the extras needed a paid plan keep the ones they use
+      await migrateExtrasAccess();
       // Upgrade any pre-existing plaintext credentials in DB to bcrypt hashes
       await migratePlaintextPasswords();
       await run(`CREATE TABLE IF NOT EXISTS app_migrations (id TEXT PRIMARY KEY, applied_at TEXT)`);
@@ -1221,6 +1225,43 @@ async function migrateOwnerNames() {
   } catch (e) {
     // Another server instance did it at the same moment
     console.error('Owner names migration warning:', e.message);
+  }
+}
+
+// One-time: the extras (crates, chambers, driver freight, agent) now come with the Pro plan.
+// Agencies that existed before keep every extra their screens showed, as a super-admin 'on'
+// (the super admin can change it per agency). Agencies made later start with none of these set.
+async function migrateExtrasAccess() {
+  await run(`CREATE TABLE IF NOT EXISTS app_migrations (id TEXT PRIMARY KEY, applied_at TEXT)`);
+  const done = await queryOne(`SELECT id FROM app_migrations WHERE id = ?`, ['extras_access_v1']);
+  if (done) return;
+  // Switches of the old business types (same as routes/auth.js presets); fruit_vegetable when unknown
+  const PRESETS = {
+    banana_store: { showCrates: true, showChambers: true, showDriverFreight: true, showAgent: true },
+    cold_storage: { showCrates: true, showChambers: true, showDriverFreight: true, showAgent: false },
+    grain_mandi: { showCrates: false, showChambers: false, showDriverFreight: true, showAgent: true },
+    fruit_vegetable: { showCrates: true, showChambers: false, showDriverFreight: true, showAgent: true },
+    general_wholesale: { showCrates: false, showChambers: false, showDriverFreight: false, showAgent: false }
+  };
+  try {
+    const rows = await query(`SELECT id, business_type, workspace_config FROM tenants WHERE feature_overrides IS NULL OR feature_overrides = ''`);
+    for (const row of rows) {
+      const type = row.business_type === 'general' ? 'general_wholesale' : row.business_type;
+      let config = { ...(PRESETS[type] || PRESETS.fruit_vegetable) };
+      try {
+        const saved = row.workspace_config ? JSON.parse(row.workspace_config) : null;
+        if (saved && typeof saved === 'object' && !Array.isArray(saved)) config = { ...PRESETS.fruit_vegetable, ...saved };
+      } catch { /* keep the preset */ }
+      const overrides = {};
+      for (const key of ['showCrates', 'showChambers', 'showDriverFreight', 'showAgent']) {
+        if (config[key] !== false) overrides[key] = 'on';
+      }
+      await run(`UPDATE tenants SET feature_overrides = ? WHERE id = ?`, [JSON.stringify(overrides), row.id]);
+    }
+    await run(`INSERT INTO app_migrations (id, applied_at) VALUES (?, ?)`, ['extras_access_v1', new Date().toISOString()]);
+  } catch (e) {
+    // Another server instance did it at the same moment
+    console.error('Extras access migration warning:', e.message);
   }
 }
 

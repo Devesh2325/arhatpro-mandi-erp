@@ -5,7 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import FirmLogo from './FirmLogo';
 import {
   LayoutDashboard,
-  Zap,
+  PenLine,
   Wallet,
   Tag,
   BookOpen,
@@ -28,7 +28,7 @@ export const MENU_GROUPS = [
     labelKey: 'sidebar.groupDaily',
     items: [
       { id: 'dashboard', labelKey: 'menu.today', icon: LayoutDashboard, shortcut: 'F1' },
-      { id: 'quick-trade', also: ['arrivals'], labelKey: 'menu.newEntry', icon: Zap, shortcut: 'F2' },
+      { id: 'quick-trade', also: ['arrivals'], labelKey: 'menu.newEntry', icon: PenLine, shortcut: 'F2' },
       { id: 'sales', labelKey: 'menu.salesStock', icon: Tag, shortcut: 'F4' }
     ]
   },
@@ -117,10 +117,10 @@ export default function Sidebar({ activeTab, setActiveTab, onSearch }) {
       <div className="px-4 pt-4 pb-3 border-b border-slate-100">
         <div className="flex items-center gap-3">
           <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 overflow-hidden ring-1 ring-black/5"
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-sm shrink-0 overflow-hidden ring-1 ring-black/5"
             style={{ backgroundColor: 'var(--primary-dark, #0f172a)', color: '#ffffff' }}
           >
-            <FirmLogo src={tenant?.logo_url} icon={tenant?.logo_icon} alt={t('sidebar.firmLogo')} className="w-full h-full object-contain p-0.5" />
+            <FirmLogo src={tenant?.logo_url} name={tenant?.firm_name} alt={t('sidebar.firmLogo')} className="w-full h-full object-contain p-0.5" />
           </div>
           <div className="min-w-0">
             <div className="font-bold text-slate-900 text-sm leading-tight truncate" title={tenant?.firm_name || ''}>
@@ -171,7 +171,7 @@ export default function Sidebar({ activeTab, setActiveTab, onSearch }) {
       <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-5" aria-label={t('sidebar.mainMenu')}>
         {MENU_GROUPS.map(group => (
           <div key={group.id}>
-            <div className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="px-3 pb-1.5 text-[10px] font-bold text-slate-400">
               {t(group.labelKey)}
             </div>
             <div className="space-y-0.5">

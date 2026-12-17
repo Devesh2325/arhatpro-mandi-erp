@@ -223,6 +223,8 @@ router.get('/lots', authenticate, async (req, res) => {
         commodity: lot.commodity_name,
         variety: lot.variety,
         truckNo: lot.truck_no,
+        // The agent (dalal) who sent the goods, from the New Entry
+        agentName: lot.agent_name || (arrival && arrival.agent_name) || '',
         model: preview.model,
         totalQty: preview.totalQty,
         soldQty: preview.soldQty,
@@ -830,8 +832,11 @@ router.get('/:id', authenticate, async (req, res) => {
     if (!row) return res.status(404).json({ error: 'Patti not found.' });
     const sales = await query(`SELECT * FROM split_sales WHERE lot_id = ? AND tenant_id = ? AND ${ACTIVE_SALE} ORDER BY created_at ASC`, [row.lot_id, tenantId]);
     const payments = await query(`SELECT * FROM farmer_payments WHERE settlement_id = ? AND tenant_id = ? ORDER BY date ASC, created_at ASC`, [row.id, tenantId]);
+    // The agent (dalal) of the lot, shown on the patti
+    const lot = await queryOne(`SELECT agent_name FROM sales_lots WHERE id = ? AND tenant_id = ?`, [row.lot_id, tenantId]);
     res.json({
       ...settlementView(row),
+      agent_name: lot?.agent_name || '',
       sales: sales.map(saleLine),
       payments: payments.map(p => ({ ...p, date: toDateStr(p.date) }))
     });

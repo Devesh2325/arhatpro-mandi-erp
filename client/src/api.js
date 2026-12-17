@@ -462,6 +462,8 @@ export const API = {
   updateSubscription: (tenantId, plan) => apiRequest(`/admin/subscriptions/${tenantId}`, 'PUT', { plan }),
   extendSubscription: (tenantId, days) => apiRequest(`/admin/subscriptions/${tenantId}/extend`, 'POST', { days }),
   toggleTenantStatus: (tenantId) => apiRequest(`/admin/tenants/${tenantId}/status`, 'PUT'),
+  // Extras for one agency over its plan: { showCrates: 'on' | 'off' | 'plan', ... }
+  setTenantExtras: (tenantId, extras) => apiRequest(`/admin/tenants/${tenantId}/extras`, 'PUT', extras),
   getAdminRequests: async () => {
     const data = await apiRequest('/admin/requests');
     return { requests: Array.isArray(data) ? data : [] };

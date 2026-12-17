@@ -175,7 +175,7 @@ export default function MarkdownEditor({ value, onChange, onSave, placeholder, r
   );
 
   return (
-    <div className="rounded-xl border border-slate-300 overflow-hidden focus-within:ring-2 focus-within:ring-indigo-500 bg-white">
+    <div className="rounded-xl border border-slate-300 overflow-hidden focus-within:ring-2 focus-within:ring-blue-500 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 border-b border-slate-200 bg-slate-50">
         <div className="flex flex-wrap items-center gap-0.5">
           {tools.map(tool => (tool.icon ? (
@@ -186,7 +186,7 @@ export default function MarkdownEditor({ value, onChange, onSave, placeholder, r
               onClick={() => { if (view === 'preview') setView('write'); tool.run(); }}
               title={t(tool.label)}
               aria-label={t(tool.label)}
-              className="p-1.5 rounded-md text-slate-600 hover:bg-white hover:text-indigo-700 hover:shadow-xs"
+              className="p-1.5 rounded-md text-slate-600 hover:bg-white hover:text-blue-700 hover:shadow-xs"
             >
               <tool.icon className="w-4 h-4" />
             </button>
@@ -199,7 +199,7 @@ export default function MarkdownEditor({ value, onChange, onSave, placeholder, r
               type="button"
               onClick={() => setView(v.id)}
               className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold ${
-                view === v.id ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                view === v.id ? 'bg-emerald-700 text-white' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               <v.icon className="w-3.5 h-3.5" /> <span className="hidden sm:inline">{t(v.label)}</span>

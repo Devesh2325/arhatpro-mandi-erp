@@ -44,13 +44,13 @@ export default function ChangePinModal({ forced = false, onClose }) {
         <div className="space-y-4 text-center">
           <CheckCircle className="w-10 h-10 text-emerald-600 mx-auto" />
           <p className="text-sm font-bold text-slate-800">{t('changePin.done')}</p>
-          <button type="button" onClick={onClose} className="w-full py-2.5 rounded-xl text-sm font-black bg-emerald-700 hover:bg-emerald-800 text-white">
+          <button type="button" onClick={onClose} className="w-full py-2.5 rounded-xl text-sm font-bold bg-emerald-700 hover:bg-emerald-800 text-white">
             {t('changePin.continue')}
           </button>
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-3 text-xs">
-          <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
+          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
             <KeyRound className="w-5 h-5 text-emerald-700" /> {t('changePin.title')}
           </h2>
           {forced && <p className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-semibold">{t('changePin.forcedHelp')}</p>}
@@ -81,7 +81,7 @@ export default function ChangePinModal({ forced = false, onClose }) {
                 {t('common.cancel')}
               </button>
             )}
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl text-sm font-black bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50">
+            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50">
               {saving ? t('pinReset.saving') : t('changePin.save')}
             </button>
           </div>

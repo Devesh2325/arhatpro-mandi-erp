@@ -182,7 +182,7 @@ async function main() {
       });
 
       await page.waitForFunction(() => 
-        document.body.innerText.includes('registered successfully') || 
+        document.body.innerText.includes('Arrival saved') ||
         document.body.innerText.includes('Consignment') || 
         document.body.innerText.includes('PB-08'), 
         { timeout: 10000 }
@@ -194,8 +194,8 @@ async function main() {
     await runTest('Auction & Sales page displays live produce lots and auction bidding', async () => {
       await page.click('button[data-tab="sales"]');
       await page.waitForFunction(() => 
-        document.body.innerText.includes('Live Auction Lots') || 
-        document.body.innerText.includes('Produce on Yard') ||
+        document.body.innerText.includes('Lots to sell') ||
+        document.body.innerText.includes('Stock in yard') ||
         document.body.innerText.includes('बोली') ||
         document.body.innerText.includes('बिक्री') ||
         document.body.innerText.includes('Auction'), 
