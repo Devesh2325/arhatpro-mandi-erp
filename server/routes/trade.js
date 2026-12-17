@@ -21,6 +21,22 @@ const ACTIVE_ARRIVAL = `COALESCE(status, '') != 'Cancelled'`;
 const nameKey = (name) => String(name || '').trim().toLowerCase();
 const fail = (status, message, extra = {}) => Object.assign(new Error(message), { status, ...extra });
 
+// Packing unit of an entry: the one sent, else the produce's own (Settings > Commodities, or
+// the first-time setup), else a 20 kg box as before
+async function unitForProduce(tenantId, commodity, given) {
+  const sent = String(given || '').trim().slice(0, 60);
+  if (sent) return sent;
+  const name = String(commodity || '').trim();
+  if (name) {
+    const row = await queryOne(
+      `SELECT default_unit FROM commodities WHERE tenant_id = ? AND LOWER(TRIM(name_en)) = LOWER(?) ORDER BY active DESC LIMIT 1`,
+      [tenantId, name]
+    );
+    if (row && String(row.default_unit || '').trim()) return String(row.default_unit).trim();
+  }
+  return 'Box (20kg)';
+}
+
 // Freight advance paid at arrival: 'cash' (Rokad) or 'bank' (UPI/bank) moves money now;
 // 'driver_ledger' / 'deduct_farmer' do not
 const freightMoneyMode = (mode) => (mode === 'cash' ? 'cash' : mode === 'bank' ? 'bank' : null);
@@ -775,7 +791,7 @@ router.post('/arrivals', authenticate, async (req, res) => {
     const comm = req.body.commodity || req.body.commodity_name || 'Produce';
     const varName = req.body.variety || '';
     const qty = Math.max(1, parseInt(req.body.quantity || req.body.bags, 10) || 1);
-    const u = req.body.unit || 'Box (20kg)';
+    const u = await unitForProduce(tenantId, comm, req.body.unit);
     const rawTotalF = parseFloat(req.body.totalFreight || req.body.freight_amount);
     const rawAdvF = parseFloat(req.body.freightAdvance || req.body.advance_paid);
     const rawArrRate = parseFloat(req.body.arrivalRate || req.body.arrival_rate);
@@ -1281,6 +1297,8 @@ router.post('/quick-trade', authenticate, async (req, res) => {
     const farmerCratesReturned = parseInt(req.body.farmerCratesReturned || req.body.farmer_crates_returned, 10) || 0;
     const farmerCratesBal = farmerCratesIn - farmerCratesReturned;
     const freightPaymentMode = (req.body.freightPaymentMode || req.body.freight_payment_mode || 'cash').trim();
+    // Packing of this produce (crate, sack...): as sent, else the produce's own unit
+    const lotUnit = await unitForProduce(tenantId, commodity, req.body.unit);
 
     const postedVouchers = [];
     await withTransaction(async () => {
@@ -1298,26 +1316,26 @@ router.post('/quick-trade', authenticate, async (req, res) => {
           commodity, variety, quantity, total_freight, freight_advance_paid, freight_balance, arrival_rate,
           total_arrival_amount, status, transferred_to_lot, lot_id, manual_lot_no, custom_expenses, agent_name, agent_phone,
           inward_type, storage_location, driver_crates_in, driver_crates_out, driver_crates_balance,
-          farmer_crates_in, farmer_crates_returned, farmer_crates_balance, freight_payment_mode, farmer_party_id
+          farmer_crates_in, farmer_crates_returned, farmer_crates_balance, freight_payment_mode, farmer_party_id, unit
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `, [
         consignmentId, tenantId, entryDate, currentTime, (truckNo || 'LOCAL-TRUCK').toUpperCase(),
         dName || null, dPhone || null, farmerName || 'Produce Consignor', farmerPhone || '',
         commodity || 'Produce', selectedVariety, totalArrived, totalF, advF, Math.max(0, totalF - advF),
         arrRate, totalArrAmount, arrivalStatus, lotId, customLot || null, customExpStr, agentName || null, agentPhone || null,
         inwardType, storageLocation || null, driverCratesIn, driverCratesOut, driverCratesBal,
-        farmerCratesIn, farmerCratesReturned, farmerCratesBal, freightPaymentMode, farmerPartyId
+        farmerCratesIn, farmerCratesReturned, farmerCratesBal, freightPaymentMode, farmerPartyId, lotUnit
       ]);
 
       // 2. Sales Lot with Storage and Crate fields
       await run(`
-        INSERT INTO sales_lots (id, tenant_id, arrival_id, commodity_name, variety, farmer_name, farmer_phone, total_quantity, remaining_quantity, arrival_rate, status, truck_no, freight_advance_paid, custom_expenses, agent_name, inward_type, storage_location, crates_balance, farmer_party_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO sales_lots (id, tenant_id, arrival_id, commodity_name, variety, farmer_name, farmer_phone, total_quantity, remaining_quantity, arrival_rate, status, truck_no, freight_advance_paid, custom_expenses, agent_name, inward_type, storage_location, crates_balance, farmer_party_id, unit)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `, [lotId, tenantId, consignmentId, commodity || 'Produce', selectedVariety, farmerName || 'Produce Consignor', farmerPhone || '', totalArrived, remainingQty, arrRate, lotStatus, (truckNo || 'LOCAL-TRUCK').toUpperCase(), advF, customExpStr, agentName || null, inwardType, storageLocation || null,
         // A lot kept for later sale counts its crates like a plain arrival does
         sellLater ? (driverCratesIn || totalArrived) : 0,
-        farmerPartyId]);
+        farmerPartyId, lotUnit]);
 
       // Crate Transactions for Driver and Farmer
       if (driverCratesIn > 0) {

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';
+import { useProduceName } from '../utils/produce';
+import { useSearchPrefill } from '../utils/searchPrefill';
 import { useTenant } from '../context/TenantContext';
 import { getTenantRates, formatPct } from '../utils/rates';
 import { Gavel, Plus, Search, Filter, ShoppingBag, User, CheckCircle, Clock, FileText, ArrowRight, X, AlertCircle, Calendar, Scale, Trash2, MessageCircle } from 'lucide-react';
@@ -17,6 +19,7 @@ const SOLD_PAGE = 30;
 
 export default function Sales() {
   const { t } = useLanguage();
+  const produceName = useProduceName();
   const { user, isImpersonating } = useAuth();
   const isAdmin = !isImpersonating && ['shop_admin', 'super_admin'].includes(user?.role);
   const canWrite = !isImpersonating;
@@ -38,6 +41,12 @@ export default function Sales() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL'); // ALL, ACTIVE, SOLD
+
+  // Quick search (Ctrl+K) picked a stock lot: show just that lot
+  useSearchPrefill('sales', ({ q }) => {
+    setFilterStatus('ALL');
+    setSearchTerm(q || '');
+  });
   const [selectedLotForSale, setSelectedLotForSale] = useState(null);
   const [selectedSplitForPurcha, setSelectedSplitForPurcha] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -395,7 +404,7 @@ export default function Sales() {
                   {/* Lot Details */}
                   <div className="p-5 space-y-3">
                     <div>
-                      <div className="text-lg font-bold text-gray-900">{lot.commodity_name}</div>
+                      <div className="text-lg font-bold text-gray-900">{produceName(lot.commodity_name)}</div>
                       <div className="text-xs text-gray-500 mt-0.5 flex items-center gap-1">
                         <User className="w-3.5 h-3.5 text-gray-400" />
                         {t('sales.farmer')} <span className="font-semibold text-gray-700">{lot.farmer_name}</span> ({lot.source_location || t('sales.local')})
@@ -522,7 +531,7 @@ export default function Sales() {
               <Trash2 className="w-5 h-5 text-rose-700" />
               <div>
                 <h2 className="text-base font-bold text-rose-950">{t('sales.wastageTitle')}</h2>
-                <div className="text-xs text-rose-700">{t('sales.lot')}{wastageLot.lot_number} • {wastageLot.commodity_name} • {t('sales.wastageInStock', { qty: wastageLot.remaining_bags })}</div>
+                <div className="text-xs text-rose-700">{t('sales.lot')}{wastageLot.lot_number} • {produceName(wastageLot.commodity_name)} • {t('sales.wastageInStock', { qty: wastageLot.remaining_bags })}</div>
               </div>
             </div>
             <button onClick={() => setWastageLot(null)} className="text-gray-400 hover:text-gray-600 p-1 rounded-lg">
@@ -635,7 +644,7 @@ export default function Sales() {
               <Gavel className="w-5 h-5 text-indigo-700" />
               <div>
                 <h2 className="text-base font-bold text-indigo-950">{t('sales.recordSplitAuction')}</h2>
-                <div className="text-xs text-indigo-700">{t('sales.lot')}{selectedLotForSale.lot_number} • {selectedLotForSale.commodity_name}</div>
+                <div className="text-xs text-indigo-700">{t('sales.lot')}{selectedLotForSale.lot_number} • {produceName(selectedLotForSale.commodity_name)}</div>
               </div>
             </div>
             <button
@@ -911,7 +920,7 @@ export default function Sales() {
             <div className="space-y-2 text-xs">
               <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.lotNumber')}</span> <span className="font-mono font-bold">{selectedSplitForPurcha.lot?.lot_number}</span></div>
               <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.buyerName')}</span> <span className="font-bold text-gray-900">{selectedSplitForPurcha.buyer_name}</span></div>
-              <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.produce')}</span> <span>{selectedSplitForPurcha.lot?.commodity_name}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500 font-bold">{t('sales.produce')}</span> <span>{produceName(selectedSplitForPurcha.lot?.commodity_name)}</span></div>
               {(() => {
                 const b = savedSaleBill(selectedSplitForPurcha, rates);
                 return (

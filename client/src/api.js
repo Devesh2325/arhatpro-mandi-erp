@@ -50,6 +50,11 @@ export async function apiRequest(endpoint, method = 'GET', body = null) {
   return data;
 }
 
+const commoditiesChanged = (result) => {
+  window.dispatchEvent(new Event('commodities:changed'));
+  return result;
+};
+
 export const API = {
   // Auth
   // adminLogin: sent only by the separate admin sign-in page (the super admin cannot sign in anywhere else)
@@ -73,7 +78,7 @@ export const API = {
   getTenant: (id) => apiRequest(`/tenants/${id}`),
   updateTenant: (id, data) => apiRequest(`/tenants/${id}`, 'PUT', data),
   // First-time setup / "My work": { showCrates, showChambers, showDriverFreight, showAgent, crops, otherCrops, mandiName, shopNo }
-  setupTenant: (id, data) => apiRequest(`/tenants/${encodeURIComponent(id)}/setup`, 'POST', data),
+  setupTenant: (id, data) => apiRequest(`/tenants/${encodeURIComponent(id)}/setup`, 'POST', data).then(commoditiesChanged),
   updateTenantBranding: async (data) => {
     const me = await apiRequest('/auth/me');
     const tId = me.tenant?.id || me.user?.tenant_id;
@@ -119,9 +124,10 @@ export const API = {
     arr.commodities = arr;
     return arr;
   },
-  addCommodity: (data) => apiRequest('/trade/commodities', 'POST', data),
-  updateCommodity: (id, data) => apiRequest(`/trade/commodities/${id}`, 'PUT', data),
-  deleteCommodity: (id) => apiRequest(`/trade/commodities/${id}`, 'DELETE'),
+  // Changes to the produce list tell the screens to reload produce names (utils/produce.js)
+  addCommodity: (data) => apiRequest('/trade/commodities', 'POST', data).then(commoditiesChanged),
+  updateCommodity: (id, data) => apiRequest(`/trade/commodities/${id}`, 'PUT', data).then(commoditiesChanged),
+  deleteCommodity: (id) => apiRequest(`/trade/commodities/${id}`, 'DELETE').then(commoditiesChanged),
   getReportsData: (params = {}) => {
     const q = new URLSearchParams(params).toString();
     return apiRequest(`/trade/reports/data${q ? '?' + q : ''}`);
@@ -313,6 +319,8 @@ export const API = {
   },
   getDriversLedger: () => apiRequest('/ledger/drivers'),
   payDriverFreight: (data) => apiRequest('/ledger/drivers/payment', 'POST', data),
+  // Cancel a freight payment (admin; reason required): its trips owe the freight again
+  cancelDriverPayment: (paymentId, reason) => apiRequest(`/ledger/drivers/payments/${encodeURIComponent(paymentId)}/cancel`, 'POST', { reason }),
   getCratesLedger: () => apiRequest('/ledger/crates'),
   recordCrateMovement: (data) => apiRequest('/ledger/crates/movement', 'POST', data),
   recordPayment: (data) => apiRequest('/ledger/payment', 'POST', data),

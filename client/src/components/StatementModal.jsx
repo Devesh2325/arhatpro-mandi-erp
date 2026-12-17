@@ -12,9 +12,10 @@ import { rateBasisKey } from '../utils/bill';
 //   kind        'buyer' (Bahi-Khata account) or 'farmer' (Kisan Patti / payments)
 //   accountId   buyer account id (kind 'buyer')
 //   farmerName  farmer name (kind 'farmer')
+//   farmerPartyId  the farmer's party, when known (keeps two farmers with the same name apart)
 // For a buyer who owes money the WhatsApp button sends a payment reminder (balance, overdue
 // days, interest, the firm's UPI id).
-export default function StatementModal({ kind, accountId, farmerName, onClose }) {
+export default function StatementModal({ kind, accountId, farmerName, farmerPartyId, onClose }) {
   const { t } = useLanguage();
   const { currentTenant, activeTenant } = useTenant();
   const tenant = currentTenant || activeTenant;
@@ -31,14 +32,14 @@ export default function StatementModal({ kind, accountId, farmerName, onClose })
       const params = { fromDate, toDate };
       const res = kind === 'buyer'
         ? await api.getBuyerStatement(accountId, params)
-        : await api.getFarmerStatement(farmerName, params);
+        : await api.getFarmerStatement(farmerName, { ...params, farmerPartyId });
       setData(res);
     } catch (err) {
       setError(err.message || t('statement.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [kind, accountId, farmerName, fromDate, toDate, t]);
+  }, [kind, accountId, farmerName, farmerPartyId, fromDate, toDate, t]);
 
   useEffect(() => { load(); }, [load]);
 

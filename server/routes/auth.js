@@ -246,6 +246,8 @@ router.post('/signup', signupLimiter, async (req, res) => {
       return res.status(400).json({ error: 'PIN / Password must be at least 4 characters.' });
     }
     const hashedSecret = await bcrypt.hash(cleanPin, 10);
+    // The owner's own name (the firm is shown separately everywhere)
+    const ownerName = String(proprietor).trim();
 
     // The sign-up form asks only for the firm, owner, mobile and PIN: then bType is null, the
     // agency starts with NEW_AGENCY_CONFIG, no sample produce and onboarding_completed = 0
@@ -316,7 +318,7 @@ router.post('/signup', signupLimiter, async (req, res) => {
       `, [
         userId,
         tenantId,
-        `${proprietor.trim()} (${firmName.trim()})`,
+        ownerName,
         `${cleanPhone}@mandi.in`,
         cleanPhone,
         hashedSecret,
@@ -382,7 +384,7 @@ router.post('/signup', signupLimiter, async (req, res) => {
       token = signAuthToken(
         {
           id: userId,
-          name: `${proprietor.trim()} (${firmName.trim()})`,
+          name: ownerName,
           email: `${cleanPhone}@mandi.in`,
           phone: cleanPhone,
           role: 'shop_admin',
@@ -400,7 +402,7 @@ router.post('/signup', signupLimiter, async (req, res) => {
       tenantId,
       user: {
         id: userId,
-        name: `${proprietor.trim()} (${firmName.trim()})`,
+        name: ownerName,
         phone: cleanPhone,
         role: 'shop_admin',
         roleLabel: 'Agency Owner / Partner',

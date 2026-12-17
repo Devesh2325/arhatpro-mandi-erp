@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useTenant } from '../context/TenantContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useProduceName } from '../utils/produce';
 import { INVOCATIONS } from '../constants/letterhead';
 import { getTenantRates, pctOf, overdueInterest, formatPct } from '../utils/rates';
 import { formatRupees, todayIST, dateIST } from '../utils/format';
@@ -36,6 +37,7 @@ export default function Reports() {
   const tenant = currentTenant || activeTenant;
   const rates = getTenantRates(tenant);
   const { t } = useLanguage();
+  const produceName = useProduceName();
 
   // Active Report Tab:
   // BUYER_PURCHA, BUYER_BALANCE, GROWER_BALANCE, BUYER_SUMMARY, GROWER_SUMMARY, GROWER_ARRIVAL, STATUTORY
@@ -807,7 +809,7 @@ export default function Reports() {
                           <span className="font-mono text-[10px] text-slate-400">{s.lot_id || t('reports.lot')}</span>
                         </td>
                         <td className="p-3 font-medium text-slate-800">
-                          {s.commodity_name || t('reports.produce')}
+                          {produceName(s.commodity_name) || t('reports.produce')}
                           {s.variety && <span className="block text-[10px] text-slate-400">{s.variety}</span>}
                         </td>
                         <td className="p-3 text-center font-bold font-mono">{qty}</td>
@@ -1213,7 +1215,7 @@ export default function Reports() {
                           {a.farmer_location && <span className="block text-[10px] font-normal text-slate-400">{a.farmer_location}</span>}
                         </td>
                         <td className="p-3 font-medium text-slate-800">
-                          {a.commodity || a.commodity_name}
+                          {produceName(a.commodity || a.commodity_name)}
                           {a.variety && <span className="block text-[10px] text-slate-400">{a.variety}</span>}
                         </td>
                         <td className="p-3 text-center font-bold font-mono">{bags}</td>
@@ -1387,7 +1389,7 @@ export default function Reports() {
                           {s.buyer_name || t('reports.counterBuyer')}
                         </td>
                         <td className="p-3 font-medium text-slate-800">
-                          {s.commodity_name || t('reports.produce')}
+                          {produceName(s.commodity_name) || t('reports.produce')}
                         </td>
                         <td className="p-3 text-center font-bold font-mono">{qty}</td>
                         <td className="p-3 text-right font-mono">
@@ -1992,7 +1994,7 @@ export default function Reports() {
                 </thead>
                 <tbody>
                   <tr className="border-b border-slate-200">
-                    <td className="p-2.5 font-bold text-slate-900">{selectedPurcha.commodity_name || t('reports.produce')}</td>
+                    <td className="p-2.5 font-bold text-slate-900">{produceName(selectedPurcha.commodity_name) || t('reports.produce')}</td>
                     <td className="p-2.5 text-center font-bold font-mono">
                       {selectedPurcha.quantity}
                       {selectedPurcha.netWeight ? <span className="block text-[10px] font-normal text-slate-500">{t('statement.netWeightKg', { kg: selectedPurcha.netWeight })}</span> : null}
@@ -2081,7 +2083,7 @@ export default function Reports() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td className="py-1 font-bold">{selectedPurcha.commodity_name || t('reports.produce')}</td>
+                    <td className="py-1 font-bold">{produceName(selectedPurcha.commodity_name) || t('reports.produce')}</td>
                     <td className="py-1 text-center font-bold">{selectedPurcha.quantity}</td>
                     <td className="py-1 text-right font-mono">₹{parseFloat(selectedPurcha.rate || 0).toLocaleString()}</td>
                     <td className="py-1 text-right font-mono font-bold">₹{selectedPurcha.gross?.toLocaleString()}</td>

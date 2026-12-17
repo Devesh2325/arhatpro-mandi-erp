@@ -283,7 +283,7 @@ const crypto = require('crypto');
 let schemaFingerprintCache = null;
 function schemaFingerprint() {
   if (!schemaFingerprintCache) {
-    const source = [initSchema, seedInitialData, migrateLegacyPlans, migratePlaintextPasswords, migratePhase2Data, seedStarterBlogPosts, normalizeDdl]
+    const source = [initSchema, seedInitialData, migrateLegacyPlans, migratePlaintextPasswords, migratePhase2Data, seedStarterBlogPosts, migrateOwnerNames, migrateFarmerPartyLinks, normalizeDdl]
       .map(fn => fn.toString()).join('\n');
     schemaFingerprintCache = 'schema:' + crypto.createHash('sha256').update(source).digest('hex').slice(0, 24);
   }
@@ -776,6 +776,32 @@ async function initSchema() {
   `);
   await run(`CREATE INDEX IF NOT EXISTS idx_buyer_receipts_account ON buyer_receipts(tenant_id, account_id)`);
 
+  // Freight paid to drivers: one row per payment, with how much went to which trip
+  // (allocations: JSON [{ arrivalId, paid, balanceCut }]), so a payment can be cancelled later
+  await run(`
+    CREATE TABLE IF NOT EXISTS driver_payments (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL,
+      voucher_no TEXT NOT NULL,
+      date DATE NOT NULL,
+      driver_name TEXT NOT NULL,
+      truck_no TEXT,
+      amount REAL NOT NULL,
+      mode TEXT,
+      money_mode TEXT DEFAULT 'cash', -- cash, bank
+      narration TEXT,
+      allocations TEXT,
+      status TEXT DEFAULT 'Active', -- Active, Cancelled
+      created_by TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      cancelled_at DATETIME,
+      cancelled_by TEXT,
+      cancel_reason TEXT,
+      FOREIGN KEY(tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+    );
+  `);
+  await run(`CREATE INDEX IF NOT EXISTS idx_driver_payments_truck ON driver_payments(tenant_id, truck_no)`);
+
   // Safe migrations for table extensions
   const safeAlter = async (table, columnDef) => {
     try {
@@ -905,6 +931,9 @@ async function initSchema() {
   // Units written off a lot as wastage / shortage (kharab maal)
   await safeAlter('sales_lots', 'wastage_qty INTEGER DEFAULT 0');
   await safeAlter('farmer_settlements', 'wastage_qty INTEGER DEFAULT 0');
+  // The farmer's party on pattis and payments (see migrateFarmerPartyLinks)
+  await safeAlter('farmer_settlements', 'farmer_party_id TEXT');
+  await safeAlter('farmer_payments', 'farmer_party_id TEXT');
   await run(`
     CREATE TABLE IF NOT EXISTS lot_adjustments (
       id TEXT PRIMARY KEY,
@@ -1039,6 +1068,10 @@ async function initSchema() {
       await migrateLegacyPlans();
       // One-time starter blog posts when the blog is empty
       await seedStarterBlogPosts();
+      // One-time: owner names without the firm in brackets
+      await migrateOwnerNames();
+      // Pattis and farmer payments linked to the farmer's party
+      await migrateFarmerPartyLinks();
       // Upgrade any pre-existing plaintext credentials in DB to bcrypt hashes
       await migratePlaintextPasswords();
       await run(`CREATE TABLE IF NOT EXISTS app_migrations (id TEXT PRIMARY KEY, applied_at TEXT)`);
@@ -1166,6 +1199,54 @@ async function migratePhase2Data() {
     });
   } catch (e) {
     console.error('Phase 2 data migration warning:', e.message);
+  }
+}
+
+// One-time: sign-up used to save the owner as "Owner (Firm)". Keep just the owner's name, only
+// where the name is still exactly that (a name the owner changed later is left alone).
+async function migrateOwnerNames() {
+  await run(`CREATE TABLE IF NOT EXISTS app_migrations (id TEXT PRIMARY KEY, applied_at TEXT)`);
+  const done = await queryOne(`SELECT id FROM app_migrations WHERE id = ?`, ['owner_names_v1']);
+  if (done) return;
+  try {
+    await run(`
+      UPDATE users SET name = (SELECT TRIM(t.proprietor) FROM tenants t WHERE t.id = users.tenant_id)
+      WHERE role = 'shop_admin' AND EXISTS (
+        SELECT 1 FROM tenants t
+        WHERE t.id = users.tenant_id AND TRIM(COALESCE(t.proprietor, '')) <> ''
+          AND users.name = TRIM(t.proprietor) || ' (' || TRIM(t.firm_name) || ')'
+      )
+    `);
+    await run(`INSERT INTO app_migrations (id, applied_at) VALUES (?, ?)`, ['owner_names_v1', new Date().toISOString()]);
+  } catch (e) {
+    // Another server instance did it at the same moment
+    console.error('Owner names migration warning:', e.message);
+  }
+}
+
+// Pattis and farmer payments carry the farmer's party id (from the lot, and from the patti for its
+// payments), so two farmers with the same name keep separate accounts. Fills rows saved before the
+// column existed; safe to run again (only empty ids are filled).
+async function migrateFarmerPartyLinks() {
+  try {
+    await run(`
+      UPDATE farmer_settlements SET farmer_party_id = (
+        SELECT l.farmer_party_id FROM sales_lots l WHERE l.id = farmer_settlements.lot_id AND l.tenant_id = farmer_settlements.tenant_id
+      ) WHERE farmer_party_id IS NULL
+    `);
+    await run(`
+      UPDATE farmer_payments SET farmer_party_id = (
+        SELECT s.farmer_party_id FROM farmer_settlements s WHERE s.id = farmer_payments.settlement_id AND s.tenant_id = farmer_payments.tenant_id
+      ) WHERE farmer_party_id IS NULL AND settlement_id IS NOT NULL
+    `);
+    // A cancellation row belongs to the same farmer as the payment it cancels
+    await run(`
+      UPDATE farmer_payments SET farmer_party_id = (
+        SELECT o.farmer_party_id FROM farmer_payments o WHERE o.id = farmer_payments.reversal_of
+      ) WHERE farmer_party_id IS NULL AND reversal_of IS NOT NULL
+    `);
+  } catch (e) {
+    console.error('Farmer party links migration warning:', e.message);
   }
 }
 

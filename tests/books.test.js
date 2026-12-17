@@ -157,6 +157,37 @@ await test('Driver freight balance paid, expense and a manual journal voucher', 
   await booksTie('journal voucher');
 });
 
+await test('A driver freight payment is cancelled: freight is due again and the books still tie', async () => {
+  // A truck with 1,200 freight still due
+  ok(await api('POST', '/trade/quick-trade', {
+    entryDate: today, commodity: 'Banana', farmerName: 'Gurmel Singh', truckNo: 'HR-55-XY-9999', driverName: 'Balwant',
+    totalFreight: 1200, freightAdvance: 0, lots: [{ quantity: 10 }], sellLater: true
+  }, token), 'entry with freight due');
+  const driverRow = async () => (await api('GET', '/ledger/drivers', null, token)).body.drivers.find(d => d.truckNo === 'HR-55-XY-9999');
+  const before = await driverRow();
+  assert(near(before.freightBalance, 1200), `freight due: ${before.freightBalance}`);
+  const pay = await api('POST', '/ledger/drivers/payment', { truckNo: 'HR-55-XY-9999', driverName: 'Balwant', amount: 800, paymentMode: 'Cash' }, token);
+  ok(pay, 'payment');
+  assert(near((await driverRow()).freightBalance, 400), 'freight due after paying 800');
+  const paid = await driverRow();
+  const p = paid.payments.find(x => x.voucher_no === pay.body.voucherNo);
+  assert(p && p.status === 'Active', 'payment listed under the driver');
+  const cash = (await api('GET', '/ledger/cashbook?mode=cash', null, token)).body;
+  const row = (cash.transactions || cash.entries || []).find(x => x.ref_id === p.voucher_no);
+  assert(row && row.cancelKind === 'driverPayment', `Rokad row cancellable: ${row && row.cancelKind}`);
+
+  const noReason = await api('POST', `/ledger/drivers/payments/${encodeURIComponent(p.id)}/cancel`, {}, token);
+  assert(noReason.status === 400, `without a reason: ${noReason.status}`);
+  ok(await api('POST', `/ledger/drivers/payments/${encodeURIComponent(p.id)}/cancel`, { reason: 'Paid twice by mistake' }, token), 'cancel');
+  const after = await driverRow();
+  assert(near(after.freightBalance, before.freightBalance), `freight due back: ${after.freightBalance} vs ${before.freightBalance}`);
+  assert(near(after.freightPaid, before.freightPaid), `paid back to ${after.freightPaid} vs ${before.freightPaid}`);
+  assert(after.payments.find(x => x.id === p.id).status === 'Cancelled', 'marked cancelled');
+  const again = await api('POST', `/ledger/drivers/payments/${encodeURIComponent(p.voucher_no)}/cancel`, { reason: 'again' }, token);
+  assert(again.status === 400 && again.body.code === 'ALREADY_CANCELLED', `second cancel: ${again.status}`);
+  await booksTie('driver payment cancelled');
+});
+
 await test('A sale is cancelled with a reason', async () => {
   const lot = (await lotsList()).find(l => l.id === fixedLot);
   saleToCancel = lot.splitSales.find(s => s.buyer_name === 'Buyer A');

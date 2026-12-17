@@ -381,7 +381,7 @@ router.post('/receipts/:id/cancel', authenticate, canCancel, async (req, res) =>
 
 // ================= 2. ROKAD CASHBOOK =================
 // Which screen can cancel a money-book row (null = not cancellable from the Rokad)
-const CANCEL_KIND = { rokad: 'entry', contra: 'entry', receipt: 'receipt', farmer_payment: 'farmerPayment' };
+const CANCEL_KIND = { rokad: 'entry', contra: 'entry', receipt: 'receipt', farmer_payment: 'farmerPayment', driver_payment: 'driverPayment' };
 const DEFAULT_HEAD = { JAMA: 'Other Receipts', KHARCH: 'Shop Expenses' };
 
 // GET /cashbook?mode=cash|bank&date=YYYY-MM-DD (or fromDate/toDate)
@@ -396,11 +396,20 @@ router.get('/cashbook', authenticate, async (req, res) => {
       `SELECT * FROM cash_transactions WHERE tenant_id = ? AND COALESCE(mode, 'cash') = ? ORDER BY date DESC, created_at DESC`,
       [tenantId, mode]
     );
+    // Driver payments made before they were kept one by one cannot be undone trip by trip: not cancellable
+    const driverVouchers = list.some(tx => tx.ref_type === 'driver_payment')
+      ? new Set((await query(`SELECT voucher_no FROM driver_payments WHERE tenant_id = ?`, [tenantId])).map(p => p.voucher_no))
+      : new Set();
+    const cancelKindOf = (tx) => {
+      if (tx.reversal_of || tx.reversed_by) return null;
+      if (tx.ref_type === 'driver_payment' && !driverVouchers.has(tx.ref_id)) return null;
+      return CANCEL_KIND[tx.ref_type] || null;
+    };
     const rows = list.map(tx => ({
       ...tx,
       date: toDateStr(tx.date || tx.created_at),
       mode,
-      cancelKind: !tx.reversal_of && !tx.reversed_by ? (CANCEL_KIND[tx.ref_type] || null) : null
+      cancelKind: cancelKindOf(tx)
     }));
 
     const tenantRec = await queryOne(`SELECT opening_cash, opening_bank FROM tenants WHERE id = ?`, [tenantId]);
@@ -1162,7 +1171,21 @@ router.get('/drivers', authenticate, async (req, res) => {
       }
     });
 
-    const driversList = Object.values(driverMap);
+    // Freight payments made from this screen (newest first), cancelled ones included and marked
+    const payments = await query(
+      `SELECT id, voucher_no, date, driver_name, truck_no, amount, mode, narration, status, cancel_reason, created_by
+       FROM driver_payments WHERE tenant_id = ? ORDER BY date DESC, created_at DESC`,
+      [tenantId]
+    );
+    payments.forEach(p => {
+      const key = `${(p.truck_no || 'UNKNOWN').trim().toUpperCase()}_${(p.driver_name || '').trim() || 'Driver'}`;
+      if (!driverMap[key]) return;
+      (driverMap[key].payments = driverMap[key].payments || []).push({
+        ...p, date: toDateStr(p.date), amount: parseFloat(p.amount) || 0
+      });
+    });
+
+    const driversList = Object.values(driverMap).map(d => ({ ...d, payments: d.payments || [] }));
 
     const summary = {
       totalDrivers: driversList.length,
@@ -1215,8 +1238,14 @@ router.post('/drivers/payment', authenticate, async (req, res) => {
       createdBy: req.user.name || 'System'
     });
 
-    // 3. Deduct from freight_balance (driver_paid records what was paid after arrival)
+    // 3. Deduct from freight_balance (driver_paid records what was paid after arrival).
+    // allocations remembers what this payment changed on each trip, for cancelling it later.
+    const allocations = [];
     if (arrivalId) {
+      const arv = await queryOne(`SELECT id, freight_balance FROM arrivals WHERE id = ? AND tenant_id = ?`, [arrivalId, tenantId]);
+      if (arv) {
+        allocations.push({ arrivalId: arv.id, paid: amt, balanceCut: r2(Math.min(amt, Math.max(0, parseFloat(arv.freight_balance) || 0))) });
+      }
       await run(`
         UPDATE arrivals
         SET freight_advance_paid = freight_advance_paid + ?,
@@ -1242,9 +1271,16 @@ router.post('/drivers/payment', authenticate, async (req, res) => {
               freight_balance = CASE WHEN freight_balance - ? > 0 THEN freight_balance - ? ELSE 0 END
           WHERE id = ? AND tenant_id = ?
         `, [toDeduct, toDeduct, toDeduct, toDeduct, arv.id, tenantId]);
+        if (toDeduct > 0) allocations.push({ arrivalId: arv.id, paid: r2(toDeduct), balanceCut: r2(toDeduct) });
         remAmt -= toDeduct;
       }
     }
+
+    // 4. The payment itself (shown under the driver, cancellable)
+    await run(`
+      INSERT INTO driver_payments (id, tenant_id, voucher_no, date, driver_name, truck_no, amount, mode, money_mode, narration, allocations, status, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active', ?)
+    `, [uid('DP'), tenantId, autoVoucherNo, today, dName, truck, r2(amt), mode, moneyMode, narration || null, JSON.stringify(allocations), req.user.name || null]);
     });
 
     await auditLog({
@@ -1262,6 +1298,59 @@ router.post('/drivers/payment', authenticate, async (req, res) => {
     res.json({ message: `Successfully paid ₹${amt} to driver ${dName}!`, voucherNo: autoVoucherNo });
   } catch (err) {
     return sendSafeError(res, err, 'Failed to record driver payment.');
+  }
+});
+
+// Cancel a driver payment (admin, with a reason): the freight comes back as due on the trips it
+// paid, and the cash/bank entry and voucher are reversed. :id is the payment id or its voucher no.
+async function cancelDriverPayment({ tenantId, paymentId, reason, user }) {
+  const pay = await queryOne(
+    `SELECT * FROM driver_payments WHERE tenant_id = ? AND (id = ? OR voucher_no = ?)`,
+    [tenantId, paymentId, paymentId]
+  );
+  if (!pay) throw fail(404, 'Driver payment not found.');
+  if (pay.status === 'Cancelled') throw fail(400, 'This payment is already cancelled.', { code: 'ALREADY_CANCELLED' });
+  let allocations = [];
+  try { allocations = JSON.parse(pay.allocations || '[]'); } catch { allocations = []; }
+  for (const a of allocations) {
+    const paid = parseFloat(a.paid) || 0;
+    const cut = parseFloat(a.balanceCut) || 0;
+    await run(`
+      UPDATE arrivals
+      SET freight_advance_paid = CASE WHEN freight_advance_paid - ? > 0 THEN freight_advance_paid - ? ELSE 0 END,
+          driver_paid = CASE WHEN COALESCE(driver_paid, 0) - ? > 0 THEN COALESCE(driver_paid, 0) - ? ELSE 0 END,
+          freight_balance = COALESCE(freight_balance, 0) + ?
+      WHERE id = ? AND tenant_id = ?
+    `, [paid, paid, paid, paid, cut, a.arrivalId, tenantId]);
+  }
+  const today = todayIST();
+  await reverseMoney({ tenantId, refType: 'driver_payment', refId: pay.voucher_no, date: today, time: nowTimeIST(), reason, createdBy: user.name });
+  await reverseVoucher({ tenantId, voucherNo: pay.voucher_no, date: today, reason, createdBy: user.name });
+  await run(`
+    UPDATE driver_payments SET status = 'Cancelled', cancelled_at = CURRENT_TIMESTAMP, cancelled_by = ?, cancel_reason = ?
+    WHERE id = ?
+  `, [user.name || null, reason, pay.id]);
+  return pay;
+}
+
+router.post('/drivers/payments/:id/cancel', authenticate, canCancel, async (req, res) => {
+  try {
+    const tenantId = req.user.tenantId;
+    const reason = cancelReasonOf(req);
+    if (!reason) return res.status(400).json({ error: 'Please give a reason for cancelling.', code: 'REASON_REQUIRED' });
+    let pay;
+    await withTransaction(async () => {
+      pay = await cancelDriverPayment({ tenantId, paymentId: req.params.id, reason, user: req.user });
+    });
+    await auditLog({
+      tenantId, userId: req.user.id, userName: req.user.name, userRole: req.user.role,
+      action: 'CANCEL_DRIVER_PAYMENT', entityType: 'driver_payment', entityId: pay.id,
+      details: `Freight payment ${pay.voucher_no} of ₹${pay.amount} to ${pay.driver_name} (${pay.truck_no || ''}) cancelled: ${reason}`,
+      ipAddress: req.ip
+    });
+    res.json({ message: `Payment ${pay.voucher_no} cancelled.` });
+  } catch (err) {
+    return sendKnownError(res, err, 'Could not cancel the driver payment.');
   }
 });
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';
+import { useProduceName } from '../utils/produce';
 import { useTenant } from '../context/TenantContext';
 import { 
   Truck, 
@@ -37,6 +38,7 @@ const REGISTER_PAGE = 50;
 // screen; onNewEntry opens it)
 export default function Arrivals({ registerOnly = false, onNewEntry }) {
   const { t, localize } = useLanguage();
+  const produceName = useProduceName();
   const { workspaceConfig } = useTenant();
   const { user, isImpersonating } = useAuth();
   const isAdmin = !isImpersonating && ['shop_admin', 'super_admin'].includes(user?.role);
@@ -1145,7 +1147,7 @@ export default function Arrivals({ registerOnly = false, onNewEntry }) {
                             )}
                           </td>
                           <td className="py-3 px-4">
-                            <span className="font-medium text-gray-900">{arr.commodity_name}</span>
+                            <span className="font-medium text-gray-900">{produceName(arr.commodity_name)}</span>
                             {arr.variety && (
                               <span className="text-xs text-gray-500 block">{arr.variety}</span>
                             )}
@@ -1234,7 +1236,7 @@ export default function Arrivals({ registerOnly = false, onNewEntry }) {
               <div><span className="font-bold text-gray-500">{t('arrivals.driver')}</span> {selectedArrival.driver_name || 'N/A'}</div>
               <div><span className="font-bold text-gray-500">{t('arrivals.farmer')}</span> <span className="font-bold">{selectedArrival.farmer_name}</span></div>
               <div><span className="font-bold text-gray-500">{t('arrivals.origin')}</span> {selectedArrival.source_location || 'N/A'}</div>
-              <div><span className="font-bold text-gray-500">{t('arrivals.produce')}</span> {selectedArrival.commodity_name}</div>
+              <div><span className="font-bold text-gray-500">{t('arrivals.produce')}</span> {produceName(selectedArrival.commodity_name)}</div>
               <div><span className="font-bold text-gray-500">{t('arrivals.inwardBags')}</span> <span className="font-bold">{selectedArrival.bags}</span></div>
               <div><span className="font-bold text-gray-500">{t('arrivals.arrivalRate2')}</span> <span className="font-bold text-emerald-700">{Number(selectedArrival.arrival_rate) > 0 ? t('arrivals.nag2', { arrival_rate: selectedArrival.arrival_rate }) : t('arrivals.kachchiArhatConsignment')}</span></div>
               <div><span className="font-bold text-gray-500">{t('arrivals.inwardValue')}</span> <span className="font-bold text-emerald-700">{Number(selectedArrival.arrival_rate) > 0 ? `₹${(Number(selectedArrival.total_arrival_amount) || (Number(selectedArrival.arrival_rate) * Number(selectedArrival.bags))).toLocaleString()}` : 'N/A'}</span></div>

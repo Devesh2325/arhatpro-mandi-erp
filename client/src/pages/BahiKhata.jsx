@@ -4,7 +4,8 @@ import { useLanguage } from '../context/LanguageContext';
 import { CASH_ACCOUNT } from '../constants/accounts';
 import { useTenant } from '../context/TenantContext';
 import { getTenantRates, formatPct } from '../utils/rates';
-import { todayIST } from '../utils/format';
+import { todayIST, formatRupees } from '../utils/format';
+import { useSearchPrefill } from '../utils/searchPrefill';
 import Modal from '../components/Modal';
 import CancelReasonModal from '../components/CancelReasonModal';
 import { useAuth } from '../context/AuthContext';
@@ -38,8 +39,10 @@ import {
   ChevronDown,
   ChevronUp,
   Truck,
-  Package
+  Package,
+  MessageCircle
 } from 'lucide-react';
+import ReminderListModal from '../components/ReminderListModal';
 
 const JOURNAL_PAGE = 100;
 
@@ -97,6 +100,7 @@ export default function BahiKhata({ view }) {
   const [journalLoadingMore, setJournalLoadingMore] = useState(false);
   // Party statement (khata) being viewed: { kind: 'buyer', accountId } or { kind: 'farmer', farmerName }
   const [statementFor, setStatementFor] = useState(null);
+  const [showReminders, setShowReminders] = useState(false);
   const [trialBalance, setTrialBalance] = useState(null);
   const [balanceSheet, setBalanceSheet] = useState(null);
   const [agingData, setAgingData] = useState([]);
@@ -146,6 +150,14 @@ export default function BahiKhata({ view }) {
   // Account Type Filter
   // The "udhaar" menu opens on buyers; farmers have their own Kisan Hisaab screen
   const [accountTypeFilter, setAccountTypeFilter] = useState(view === 'khata' ? 'Buyer' : 'ALL'); // 'ALL', 'Buyer', 'Farmer', 'Driver', 'Agent'
+
+  // Quick search (Ctrl+K) picked a buyer: show them in the list and open their khata
+  useSearchPrefill(view === 'khata' ? 'bahi-khata' : null, ({ q, accountId }) => {
+    setActiveTab('ACCOUNTS');
+    setAccountTypeFilter('Buyer');
+    setSearchTerm(q || '');
+    if (accountId) setStatementFor({ kind: 'buyer', accountId });
+  });
 
   // Cashbook form state
   // openingCash/totalJama/totalKharch/closingBalance describe the day picked (or all days);
@@ -423,6 +435,8 @@ export default function BahiKhata({ view }) {
       askCancel(t('cancelEntry.cancelReceiptTitle'), details, (reason) => api.cancelReceipt(entry.ref_id, reason));
     } else if (entry.cancelKind === 'farmerPayment') {
       askCancel(t('cancelEntry.cancelFarmerPaymentTitle'), details, (reason) => api.cancelFarmerPayment(entry.ref_id, reason));
+    } else if (entry.cancelKind === 'driverPayment') {
+      askCancel(t('drivers.cancelTitle'), details, (reason) => api.cancelDriverPayment(entry.ref_id, reason));
     } else {
       askCancel(t('cancelEntry.cancelEntryTitle'), details, (reason) => api.cancelCashEntry(entry.id, reason));
     }
@@ -1295,22 +1309,63 @@ export default function BahiKhata({ view }) {
                                         </tr>
                                       </thead>
                                       <tbody className="divide-y divide-slate-100 font-mono">
-                                        {(driver.trips || []).map((t, idx) => (
+                                        {(driver.trips || []).map((trip, idx) => (
                                           <tr key={idx} className="hover:bg-slate-50">
-                                            <td className="py-1.5 px-3">{t.date}</td>
-                                            <td className="py-1.5 px-3 font-bold text-slate-800">{t.arrivalId}</td>
-                                            <td className="py-1.5 px-3 font-sans font-medium">{t.farmerName} - {t.quantity} {t.unit} {t('bahiKhata.text')} {t.commodity}</td>
-                                            <td className="py-1.5 px-3 text-right font-bold">₹{t.totalFreight}</td>
-                                            <td className="py-1.5 px-3 text-right text-emerald-700">₹{t.advancePaid}</td>
-                                            <td className="py-1.5 px-3 text-right text-rose-600 font-bold">₹{t.balance}</td>
+                                            <td className="py-1.5 px-3">{trip.date}</td>
+                                            <td className="py-1.5 px-3 font-bold text-slate-800">{trip.arrivalId}</td>
+                                            <td className="py-1.5 px-3 font-sans font-medium">{trip.farmerName} - {trip.quantity} {trip.unit} {t('bahiKhata.text')} {trip.commodity}</td>
+                                            <td className="py-1.5 px-3 text-right font-bold">₹{trip.totalFreight}</td>
+                                            <td className="py-1.5 px-3 text-right text-emerald-700">₹{trip.advancePaid}</td>
+                                            <td className="py-1.5 px-3 text-right text-rose-600 font-bold">₹{trip.balance}</td>
                                             <td className="py-1.5 px-3 text-center font-bold text-amber-800">
-                                              +{t.cratesIn} / -{t.cratesOut} ({t.cratesBal})
+                                              +{trip.cratesIn} / -{trip.cratesOut} ({trip.cratesBal})
                                             </td>
                                           </tr>
                                         ))}
                                       </tbody>
                                     </table>
                                   </div>
+
+                                  {/* Freight payments made here; the owner can cancel one (with a reason) */}
+                                  {(driver.payments || []).length > 0 && (
+                                    <div data-driver-payments className="pt-2 space-y-1.5">
+                                      <span className="font-bold text-[11px] text-slate-600 block uppercase tracking-wide">
+                                        {t('drivers.paymentsTitle')}
+                                      </span>
+                                      <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100">
+                                        {driver.payments.map(p => {
+                                          const cancelled = p.status === 'Cancelled';
+                                          return (
+                                            <div key={p.id} data-driver-payment={p.voucher_no} className={`px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] ${cancelled ? 'text-slate-400' : 'text-slate-600'}`}>
+                                              <span className="font-mono">{p.date}</span>
+                                              <span className="font-mono text-slate-400">{p.voucher_no}</span>
+                                              <span>{p.mode}</span>
+                                              <span className={`font-mono font-bold ${cancelled ? 'line-through' : 'text-emerald-700'}`}>{formatRupees(p.amount)}</span>
+                                              {cancelled && (
+                                                <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 font-bold" title={p.cancel_reason || ''}>
+                                                  {t('drivers.cancelled')}
+                                                </span>
+                                              )}
+                                              {!cancelled && isAdmin && (
+                                                <button
+                                                  type="button"
+                                                  data-cancel-driver-payment
+                                                  onClick={() => askCancel(
+                                                    t('drivers.cancelTitle'),
+                                                    `${p.date} · ${driver.truckNo} (${driver.driverName}) · ${formatRupees(p.amount)}`,
+                                                    (reason) => api.cancelDriverPayment(p.id, reason)
+                                                  )}
+                                                  className="ml-auto inline-flex items-center gap-1 px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 font-bold cursor-pointer"
+                                                >
+                                                  <Ban className="w-3.5 h-3.5" /> {t('drivers.cancel')}
+                                                </button>
+                                              )}
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  )}
                                 </div>
                               </td>
                             </tr>
@@ -2090,12 +2145,24 @@ export default function BahiKhata({ view }) {
                 {t('bahiKhata.statutoryInterestHint', { days: rates.creditDays, pct: formatPct(rates.interestAnnualPct) })}
               </div>
             </div>
-            <button
-              onClick={loadData}
-              className="p-2 text-amber-700 hover:text-amber-900"
-            >
-              <RefreshCw className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                data-open-reminders
+                onClick={() => setShowReminders(true)}
+                disabled={loading || !agingData.some(d => d.id && (d.total_balance || 0) > 0)}
+                className="px-3 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              >
+                <MessageCircle className="w-4 h-4" /> {t('reminders.button')}
+              </button>
+              <button
+                onClick={loadData}
+                className="p-2 text-amber-700 hover:text-amber-900"
+                aria-label={t('common.refresh')}
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
@@ -2146,6 +2213,15 @@ export default function BahiKhata({ view }) {
             </table>
           </div>
         </div>
+      )}
+
+      {showReminders && (
+        <ReminderListModal
+          debtors={agingData}
+          creditDays={rates.creditDays}
+          onClose={() => setShowReminders(false)}
+          onOpenKhata={(d) => setStatementFor({ kind: 'buyer', accountId: d.id })}
+        />
       )}
 
       {statementFor && (

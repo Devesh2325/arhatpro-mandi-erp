@@ -1,5 +1,4 @@
-import en from '../i18n/en.json';
-import hi from '../i18n/hi.json';
+import { getDictionary } from '../i18n/dictionaries';
 
 /**
  * Translates a message the server sent (an error, or a success "message") into
@@ -12,7 +11,6 @@ import hi from '../i18n/hi.json';
  * translation. A message that isn't listed is shown as it came.
  */
 
-const DICTIONARIES = { en, hi };
 const STORAGE_KEY = 'mandi_lang';
 
 let matchers = null;
@@ -20,7 +18,7 @@ let matchers = null;
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function buildMatchers() {
-  matchers = Object.entries(en.serverMsg || {})
+  matchers = Object.entries(getDictionary('en').serverMsg || {})
     .map(([key, text]) => {
       const names = [];
       const pattern = text
@@ -50,13 +48,15 @@ function currentLanguage() {
 
 export function translateServerText(text, language = currentLanguage()) {
   if (typeof text !== 'string' || !text) return text;
-  if (!language || language === 'en' || !DICTIONARIES[language]?.serverMsg) return text;
+  // (a language still loading shows the English message)
+  const dict = getDictionary(language);
+  if (!language || language === 'en' || !dict?.serverMsg) return text;
   if (!matchers) buildMatchers();
   const trimmed = text.trim();
   for (const m of matchers) {
     const hit = m.re.exec(trimmed);
     if (!hit) continue;
-    const target = DICTIONARIES[language].serverMsg[m.key];
+    const target = dict.serverMsg[m.key];
     if (typeof target !== 'string' || !target) return text;
     const vars = {};
     m.names.forEach((name, i) => { vars[name] = hit[i + 1]; });

@@ -2,9 +2,6 @@
   "common": {
     "settings": "सेटिंग्स",
     "super_admin": "सुपर एडमिन",
-    "operations": "मंडी व्यापार",
-    "agency_switcher": "एजेंसी बदलें",
-    "single_agency": "एकल एजेंसी (सुरक्षित)",
     "save": "सुरक्षित करें",
     "saving": "सुरक्षित हो रहा है...",
     "cancel": "रद्द करें",
@@ -137,12 +134,21 @@
     "addNewToMaster": "+ पार्टी मास्टर में नई पार्टी जोड़ें"
   },
   "sidebar": {
-    "clickUpgradeSubscription": "प्लान अपग्रेड करें",
-    "buyPlan": "प्लान लें",
     "firmLogo": "फर्म का लोगो",
     "loadingFirm": "फर्म लोड हो रही है...",
     "auditing": "{name} (ऑडिट जारी)",
-    "viewOnlyAudit": "🔒 केवल देखने हेतु ऑडिट"
+    "viewOnlyAudit": "सिर्फ देखने के लिए ऑडिट",
+    "groupDaily": "रोज़ का काम",
+    "groupAccounts": "हिसाब-किताब",
+    "mainMenu": "मुख्य मेन्यू",
+    "switchAgency": "एजेंसी बदलें",
+    "viewPlans": "प्लान देखें",
+    "planActive": "चालू",
+    "planDaysLeft": "{days} दिन बाकी",
+    "planLastDay": "आज आखिरी दिन",
+    "planGrace": "खत्म · {days} दिन में रिन्यू करें",
+    "planEnded": "खत्म · प्लान चुनें",
+    "planFreeHint": "ज़्यादा सुविधाओं के लिए अपग्रेड करें"
   },
   "arrivals": {
     "n1NewInwardEntryForm": "1. नई गाड़ी आवक फॉर्म",
@@ -1865,7 +1871,15 @@
     "quintal100": "क्विंटल (100 किलो)",
     "box20": "पेटी (20 किलो)",
     "kg": "किलो",
-    "piecesKg": "नग/किलो"
+    "piecesKg": "नग/किलो",
+    "shortCrate": "क्रेट",
+    "shortBox": "पेटी",
+    "shortSack": "बोरी",
+    "shortQuintal": "क्विंटल",
+    "shortBunch": "घहर",
+    "shortPieces": "नग",
+    "shortKg": "किलो",
+    "shortUnits": "नग"
   },
   "plans": {
     "free": "मुफ़्त",
@@ -2955,10 +2969,10 @@
     "stepCash": "रोकड़ की पहली एंट्री लिखें",
     "todayTitle": "आज",
     "cameIn": "आज आया माल",
-    "units": "{qty} नग",
+    "units": "{qty} {unit}",
     "entriesCount": "एंट्री: {count}",
     "sold": "आज की बिक्री",
-    "soldSub": "{qty} नग · खरीदार: {buyers}",
+    "soldSub": "{qty} {unit} · खरीदार: {buyers}",
     "cashInHand": "हाथ में नकद",
     "cashSub": "आज आया {jama} · गया {kharch}",
     "inStock": "स्टॉक में",
@@ -2972,17 +2986,64 @@
     "buyersOwe": "उधार वाले व्यापारी: {count}",
     "overdue": "{days} दिन से पुराने {count} व्यापारी: {amount}",
     "toPay": "किसानों को देना",
-    "farmersToPay": "देने वाले किसान: {count}",
-    "pattiPending": "{count} बिके लॉट की पट्टी अभी बाकी",
+    "farmersToPay": "पट्टी बनी, भुगतान बाकी · किसान: {count}",
+    "pattiPending": "{amount} की बिक्री, पट्टी अभी नहीं बनी · लॉट: {count}",
     "yourRates": "आपके रेट",
     "commission": "कमीशन",
     "marketFee": "मंडी शुल्क",
     "creditDays": "उधार के दिन",
     "days": "{days} दिन",
-    "changeRates": "रेट बदलें"
+    "changeRates": "रेट बदलें",
+    "salesTrend": "पिछले 7 दिन की बिक्री",
+    "weekTotal": "पिछले 7 दिन में {amount}",
+    "yesterday": "कल {value}",
+    "chartTip": "{day}: {amount} · {qty} {unit}",
+    "noSalesWeek": "पिछले 7 दिन में कोई बिक्री नहीं",
+    "chartTable": "दिन के हिसाब से बिक्री",
+    "day": "दिन",
+    "amount": "रकम",
+    "activityTitle": "आज का काम",
+    "activityEmpty": "आज अभी कुछ दर्ज नहीं हुआ।",
+    "activitySale": "{name} को बेचा",
+    "activityArrival": "{name} से माल आया"
   },
   "colorMode": {
     "switchToDark": "डार्क मोड",
     "switchToLight": "लाइट मोड"
+  },
+  "search": {
+    "title": "तुरंत खोजें",
+    "button": "खोजें",
+    "shortcut": "Ctrl K",
+    "placeholder": "खरीदार, किसान, लॉट या स्क्रीन खोजें…",
+    "close": "खोज बंद करें",
+    "loading": "नाम लोड हो रहे हैं…",
+    "noResults": "“{q}” के लिए कुछ नहीं मिला",
+    "screens": "स्क्रीन",
+    "buyers": "खरीदार",
+    "farmers": "किसान",
+    "lots": "स्टॉक लॉट",
+    "hint": "↑↓ से चुनें · Enter से खोलें · Esc से बंद करें"
+  },
+  "reminders": {
+    "button": "उधार रिमाइंडर भेजें",
+    "title": "व्हाट्सऐप पर उधार रिमाइंडर",
+    "help": "हर खरीदार के लिए व्हाट्सऐप दबाएँ: रिमाइंडर लिखा हुआ खुलेगा, आप भेजें दबाएँ। जिन्हें भेज दिया, उन पर आज के लिए टिक लग जाएगा।",
+    "overdue": "{days} दिन से ज़्यादा ({count})",
+    "everyone": "सभी उधार वाले ({count})",
+    "progress": "{count} में से {sent} भेजे",
+    "days": "{days} दिन",
+    "noPhone": "फ़ोन नंबर नहीं है: व्हाट्सऐप पूछेगा किसे भेजना है",
+    "khata": "खाता",
+    "send": "व्हाट्सऐप",
+    "sentAgain": "भेजा · फिर भेजें",
+    "none": "किसी खरीदार का उधार नहीं है।",
+    "noneOverdue": "कोई खरीदार उधार की अवधि से आगे नहीं है। फिर भी याद दिलाना हो तो \"सभी उधार वाले\" चुनें।"
+  },
+  "drivers": {
+    "paymentsTitle": "भाड़ा भुगतान",
+    "cancelled": "रद्द",
+    "cancel": "रद्द करें",
+    "cancelTitle": "यह भाड़ा भुगतान रद्द करें?"
   }
 }

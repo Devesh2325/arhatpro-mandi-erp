@@ -3,6 +3,8 @@ import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useTenant } from '../context/TenantContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useProduceName } from '../utils/produce';
+import { useSearchPrefill } from '../utils/searchPrefill';
 import { formatRupees, todayIST } from '../utils/format';
 import { formatPct } from '../utils/rates';
 import Modal from '../components/Modal';
@@ -68,6 +70,7 @@ function Notice({ message, onClose }) {
 // ─────────────────────────── Make a patti for a lot ───────────────────────────
 function MakePattiModal({ lot, onClose, onSaved }) {
   const { t } = useLanguage();
+  const produceName = useProduceName();
   const [preview, setPreview] = useState(null);
   const [form, setForm] = useState(null); // editable overrides
   const [date, setDate] = useState(todayIST());
@@ -142,7 +145,7 @@ function MakePattiModal({ lot, onClose, onSaved }) {
       <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-emerald-50 rounded-t-2xl">
         <div>
           <h2 className="text-base font-black text-emerald-950">{t('patti.makePatti')}</h2>
-          <div className="text-xs text-emerald-800">{lot.farmerName} • {lot.commodity} • {t('patti.lot')} {lot.lotId}</div>
+          <div className="text-xs text-emerald-800">{lot.farmerName} • {produceName(lot.commodity)} • {t('patti.lot')} {lot.lotId}</div>
         </div>
         <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1"><X className="w-5 h-5" /></button>
       </div>
@@ -297,7 +300,8 @@ function MakePattiModal({ lot, onClose, onSaved }) {
 }
 
 // ─────────────────────────── Pay a farmer ───────────────────────────
-function PayFarmerModal({ farmerName: initialFarmer, settlement, onClose, onPaid }) {
+// farmerPartyId: the farmer picked from the list (two farmers can share a name); empty when typed
+function PayFarmerModal({ farmerName: initialFarmer, farmerPartyId, settlement, onClose, onPaid }) {
   const { t } = useLanguage();
   const [farmerName, setFarmerName] = useState(initialFarmer || settlement?.farmer_name || '');
   const [openPattis, setOpenPattis] = useState([]);
@@ -313,11 +317,11 @@ function PayFarmerModal({ farmerName: initialFarmer, settlement, onClose, onPaid
   useEffect(() => {
     if (!farmerName.trim()) { setOpenPattis([]); return; }
     let cancelled = false;
-    api.getSettlements({ farmer: farmerName.trim(), status: 'open' })
+    api.getSettlements({ farmer: farmerName.trim(), farmerPartyId: farmerPartyId || undefined, status: 'open' })
       .then(list => { if (!cancelled) setOpenPattis(Array.isArray(list) ? list : []); })
       .catch(() => { if (!cancelled) setOpenPattis([]); });
     return () => { cancelled = true; };
-  }, [farmerName]);
+  }, [farmerName, farmerPartyId]);
 
   const selected = openPattis.find(p => p.id === settlementId);
   const totalDue = openPattis.reduce((s, p) => s + (Number(p.balance_due) || 0), 0);
@@ -329,6 +333,7 @@ function PayFarmerModal({ farmerName: initialFarmer, settlement, onClose, onPaid
     try {
       const res = await api.payFarmer({
         farmerName: farmerName.trim(),
+        farmerPartyId: farmerPartyId || undefined,
         settlementId: settlementId || undefined,
         asAdvance: !settlementId && asAdvance,
         amount: Number(amount),
@@ -422,6 +427,7 @@ function PayFarmerModal({ farmerName: initialFarmer, settlement, onClose, onPaid
 // ─────────────────────────── View / print a patti ───────────────────────────
 function ViewPattiModal({ id, tenant, onClose, isAdmin, onChanged }) {
   const { t } = useLanguage();
+  const produceName = useProduceName();
   const [p, setP] = useState(null);
   const [error, setError] = useState('');
   const [cancelPay, setCancelPay] = useState(null);
@@ -438,7 +444,7 @@ function ViewPattiModal({ id, tenant, onClose, isAdmin, onChanged }) {
   // Patti summary for WhatsApp
   const pattiText = (x) => [
     t('patti.waHeader', { firm: tenant?.firm_name || '', name: x.farmer_name }),
-    t('patti.waLine1', { no: x.settlement_no, date: showDate(x.date), commodity: x.commodity || '', qty: x.sold_qty }),
+    t('patti.waLine1', { no: x.settlement_no, date: showDate(x.date), commodity: produceName(x.commodity), qty: x.sold_qty }),
     t('patti.waGross', { amount: formatRupees(x.gross) }),
     t('patti.waDeductions', { amount: formatRupees(x.total_deductions) }),
     t('patti.waNet', { amount: formatRupees(x.net_payable) }),
@@ -476,7 +482,7 @@ function ViewPattiModal({ id, tenant, onClose, isAdmin, onChanged }) {
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div><span className="text-slate-500">{t('patti.farmer')}:</span> <b className="text-sm">{p.farmer_name}</b></div>
               <div className="text-right"><span className="text-slate-500">{t('patti.pattiNo')}:</span> <b className="font-mono">{p.settlement_no}</b></div>
-              <div><span className="text-slate-500">{t('patti.commodity')}:</span> {p.commodity} {p.variety ? `(${p.variety})` : ''}</div>
+              <div><span className="text-slate-500">{t('patti.commodity')}:</span> {produceName(p.commodity)} {p.variety ? `(${p.variety})` : ''}</div>
               <div className="text-right"><span className="text-slate-500">{t('patti.date')}:</span> {showDate(p.date)}</div>
               <div><span className="text-slate-500">{t('patti.truck')}:</span> <span className="font-mono">{p.truck_no}</span></div>
               <div className="text-right"><span className="text-slate-500">{t('patti.lot')}:</span> <span className="font-mono">{p.lot_id}</span></div>
@@ -627,6 +633,7 @@ function CancelPattiModal({ settlement, onClose, onCancelled }) {
 // ─────────────────────────── Page ───────────────────────────
 export default function KisanPatti() {
   const { t } = useLanguage();
+  const produceName = useProduceName();
   const { user, isImpersonating } = useAuth();
   const { currentTenant, activeTenant } = useTenant();
   const tenant = currentTenant || activeTenant;
@@ -650,6 +657,12 @@ export default function KisanPatti() {
   const [cancelFor, setCancelFor] = useState(null);
   const [statementFarmer, setStatementFarmer] = useState(null);
 
+  // Quick search (Ctrl+K) picked a farmer: show their account row
+  useSearchPrefill('kisan-patti', ({ q }) => {
+    setTab('FARMERS');
+    setSearch(q || '');
+  });
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
@@ -670,7 +683,7 @@ export default function KisanPatti() {
   const match = (...vals) => !q || vals.some(v => String(v || '').toLowerCase().includes(q));
   const shownLots = lots.filter(l => match(l.farmerName, l.lotId, l.commodity, l.truckNo));
   const shownPattis = pattis.filter(p => match(p.farmer_name, p.settlement_no, p.lot_id, p.commodity));
-  const shownFarmers = farmers.filter(f => match(f.farmerName, f.phone));
+  const shownFarmers = farmers.filter(f => match(f.farmerName, f.phone, f.place));
 
   const totalDue = farmers.reduce((s, f) => s + (f.balanceDue || 0), 0);
   const totalAdvance = farmers.reduce((s, f) => s + (f.unallocatedAdvance || 0), 0);
@@ -768,7 +781,7 @@ export default function KisanPatti() {
               ) : shownLots.map(l => (
                 <tr key={l.lotId} className="hover:bg-slate-50">
                   <td className="p-3 whitespace-nowrap">{showDate(l.date)}</td>
-                  <td className="p-3 font-bold">{l.farmerName}<span className="block text-[11px] font-normal text-slate-500">{l.commodity}{l.truckNo ? ` • ${l.truckNo}` : ''}</span></td>
+                  <td className="p-3 font-bold">{l.farmerName}<span className="block text-[11px] font-normal text-slate-500">{produceName(l.commodity)}{l.truckNo ? ` • ${l.truckNo}` : ''}</span></td>
                   <td className="p-3 font-mono text-xs">{l.lotId}</td>
                   <td className="p-3 text-right font-mono">
                     {l.soldQty} / {l.totalQty}
@@ -808,7 +821,7 @@ export default function KisanPatti() {
                 <tr key={p.id} className="hover:bg-slate-50">
                   <td className="p-3 font-mono font-bold">{p.settlement_no}</td>
                   <td className="p-3 whitespace-nowrap">{showDate(p.date)}</td>
-                  <td className="p-3 font-bold">{p.farmer_name}<span className="block text-[11px] font-normal text-slate-500">{p.commodity} • {p.lot_id}</span></td>
+                  <td className="p-3 font-bold">{p.farmer_name}<span className="block text-[11px] font-normal text-slate-500">{produceName(p.commodity)} • {p.lot_id}</span></td>
                   <td className="p-3 text-right font-mono">{formatRupees(p.net_payable)}</td>
                   <td className="p-3 text-right font-mono">{formatRupees(p.amount_paid)}</td>
                   <td className="p-3 text-right font-mono font-bold text-rose-700">{formatRupees(p.balance_due)}</td>
@@ -845,8 +858,13 @@ export default function KisanPatti() {
               {shownFarmers.length === 0 ? (
                 <tr><td colSpan="7" className="text-center py-10 text-slate-400">{t('patti.noFarmers')}</td></tr>
               ) : shownFarmers.map(f => (
-                <tr key={f.farmerName} className="hover:bg-slate-50">
-                  <td className="p-3 font-bold">{f.farmerName}{f.phone && <span className="block text-[11px] font-mono font-normal text-slate-500">{f.phone}</span>}</td>
+                <tr key={f.key || f.farmerName} data-farmer-row={f.farmerPartyId || f.farmerName} className="hover:bg-slate-50">
+                  <td className="p-3 font-bold">
+                    {f.farmerName}
+                    {/* Two farmers with the same name: their village tells them apart */}
+                    {f.sameName && f.place && <span className="ml-1 text-[11px] font-semibold text-amber-700">({f.place})</span>}
+                    {f.phone && <span className="block text-[11px] font-mono font-normal text-slate-500">{f.phone}</span>}
+                  </td>
                   <td className="p-3 text-right font-mono">{formatRupees(f.netPayable)}</td>
                   <td className="p-3 text-right font-mono">{formatRupees(f.paidOnPattis)}</td>
                   <td className="p-3 text-right font-mono font-bold text-rose-700">{formatRupees(f.balanceDue)}</td>
@@ -856,11 +874,11 @@ export default function KisanPatti() {
                     {f.unsettledSaleValue > 0 && <span className="block text-[10px] text-slate-500">{formatRupees(f.unsettledSaleValue)}</span>}
                   </td>
                   <td className="p-3 text-right whitespace-nowrap space-x-1">
-                    <button type="button" onClick={() => setStatementFarmer(f.farmerName)} className="px-2 py-1 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 inline-flex items-center gap-1" title={t('statement.farmerHelp')}>
+                    <button type="button" onClick={() => setStatementFarmer({ name: f.farmerName, partyId: f.farmerPartyId || null })} className="px-2 py-1 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 inline-flex items-center gap-1" title={t('statement.farmerHelp')}>
                       <BookOpen className="w-3.5 h-3.5" /> {t('patti.statement')}
                     </button>
                     {canPay && (
-                      <button type="button" onClick={() => setPayFor({ farmerName: f.farmerName })} className="px-2 py-1 rounded-lg text-xs font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-800">{t('patti.pay')}</button>
+                      <button type="button" onClick={() => setPayFor({ farmerName: f.farmerName, farmerPartyId: f.farmerPartyId || null })} className="px-2 py-1 rounded-lg text-xs font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-800">{t('patti.pay')}</button>
                     )}
                   </td>
                 </tr>
@@ -885,6 +903,7 @@ export default function KisanPatti() {
       {payFor && (
         <PayFarmerModal
           farmerName={payFor.farmerName}
+          farmerPartyId={payFor.farmerPartyId}
           settlement={payFor.settlement}
           onClose={() => setPayFor(null)}
           onPaid={(res) => {
@@ -899,7 +918,7 @@ export default function KisanPatti() {
           }}
         />
       )}
-      {statementFarmer && <StatementModal kind="farmer" farmerName={statementFarmer} onClose={() => setStatementFarmer(null)} />}
+      {statementFarmer && <StatementModal kind="farmer" farmerName={statementFarmer.name} farmerPartyId={statementFarmer.partyId} onClose={() => setStatementFarmer(null)} />}
       {viewId && <ViewPattiModal id={viewId} tenant={tenant} isAdmin={isAdmin} onChanged={loadAll} onClose={() => setViewId(null)} />}
       {cancelFor && (
         <CancelPattiModal

@@ -2,9 +2,6 @@
   "common": {
     "settings": "Settings",
     "super_admin": "Super Admin HQ",
-    "operations": "Mandi Operations",
-    "agency_switcher": "Agency Switcher",
-    "single_agency": "Single Agency (Isolated)",
     "save": "Save",
     "saving": "Saving...",
     "cancel": "Cancel",
@@ -137,12 +134,21 @@
     "addNewToMaster": "+ Add new party to Party Master"
   },
   "sidebar": {
-    "clickUpgradeSubscription": "Click to upgrade subscription",
-    "buyPlan": "Buy Plan",
     "firmLogo": "Firm Logo",
     "loadingFirm": "Loading Firm...",
     "auditing": "{name} (Auditing)",
-    "viewOnlyAudit": "🔒 View-Only Audit"
+    "viewOnlyAudit": "View-only audit",
+    "groupDaily": "Daily work",
+    "groupAccounts": "Accounts",
+    "mainMenu": "Main menu",
+    "switchAgency": "Switch agency",
+    "viewPlans": "View plans",
+    "planActive": "Active",
+    "planDaysLeft": "{days} days left",
+    "planLastDay": "Last day today",
+    "planGrace": "Ended · renew within {days} days",
+    "planEnded": "Ended · choose a plan",
+    "planFreeHint": "Upgrade for more features"
   },
   "arrivals": {
     "n1NewInwardEntryForm": "1. New Inward Entry Form",
@@ -1865,7 +1871,15 @@
     "quintal100": "Quintal (100kg)",
     "box20": "Box (20kg)",
     "kg": "Kg",
-    "piecesKg": "Pieces/Kg"
+    "piecesKg": "Pieces/Kg",
+    "shortCrate": "crates",
+    "shortBox": "boxes",
+    "shortSack": "sacks",
+    "shortQuintal": "qtl",
+    "shortBunch": "bunches",
+    "shortPieces": "pcs",
+    "shortKg": "kg",
+    "shortUnits": "units"
   },
   "plans": {
     "free": "Free",
@@ -2955,10 +2969,10 @@
     "stepCash": "Write the first cash entry",
     "todayTitle": "Today",
     "cameIn": "Came in today",
-    "units": "{qty} units",
+    "units": "{qty} {unit}",
     "entriesCount": "Entries: {count}",
     "sold": "Sold today",
-    "soldSub": "{qty} units · buyers: {buyers}",
+    "soldSub": "{qty} {unit} · buyers: {buyers}",
     "cashInHand": "Cash in hand",
     "cashSub": "In {jama} · Out {kharch} today",
     "inStock": "In stock",
@@ -2972,17 +2986,64 @@
     "buyersOwe": "Buyers who owe: {count}",
     "overdue": "{count} buyers past {days} days: {amount}",
     "toPay": "To pay farmers",
-    "farmersToPay": "Farmers to pay: {count}",
-    "pattiPending": "Patti not made yet for {count} sold lots",
+    "farmersToPay": "Patti made, not paid yet · farmers: {count}",
+    "pattiPending": "{amount} sold, patti not made yet · lots: {count}",
     "yourRates": "Your rates",
     "commission": "Commission",
     "marketFee": "Market fee",
     "creditDays": "Credit days",
     "days": "{days} days",
-    "changeRates": "Change rates"
+    "changeRates": "Change rates",
+    "salesTrend": "Sales, last 7 days",
+    "weekTotal": "{amount} in the last 7 days",
+    "yesterday": "Yesterday {value}",
+    "chartTip": "{day}: {amount} · {qty} {unit}",
+    "noSalesWeek": "No sales in the last 7 days",
+    "chartTable": "Sales by day",
+    "day": "Day",
+    "amount": "Amount",
+    "activityTitle": "Today's activity",
+    "activityEmpty": "Nothing entered today yet.",
+    "activitySale": "Sold to {name}",
+    "activityArrival": "Came in from {name}"
   },
   "colorMode": {
     "switchToDark": "Dark mode",
     "switchToLight": "Light mode"
+  },
+  "search": {
+    "title": "Quick search",
+    "button": "Search",
+    "shortcut": "Ctrl K",
+    "placeholder": "Search buyer, farmer, lot or screen…",
+    "close": "Close search",
+    "loading": "Loading names…",
+    "noResults": "Nothing found for “{q}”",
+    "screens": "Screens",
+    "buyers": "Buyers",
+    "farmers": "Farmers",
+    "lots": "Stock lots",
+    "hint": "↑↓ to move · Enter to open · Esc to close"
+  },
+  "reminders": {
+    "button": "Send udhaar reminders",
+    "title": "Udhaar reminders on WhatsApp",
+    "help": "Press WhatsApp for each buyer: it opens with the reminder typed in, you press send. Buyers you have sent to get a tick for today.",
+    "overdue": "Past {days} days ({count})",
+    "everyone": "Everyone with udhaar ({count})",
+    "progress": "{sent} of {count} sent",
+    "days": "{days} days",
+    "noPhone": "No phone saved: WhatsApp will ask whom to send it to",
+    "khata": "Khata",
+    "send": "WhatsApp",
+    "sentAgain": "Sent · send again",
+    "none": "No buyer has udhaar.",
+    "noneOverdue": "No buyer is past the credit period. Pick \"Everyone with udhaar\" to remind them anyway."
+  },
+  "drivers": {
+    "paymentsTitle": "Freight payments",
+    "cancelled": "Cancelled",
+    "cancel": "Cancel",
+    "cancelTitle": "Cancel this freight payment?"
   }
 }
