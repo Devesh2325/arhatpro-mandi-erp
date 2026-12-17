@@ -1,12 +1,8 @@
 {
   "common": {
-    "dashboard": "डैशबोर्ड",
     "quick_trade": "एकल सौदा",
     "arrivals": "गाड़ी आवक",
     "sales": "बोली व बिक्री",
-    "bahi_khata": "बही-खाता एवं रोकड़",
-    "kisan_patti": "किसान पट्टी व भुगतान",
-    "reports": "मंडी रिपोर्ट्स",
     "settings": "एडमिन कॉन्फ़िगरेशन",
     "super_admin": "सुपर एडमिन",
     "operations": "मंडी व्यापार",
@@ -106,7 +102,6 @@
     "selectLanguage": "भाषा चुनें",
     "upgradeBuyPlan": "प्लान अपग्रेड करें",
     "upgrade": "↑ अपग्रेड",
-    "quickTradeF2": "एकल सौदा (F2)",
     "logout": "लॉग आउट",
     "sessionCheckFailed": "आपका साइन-इन जाँचा नहीं जा सका",
     "sessionCheckHelp": "सर्वर से जवाब नहीं मिला। आप अभी भी साइन-इन हैं: इंटरनेट जाँचें और फिर से कोशिश करें।",
@@ -990,9 +985,6 @@
     "blog": "ब्लॉग"
   },
   "quickTrade": {
-    "unifiedTradeSingleFormEngine": "एकल व्यापार एवं त्वरित सौदा इंजन",
-    "freshTradeMode": "नया सौदा मोड",
-    "inwardTruckArrivalMultiLot": "एकल फॉर्म: गाड़ी आवक, बहु-लॉट बिक्री, पल्लेदारी व तत्काल पक्का पर्चा निर्माण।",
     "arrivalCost": "आवक लागत",
     "grossSale": "सकल बिक्री",
     "netMargin": "व्यापारिक मुनाफा",
@@ -1059,10 +1051,7 @@
     "n100Balanced": "100% संतुलित",
     "addBuyerSplit": "नया खरीदार जोड़ें",
     "targetLot": "लॉट सं.",
-    "driverPhone": "फोन",
     "typeSelectBuyer": "खरीदार खोजें या नया जोड़ें...",
-    "processingAtomicTrade": "प्रक्रिया जारी है...",
-    "sealConsignmentGenerateTeepVoucher": "⚡ सौदा सुरक्षित करें व पक्का टीप बनाएं →",
     "formClearedReadyFreshConsignment": "✓ फॉर्म साफ़ हो गया। नई आवक दर्ज करने के लिए तैयार।",
     "consignmentLotQuantitiesMustGreater": "लॉट की मात्रा 0 से अधिक होनी चाहिए।",
     "pleaseAddLeastOneBuyer": "कृपया खरीदार का नाम, मात्रा और भाव के साथ कम से कम एक बिक्री जोड़ें।",
@@ -1081,7 +1070,6 @@
     "n10DigitMobile": "10 अंकों का मोबाइल",
     "crates": "क्रेट",
     "balance": "शेष",
-    "bananaG9GrandNaine": "केला - G9 ग्रैंड नैन",
     "n0AwakRatePerBag": "0 (प्रति बोरी/नग आवक भाव)",
     "eGMarkHn1": "उदा. मार्का HN-1",
     "eGMedium24mm": "उदा. मध्यम 24mm",
@@ -2998,7 +2986,9 @@
     "pleaseAnswerEachQuestionWithYes": "हर सवाल का जवाब हाँ या नहीं में दें।",
     "pleasePickProduceFromTheList": "सूची से माल चुनें, या 60 अक्षर तक का नाम लिखें।",
     "yourSettingsAreSaved": "आपकी सेटिंग्स सेव हो गईं।",
-    "couldNotSaveYourSettings": "आपकी सेटिंग्स सेव नहीं हो सकीं।"
+    "couldNotSaveYourSettings": "आपकी सेटिंग्स सेव नहीं हो सकीं।",
+    "entrySavedLotIsInStockForSale": "एंट्री सेव हो गई। लॉट {lot} बिक्री के लिए स्टॉक में है।",
+    "anEntryKeptForLaterSaleCannotHaveBuyers": "बाद में बेचने वाली एंट्री में खरीदार नहीं हो सकते।"
   },
   "setup": {
     "title": "स्वागत है, {firm}! आइए आपकी दुकान तैयार करें",
@@ -3045,5 +3035,37 @@
     "myWorkHelp": "इन जवाबों से तय होता है कि एंट्री स्क्रीन में कौन से खाने दिखें। इन्हें कभी भी बदल सकते हैं।",
     "savedSettings": "सेव हो गया। आपकी स्क्रीन अपडेट हो गईं।",
     "ownerOnly": "इन्हें सिर्फ़ एजेंसी के मालिक बदल सकते हैं।"
+  },
+  "menu": {
+    "today": "आज",
+    "newEntry": "नई एंट्री",
+    "newEntryF2": "नई एंट्री (F2)",
+    "salesStock": "बिक्री / स्टॉक",
+    "kisanHisaab": "किसान हिसाब",
+    "udhaar": "व्यापारी उधार",
+    "udhaarHelp": "किसका कितना बाकी है, कितने दिन पुराना, क्रेट और ड्राइवर भाड़ा",
+    "rokad": "रोकड़ और बैंक",
+    "rokadHelp": "रोज़ का पैसा आया-गया, नकद और बैंक दोनों",
+    "reports": "रिपोर्ट",
+    "caBooks": "हिसाब-किताब (CA)",
+    "caBooksHelp": "आपके CA के लिए जर्नल, ट्रायल बैलेंस और बैलेंस शीट"
+  },
+  "newEntry": {
+    "title": "नई एंट्री",
+    "subtitle": "जो माल आया वो लिखें: किसान, गाड़ी, माल और मात्रा। खरीदार अभी लिखें, या स्टॉक में रखें और बाद में बेचें।",
+    "tabForm": "नई एंट्री",
+    "tabRegister": "सब एंट्री (गाड़ी रजिस्टर)",
+    "addProduceFirst": "पहले सेटिंग्स में अपना माल जोड़ें, फिर एंट्री करें।",
+    "savedToStock": "एंट्री सेव हो गई। लॉट {lot} ({qty} नग) स्टॉक में है, बेचने के लिए तैयार।",
+    "openStock": "बिक्री / स्टॉक खोलें",
+    "noProduceYet": "अभी कोई माल नहीं जोड़ा (सेटिंग्स में जोड़ें)",
+    "soldNowQuestion": "क्या ये माल अभी बिक गया?",
+    "soldNow": "हाँ, अभी बिका",
+    "soldNowHelp": "नीचे खरीदार, मात्रा और भाव लिखें।",
+    "sellLater": "नहीं, स्टॉक में रखें",
+    "sellLaterHelp": "पूरा माल बिक्री / स्टॉक में जाएगा; वहाँ से बाद में बेचें।",
+    "saveWithSale": "एंट्री और बिक्री सेव करें",
+    "saveToStock": "एंट्री स्टॉक में सेव करें",
+    "buyerPhone": "खरीदार फ़ोन"
   }
 }

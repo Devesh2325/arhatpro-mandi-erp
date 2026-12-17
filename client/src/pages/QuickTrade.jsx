@@ -20,13 +20,25 @@ import PartySearchSelect from '../components/PartySearchSelect';
 import { todayIST } from '../utils/format';
 import { calcSaleAmount } from '../utils/bill';
 
-export default function QuickTrade() {
+// "Nayi Entry": the one screen for a truck / consignment that comes in. Its produce is either
+// sold right away (buyers filled in here) or kept for later (it goes to stock as a live lot
+// and is sold from the Sales / Stock screen). onGoToStock opens that screen.
+export default function QuickTrade({ onGoToStock }) {
   const { activeTenant, workspaceConfig } = useTenant();
   const { t, localize } = useLanguage();
 
   // Fresh initial states - completely clean for new users
   const [entryDate, setEntryDate] = useState(todayIST());
-  const [inwardType, setInwardType] = useState('direct'); // 'direct' or 'storage'
+  // true: sold now (buyer rows below); false: kept in stock to sell later
+  const [saleNow, setSaleNow] = useState(true);
+  // Lot number of the last entry kept for later, for the "go to stock" link
+  const [stockedLotId, setStockedLotId] = useState('');
+  const [inwardType, setInwardTypeState] = useState('direct'); // 'direct' or 'storage'
+  // Goods put in a chamber / cold storage are usually sold later
+  const setInwardType = (type) => {
+    setInwardTypeState(type);
+    if (type === 'storage') setSaleNow(false);
+  };
   const [storageLocation, setStorageLocation] = useState('');
   const [driverName, setDriverName] = useState('');
   const [driverPhone, setDriverPhone] = useState('');
@@ -123,7 +135,9 @@ export default function QuickTrade() {
 
   const resetToFresh = () => {
     setEntryDate(todayIST());
-    setInwardType('direct');
+    setInwardTypeState('direct');
+    setSaleNow(true);
+    setStockedLotId('');
     setStorageLocation('');
     setDriverName('');
     setDriverPhone('');
@@ -201,14 +215,23 @@ export default function QuickTrade() {
     e.preventDefault();
     setMessage('');
     setError('');
+    setStockedLotId('');
+
+    if (commoditiesList.length === 0) {
+      setError(t('newEntry.addProduceFirst'));
+      return;
+    }
 
     if (totalArrived <= 0) {
       setError(t('quickTrade.consignmentLotQuantitiesMustGreater'));
       return;
     }
 
-    const activeBuyerRows = buyerRows.filter(r => (r.buyerName || '').trim() || (parseInt(r.qty, 10) || 0) > 0 || (parseFloat(r.rate) || 0) > 0);
-    if (activeBuyerRows.length === 0) {
+    // Kept for later: no buyer rows are sent at all
+    const activeBuyerRows = saleNow
+      ? buyerRows.filter(r => (r.buyerName || '').trim() || (parseInt(r.qty, 10) || 0) > 0 || (parseFloat(r.rate) || 0) > 0)
+      : [];
+    if (saleNow && activeBuyerRows.length === 0) {
       setError(t('quickTrade.pleaseAddLeastOneBuyer'));
       return;
     }
@@ -233,7 +256,7 @@ export default function QuickTrade() {
       }
     }
 
-    if (totalAllocated > totalArrived) {
+    if (saleNow && totalAllocated > totalArrived) {
       setError(t('quickTrade.allocatedUnitsCannotExceedArrived', { totalAllocated: totalAllocated, totalArrived: totalArrived }));
       return;
     }
@@ -259,7 +282,8 @@ export default function QuickTrade() {
         agentName,
         agentPhone,
         arrivalRate: parseFloat(arrivalRate) || 0,
-        commodity: commodity || (commoditiesList[0]?.name_en || 'Standard Produce'),
+        commodity: commodity || commoditiesList[0]?.name_en || commoditiesList[0]?.name,
+        sellLater: !saleNow,
         totalFreight: parseFloat(totalFreight) || 0,
         freightAdvance: parseFloat(freightAdvance) || 0,
         rateBasis,
@@ -283,8 +307,13 @@ export default function QuickTrade() {
         }
       });
       
-      setMessage(t('quickTrade.consignmentSealedTeepGeneratedUnits', { value: res.consignmentId || 'TC-' + Date.now().toString().slice(-4), value2: res.totalArrived || totalArrived }));
-      
+      if (saleNow) {
+        setMessage(t('quickTrade.consignmentSealedTeepGeneratedUnits', { value: res.consignmentId || 'TC-' + Date.now().toString().slice(-4), value2: res.totalArrived || totalArrived }));
+      } else {
+        setMessage(t('newEntry.savedToStock', { lot: res.lotId, qty: res.totalArrived || totalArrived }));
+        setStockedLotId(res.lotId || '');
+      }
+
       // Auto-reset form for fresh next trade
       setEntryDate(todayIST());
       setManualLotNo('');
@@ -344,13 +373,10 @@ export default function QuickTrade() {
             <span className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold">
               ⚡
             </span>
-            <h1 className="text-xl font-black text-slate-900">{t('quickTrade.unifiedTradeSingleFormEngine')}</h1>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
-              {t('quickTrade.freshTradeMode')}
-            </span>
+            <h1 className="text-xl font-black text-slate-900">{t('newEntry.title')}</h1>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            {t('quickTrade.inwardTruckArrivalMultiLot')}
+            {t('newEntry.subtitle')}
           </p>
         </div>
 
@@ -392,9 +418,20 @@ export default function QuickTrade() {
       </div>
 
       {message && (
-        <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-2xl text-emerald-900 font-bold text-xs flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{message}</span>
+        <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-2xl text-emerald-900 font-bold text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{message}</span>
+          </div>
+          {stockedLotId && onGoToStock && (
+            <button
+              type="button"
+              onClick={onGoToStock}
+              className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold shrink-0 cursor-pointer"
+            >
+              {t('newEntry.openStock')} →
+            </button>
+          )}
         </div>
       )}
 
@@ -721,7 +758,7 @@ export default function QuickTrade() {
                     </option>
                   ))}
                   {commoditiesList.length === 0 && (
-                    <option value="Banana - G9 Grand Naine">{t('quickTrade.bananaG9GrandNaine')}</option>
+                    <option value="">{t('newEntry.noProduceYet')}</option>
                   )}
                 </select>
               </div>
@@ -1002,7 +1039,42 @@ export default function QuickTrade() {
           </div>
         </div>
 
-        {/* Section 3: Buyer Split Allocations */}
+        {/* Sold now, or kept in stock to sell later */}
+        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3">
+          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wide">{t('newEntry.soldNowQuestion')}</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs" role="radiogroup" aria-label={t('newEntry.soldNowQuestion')}>
+            {[
+              { value: true, title: t('newEntry.soldNow'), help: t('newEntry.soldNowHelp'), icon: '🤝' },
+              { value: false, title: t('newEntry.sellLater'), help: t('newEntry.sellLaterHelp'), icon: '📦' }
+            ].map(option => {
+              const selected = saleNow === option.value;
+              return (
+                <button
+                  key={String(option.value)}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setSaleNow(option.value)}
+                  className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
+                    selected
+                      ? 'border-emerald-600 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-500/20'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="text-xl leading-none" aria-hidden="true">{option.icon}</span>
+                  <span className="flex-1">
+                    <span className="font-black text-sm block">{option.title}</span>
+                    <span className="text-[11px] text-slate-500 block">{option.help}</span>
+                  </span>
+                  {selected && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Section 3: Buyer Split Allocations (only when sold now) */}
+        {saleNow && (
         <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
@@ -1051,7 +1123,7 @@ export default function QuickTrade() {
                 <tr className="border-b border-slate-200 text-slate-400 font-bold uppercase text-[10px]">
                   <th className="p-2">{t('quickTrade.targetLot')}</th>
                   <th className="p-2">{t('common.buyer_name')}</th>
-                  <th className="p-2">{t('quickTrade.driverPhone')}</th>
+                  <th className="p-2">{t('newEntry.buyerPhone')}</th>
                   <th className="p-2">{t('common.quantity')}</th>
                   <th className="p-2">{t('common.rate')}</th>
                   <th className="p-2 text-right">{t('common.gross_amount')}</th>
@@ -1182,6 +1254,7 @@ export default function QuickTrade() {
             </table>
           </div>
         </div>
+        )}
 
         {/* Submit Button */}
         <button
@@ -1190,7 +1263,7 @@ export default function QuickTrade() {
           className="w-full py-4 bg-emerald-700 hover:bg-emerald-800 text-white rounded-2xl font-black text-sm shadow-md transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
           <Zap className="w-4 h-4 text-amber-300" />
-          {loading ? t('quickTrade.processingAtomicTrade') : t('quickTrade.sealConsignmentGenerateTeepVoucher')}
+          {loading ? t('common.saving') : (saleNow ? t('newEntry.saveWithSale') : t('newEntry.saveToStock'))}
         </button>
 
       </form>

@@ -1,12 +1,8 @@
 {
   "common": {
-    "dashboard": "Dashboard",
     "quick_trade": "Quick Trade",
     "arrivals": "Inward Arrivals",
     "sales": "Auction & Sales",
-    "bahi_khata": "Bahi-Khata & Rokad",
-    "kisan_patti": "Kisan Patti & Payments",
-    "reports": "Mandi Reports",
     "settings": "Admin Configuration",
     "super_admin": "Super Admin HQ",
     "operations": "Mandi Operations",
@@ -106,7 +102,6 @@
     "selectLanguage": "Select Language",
     "upgradeBuyPlan": "Upgrade — Buy Plan",
     "upgrade": "↑ Upgrade",
-    "quickTradeF2": "Quick Trade (F2)",
     "logout": "Logout",
     "sessionCheckFailed": "Could not check your sign-in",
     "sessionCheckHelp": "The server did not answer. You are still signed in: check your internet and try again.",
@@ -990,9 +985,6 @@
     "blog": "Blog"
   },
   "quickTrade": {
-    "unifiedTradeSingleFormEngine": "Unified Trade & Single Form Engine",
-    "freshTradeMode": "Fresh Trade Mode",
-    "inwardTruckArrivalMultiLot": "Inward truck arrival, multi-lot split sales, palledari, and instant Teep generation in a single atomic form.",
     "arrivalCost": "Arrival Cost",
     "grossSale": "Gross Sale",
     "netMargin": "Net Margin",
@@ -1059,10 +1051,7 @@
     "n100Balanced": "100% Balanced",
     "addBuyerSplit": "Add Buyer Split",
     "targetLot": "Target Lot",
-    "driverPhone": "driver_phone",
     "typeSelectBuyer": "Type or select Buyer...",
-    "processingAtomicTrade": "Processing Atomic Trade...",
-    "sealConsignmentGenerateTeepVoucher": "⚡ Seal Consignment & Generate Teep Voucher →",
     "formClearedReadyFreshConsignment": "✓ Form cleared. Ready for fresh consignment entry.",
     "consignmentLotQuantitiesMustGreater": "Consignment lot quantities must be greater than 0.",
     "pleaseAddLeastOneBuyer": "Please add at least one buyer sale with buyer name, quantity and rate.",
@@ -1081,7 +1070,6 @@
     "n10DigitMobile": "10-digit mobile",
     "crates": "Crates",
     "balance": "Balance",
-    "bananaG9GrandNaine": "Banana - G9 Grand Naine",
     "n0AwakRatePerBag": "0 (Awak Rate per Bag/Nag)",
     "eGMarkHn1": "e.g. Mark HN-1",
     "eGMedium24mm": "e.g. Medium 24mm",
@@ -2998,7 +2986,9 @@
     "pleaseAnswerEachQuestionWithYes": "Please answer each question with yes or no.",
     "pleasePickProduceFromTheList": "Please pick produce from the list, or type a name of up to 60 letters.",
     "yourSettingsAreSaved": "Your settings are saved.",
-    "couldNotSaveYourSettings": "Could not save your settings."
+    "couldNotSaveYourSettings": "Could not save your settings.",
+    "entrySavedLotIsInStockForSale": "Entry saved. Lot {lot} is in stock for sale.",
+    "anEntryKeptForLaterSaleCannotHaveBuyers": "An entry kept for later sale cannot have buyers."
   },
   "setup": {
     "title": "Welcome, {firm}! Let's set up your shop",
@@ -3045,5 +3035,37 @@
     "myWorkHelp": "These answers decide which fields your entry screens show. You can change them any time.",
     "savedSettings": "Saved. Your screens are updated.",
     "ownerOnly": "Only the agency owner can change these."
+  },
+  "menu": {
+    "today": "Today",
+    "newEntry": "New Entry",
+    "newEntryF2": "New Entry (F2)",
+    "salesStock": "Sales / Stock",
+    "kisanHisaab": "Farmer Accounts",
+    "udhaar": "Buyer Udhaar",
+    "udhaarHelp": "Who owes how much, overdue days, crates and driver freight",
+    "rokad": "Cash & Bank",
+    "rokadHelp": "Money in and out, day by day, for cash and bank",
+    "reports": "Reports",
+    "caBooks": "Books (for CA)",
+    "caBooksHelp": "Journal, trial balance and balance sheet for your accountant"
+  },
+  "newEntry": {
+    "title": "New Entry",
+    "subtitle": "Write what came in: farmer, gaadi, produce and quantity. Add the buyers now, or keep it in stock to sell later.",
+    "tabForm": "New entry",
+    "tabRegister": "All entries (gaadi register)",
+    "addProduceFirst": "Add your produce first in Settings, then make the entry.",
+    "savedToStock": "Entry saved. Lot {lot} ({qty} units) is in stock, ready to sell.",
+    "openStock": "Open Sales / Stock",
+    "noProduceYet": "No produce added yet (add it in Settings)",
+    "soldNowQuestion": "Was this maal sold right now?",
+    "soldNow": "Yes, sold now",
+    "soldNowHelp": "Write the buyers, quantity and rate below.",
+    "sellLater": "No, keep in stock",
+    "sellLaterHelp": "The full quantity goes to Sales / Stock; sell it from there later.",
+    "saveWithSale": "Save entry and sale",
+    "saveToStock": "Save entry to stock",
+    "buyerPhone": "Buyer phone"
   }
 }

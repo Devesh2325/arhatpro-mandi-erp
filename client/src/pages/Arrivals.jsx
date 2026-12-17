@@ -33,13 +33,15 @@ import { ListFooter, DateRangeFilter } from '../components/ListControls';
 
 const REGISTER_PAGE = 50;
 
-export default function Arrivals() {
+// registerOnly: show just the register of entries (new entries are made on the New Entry
+// screen; onNewEntry opens it)
+export default function Arrivals({ registerOnly = false, onNewEntry }) {
   const { t, localize } = useLanguage();
   const { workspaceConfig } = useTenant();
   const { user, isImpersonating } = useAuth();
   const isAdmin = !isImpersonating && ['shop_admin', 'super_admin'].includes(user?.role);
   const [cancelArrivalTarget, setCancelArrivalTarget] = useState(null);
-  const [activeView, setActiveView] = useState('FORM'); // 'FORM' (Default: Inline full-page entry form) | 'REGISTER' (Consignments Register)
+  const [activeView, setActiveView] = useState(registerOnly ? 'REGISTER' : 'FORM'); // 'FORM' (Default: Inline full-page entry form) | 'REGISTER' (Consignments Register)
   const [arrivals, setArrivals] = useState([]);
   const [commodities, setCommodities] = useState([]);
   const [varieties, setVarieties] = useState([]);
@@ -271,6 +273,7 @@ export default function Arrivals() {
       </datalist>
 
       {/* Top Navigation Tabs: New Entry vs Register */}
+      {!registerOnly && (
       <div className="flex border-b border-gray-200 gap-2 overflow-x-auto pb-1 text-xs font-bold select-none">
         <button
           type="button"
@@ -304,6 +307,7 @@ export default function Arrivals() {
           </span>
         </button>
       </div>
+      )}
 
       {message && (
         <div className={`p-4 rounded-2xl flex items-center justify-between gap-3 text-xs font-bold shadow-xs ${
@@ -983,11 +987,15 @@ export default function Arrivals() {
             </div>
             <div className="flex items-center gap-3">
               <button
-                onClick={() => { setActiveView('FORM'); setMessage(null); }}
+                onClick={() => {
+                  if (registerOnly) { if (onNewEntry) onNewEntry(); return; }
+                  setActiveView('FORM');
+                  setMessage(null);
+                }}
                 className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl shadow-xs transition-colors cursor-pointer text-xs"
               >
                 <Plus className="w-4 h-4" />
-                {t('arrivals.newTruckArrivalForm')}
+                {registerOnly ? t('newEntry.title') : t('arrivals.newTruckArrivalForm')}
               </button>
             </div>
           </div>

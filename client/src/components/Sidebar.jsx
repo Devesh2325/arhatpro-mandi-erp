@@ -5,9 +5,9 @@ import { useLanguage } from '../context/LanguageContext';
 import FirmLogo from './FirmLogo';
 import {
   LayoutDashboard,
-  Zap, 
-  Truck, 
-  Tag, 
+  Zap,
+  Wallet,
+  Tag,
   BookOpen,
   ClipboardCheck,
   FileText,
@@ -34,14 +34,16 @@ export default function Sidebar({ activeTab, setActiveTab }) {
     Enterprise: 'bg-purple-100 text-purple-900 border-purple-200'
   };
 
+  // The menu follows the day's work: what came in, what was sold, whom to pay, who owes, cash.
+  // `also` lists other screen ids that belong to the same menu item.
   const navItems = [
-    { id: 'dashboard', label: t('common.dashboard'), icon: LayoutDashboard, shortcut: 'F1' },
-    { id: 'quick-trade', label: t('common.quick_trade'), icon: Zap, shortcut: 'F2' },
-    { id: 'arrivals', label: t('common.arrivals'), icon: Truck, shortcut: 'F3' },
-    { id: 'sales', label: t('common.sales'), icon: Tag, shortcut: 'F4' },
-    { id: 'bahi-khata', label: t('common.bahi_khata'), icon: BookOpen, shortcut: 'F5' },
-    { id: 'kisan-patti', label: t('common.kisan_patti'), icon: ClipboardCheck, shortcut: 'F7' },
-    { id: 'reports', label: t('common.reports'), icon: FileText, shortcut: 'F6' },
+    { id: 'dashboard', label: t('menu.today'), icon: LayoutDashboard, shortcut: 'F1' },
+    { id: 'quick-trade', also: ['arrivals'], label: t('menu.newEntry'), icon: Zap, shortcut: 'F2' },
+    { id: 'sales', label: t('menu.salesStock'), icon: Tag, shortcut: 'F4' },
+    { id: 'kisan-patti', label: t('menu.kisanHisaab'), icon: ClipboardCheck, shortcut: 'F7' },
+    { id: 'bahi-khata', label: t('menu.udhaar'), icon: BookOpen, shortcut: 'F5' },
+    { id: 'rokad', label: t('menu.rokad'), icon: Wallet, shortcut: 'F8' },
+    { id: 'reports', label: t('menu.reports'), icon: FileText, shortcut: 'F6' },
     { id: 'settings', label: t('common.settings'), icon: Settings, shortcut: 'F9' }
   ];
 
@@ -119,7 +121,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
 
           {navItems.map(item => {
             const Icon = item.icon;
-            const isActive = activeTab === item.id;
+            const isActive = activeTab === item.id || (item.also || []).includes(activeTab);
             return (
               <button
                 key={item.id}
