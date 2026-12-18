@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Crown, AlertTriangle, X } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { PLAN_LIMITS, usersText } from '../constants/plans';
 
 // 'YYYY-MM-DD' -> 'DD-MM-YYYY'
 const formatDateIN = (s) => String(s || '').slice(0, 10).split('-').reverse().join('-');
@@ -22,6 +23,11 @@ export default function PlanBanner({ planState, canBuy, onViewPlans }) {
 
   const plan = t(`plans.${String(st.plan || 'free').toLowerCase()}`);
   const date = st.validUntil ? formatDateIN(st.validUntil) : '';
+  // What the Free plan allows now (from the server's answer, else the limits in use)
+  const free = st.limits && st.effectivePlan === 'Free' ? st.limits : PLAN_LIMITS.Free;
+  const limits = free.consignmentsPerMonth == null
+    ? t('planBanner.freeLimitsUnlimited', { users: usersText(t, free) })
+    : t('planBanner.freeLimits', { entries: Number(free.consignmentsPerMonth).toLocaleString('en-IN'), users: usersText(t, free) });
   let text = '';
   let urgent = false;
 
@@ -33,10 +39,10 @@ export default function PlanBanner({ planState, canBuy, onViewPlans }) {
     text = t('planBanner.grace', { plan, date, days: st.graceDaysLeft });
     urgent = true;
   } else if (st.state === 'trial_ended') {
-    text = t('planBanner.trialEnded', { plan });
+    text = t('planBanner.trialEnded', { plan, limits });
     urgent = true;
   } else if (st.state === 'expired') {
-    text = t('planBanner.expired', { plan, date });
+    text = t('planBanner.expired', { plan, date, limits });
     urgent = true;
   }
   if (!text) return null;

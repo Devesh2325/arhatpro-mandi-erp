@@ -29,6 +29,7 @@ import ColorModeToggle from './components/ColorModeToggle';
 import { setColorModeEnabled } from './utils/colorMode';
 import LandingPage from './pages/LandingPage';
 import BlogPage, { isBlogPath } from './pages/BlogPage';
+import LegalPage, { isLegalPath } from './pages/LegalPage';
 import ChangePinModal from './components/ChangePinModal';
 import QuickSearch from './components/QuickSearch';
 import PlanBanner from './components/PlanBanner';
@@ -91,7 +92,7 @@ function MandiApp() {
 
   // Light / dark mode is for the signed-in app; the website, blog and sign-in pages keep their own look
   useEffect(() => {
-    setColorModeEnabled(isAuthenticated && !(isBlogPath() && !isAdminPath()));
+    setColorModeEnabled(isAuthenticated && !((isBlogPath() || isLegalPath()) && !isAdminPath()));
   });
 
   // Global F1-F9 keyboard navigation (when focus is outside form inputs)
@@ -123,6 +124,10 @@ function MandiApp() {
   // The public blog (/blog, /blog/<post>) is open to everyone, signed in or not; not on the admin domain
   if (isBlogPath() && !isAdminPath()) {
     return <BlogPage />;
+  }
+  // Terms, Privacy and Refund pages: public, like the blog
+  if (isLegalPath() && !isAdminPath()) {
+    return <LegalPage />;
   }
 
   if (loading) {

@@ -554,3 +554,26 @@ CREATE INDEX IF NOT EXISTS idx_tenant_followups_tenant ON tenant_followups(tenan
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS workspace_config TEXT;
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS onboarding_completed INTEGER DEFAULT 1;
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS feature_overrides TEXT;
+
+-- ---- Super admin console: keys for Razorpay / email, saved encrypted (see server/utils/secrets.js) ----
+CREATE TABLE IF NOT EXISTS app_secrets (
+  secret_key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT,
+  updated_by TEXT
+);
+
+-- ---- Super admin console: server and browser errors (see server/utils/errorLog.js) ----
+CREATE TABLE IF NOT EXISTS error_logs (
+  id TEXT PRIMARY KEY,
+  source TEXT,
+  status INTEGER,
+  message TEXT,
+  detail TEXT,
+  path TEXT,
+  created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_error_logs_created ON error_logs(created_at);
+
+-- Plan payments: the invoice as issued (seller, buyer, tax split)
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS invoice_data TEXT;

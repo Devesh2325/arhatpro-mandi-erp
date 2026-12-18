@@ -6,8 +6,16 @@ const LONG_TEXT_MAX = 60000;
 const LONG_TEXT_KEYS = new Map([
   ['postBody', LONG_TEXT_MAX],   // a blog post
   ['coverImage', 200000],         // a blog cover uploaded as a data:image URL (sanitizeSafeUrl allows up to 200000)
-  ['logo_url', 200000]            // an agency logo uploaded as a data:image URL (was cut at 4000 and saved broken)
+  ['logo_url', 200000],           // an agency logo uploaded as a data:image URL (was cut at 4000 and saved broken)
+  // Legal pages (Super Admin → Business & payments → Legal pages), Markdown. A little over the
+  // 30000 the setting allows, so a longer page gets a clear error instead of being cut
+  ['termsEn', 31000], ['termsHi', 31000],
+  ['privacyEn', 31000], ['privacyHi', 31000],
+  ['refundEn', 31000], ['refundHi', 31000]
 ]);
+// Kept exactly as typed (only NUL bytes removed): the email sender is written "Name <address>",
+// which the tag cleaning would cut. It is only ever sent to the email service and shown as text.
+const RAW_TEXT_KEYS = new Map([['email_from', 300]]);
 
 /**
  * Sanitize an untrusted string to mitigate Stored/Reflected XSS and control-char attacks
@@ -45,6 +53,8 @@ function sanitizeValue(input, depth = 0) {
       // only strip NUL bytes and enforce max length
       if (key === 'password' || key === 'pin' || key === 'pinOrPassword' || key === 'newPin' || key === 'currentPin') {
         out[key] = typeof value === 'string' ? value.replace(/\0/g, '').slice(0, 128) : value;
+      } else if (RAW_TEXT_KEYS.has(key) && typeof value === 'string') {
+        out[key] = value.replace(/\0/g, '').slice(0, RAW_TEXT_KEYS.get(key));
       } else if (LONG_TEXT_KEYS.has(key) && typeof value === 'string') {
         // Long text (a blog post): same cleaning, larger limit
         out[key] = sanitizeString(value, LONG_TEXT_KEYS.get(key));
@@ -91,6 +101,18 @@ function sanitizeSafeUrl(url) {
 function sendSafeError(res, err, publicMessage = 'An internal error occurred.', status = 500) {
   const isDebug = process.env.NODE_ENV === 'development' && process.env.DEBUG === 'true';
   console.error(`[API Error ${status}] ${publicMessage}:`, err?.message || err);
+  // Server faults go to the super admin's error list (never blocks or fails the reply)
+  if (status >= 500) {
+    try {
+      require('../utils/errorLog').logError({
+        source: 'server',
+        status,
+        message: publicMessage,
+        detail: err?.message || String(err || ''),
+        path: res.req ? `${res.req.method} ${(res.req.originalUrl || res.req.url || '').split('?')[0]}` : ''
+      });
+    } catch (e) { /* logging must never break the reply */ }
+  }
   return res.status(status).json({
     error: isDebug && err?.message ? `${publicMessage} (${err.message})` : publicMessage
   });

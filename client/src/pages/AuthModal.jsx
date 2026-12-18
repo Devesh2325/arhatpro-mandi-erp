@@ -375,6 +375,13 @@ export default function AuthModal({
           >
             {loading ? t('auth.provisioningAgency') : t('auth.registerLaunchStoreMandi')}
           </button>
+          <p className="text-[11px] text-slate-500 text-center leading-relaxed">
+            {t('auth.agreePrefix')}{' '}
+            <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-800 hover:underline">{t('legal.termsTitle')}</a>{' '}
+            {t('auth.agreeAnd')}{' '}
+            <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-800 hover:underline">{t('legal.privacyTitle')}</a>
+            {t('auth.agreeSuffix')}
+          </p>
         </form>
       )}
     </>

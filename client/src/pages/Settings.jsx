@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { unitLabel } from '../i18n/units';
 import { HINDI_NAME_EXAMPLES } from '../constants/examples';
-import { PLAN_PRICES, annualSavingPct, GST_PCT, quotePlan } from '../constants/plans';
+import { PLAN_PRICES, annualSavingPct, GST_PCT, quotePlan, planLimitLines } from '../constants/plans';
 import { openRazorpayCheckout } from '../utils/razorpay';
 import { getTenantRates } from '../utils/rates';
 import { todayIST } from '../utils/format';
@@ -44,6 +44,7 @@ import {
 } from 'lucide-react';
 import ResetPinModal from '../components/ResetPinModal';
 import PlanUsageMeter from '../components/PlanUsageMeter';
+import InvoiceModal from '../components/InvoiceModal';
 
 // Settings screens, grouped the way an agency thinks of them
 const SETTINGS_GROUPS = [
@@ -116,6 +117,7 @@ export default function Settings() {
   const [checkoutError, setCheckoutError] = useState('');
   const [paymentConfig, setPaymentConfig] = useState(null);
   const [paymentHistory, setPaymentHistory] = useState([]);
+  const [invoicePaymentId, setInvoicePaymentId] = useState(null);
   const [planUsage, setPlanUsage] = useState(null);
   // Plan the agency is on now (Free once a trial or a paid plan's grace days are over)
   const planState = planUsage || tenant?.plan_state || null;
@@ -680,8 +682,7 @@ export default function Settings() {
       tag: t('settings.freeForever'),
       color: 'slate',
       features: [
-        t('plans.freeFeature1'),
-        t('plans.freeFeature2'),
+        ...planLimitLines(t, 'Free'),
         t('plans.freeFeature3'),
         t('plans.freeFeature4'),
         t('plans.freeFeature5')
@@ -695,8 +696,7 @@ export default function Settings() {
       tag: t('settings.bestSmallAgencies'),
       color: 'blue',
       features: [
-        t('plans.starterFeature1'),
-        t('plans.starterFeature2'),
+        ...planLimitLines(t, 'Starter'),
         t('plans.starterFeature3'),
         t('plans.starterFeature4'),
         t('plans.starterFeature5'),
@@ -712,8 +712,7 @@ export default function Settings() {
       popular: true,
       color: 'emerald',
       features: [
-        t('plans.proFeature1'),
-        t('plans.proFeature2'),
+        ...planLimitLines(t, 'Pro'),
         t('plans.proFeature3'),
         t('plans.proFeature4'),
         t('plans.proFeatureExtras'),
@@ -730,7 +729,7 @@ export default function Settings() {
       tag: t('plans.enterpriseTag'),
       color: 'purple',
       features: [
-        t('plans.enterpriseFeature1'),
+        ...planLimitLines(t, 'Enterprise'),
         t('plans.enterpriseFeature2'),
         t('plans.enterpriseFeature3'),
         t('plans.enterpriseFeature4'),
@@ -2360,7 +2359,13 @@ export default function Settings() {
                             {t(`settings.payStatus_${['paid', 'failed'].includes(p.status) ? p.status : 'created'}`)}
                           </span>
                         </td>
-                        <td className="py-2 font-mono text-slate-600">{p.invoiceNo || '-'}</td>
+                        <td className="py-2 font-mono text-slate-600">
+                          {p.status === 'paid' && p.invoiceNo ? (
+                            <button type="button" onClick={() => setInvoicePaymentId(p.id)} className="text-emerald-700 hover:underline font-bold" title={t('invoice.view')}>
+                              {p.invoiceNo}
+                            </button>
+                          ) : (p.invoiceNo || '-')}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -2368,6 +2373,7 @@ export default function Settings() {
               </div>
             )}
           </div>
+          {invoicePaymentId && <InvoiceModal paymentId={invoicePaymentId} onClose={() => setInvoicePaymentId(null)} />}
         </div>
       )}
 

@@ -25,8 +25,12 @@ export default function QuickSearch({ open, onClose, setActiveTab }) {
 
   // Names and lots, loaded when opened (kept for a minute)
   useEffect(() => {
-    if (!open) return;
-    setQ('');
+    // Cleared when the box closes, not when it opens: clearing on open could run after the first
+    // typed letter and leave the last search in front of it ("gurmelPB-10")
+    if (!open) {
+      setQ('');
+      return;
+    }
     setCursor(0);
     setTimeout(() => inputRef.current?.focus(), 0);
     if (data.tenantId === tenantId && Date.now() - data.at < STALE_MS) return;

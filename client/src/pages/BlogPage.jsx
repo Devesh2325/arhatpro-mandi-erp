@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Calendar, User, BookOpen } from 'lucide-react';
 import { api } from '../api';
 import { useLanguage, SUPPORTED_LANGUAGES } from '../context/LanguageContext';
 import Markdown from '../utils/markdown';
+import { LegalLinks } from './LegalPage';
 
 const PAGE_SIZE = 12;
 
@@ -74,6 +75,7 @@ export default function BlogPage() {
       <footer className="border-t border-stone-200">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 text-xs text-stone-500 flex flex-col sm:flex-row justify-between gap-2">
           <span>{t('landing.copyright', { year: new Date().getFullYear() })}</span>
+          <LegalLinks />
           <a href="/" className="font-semibold text-emerald-800 hover:underline">{t('blog.backToSite')}</a>
         </div>
       </footer>

@@ -4,15 +4,29 @@
 //   sections  which parts of the home page are shown: { hero: true, solutions: false, ... }
 //   seo       browser title and search description: { title_en, title_hi, description_en, description_hi }
 //   pricing   plan prices in rupees before GST: { Starter: { monthly, annual }, Pro: {...}, Enterprise: {...} }
+//   business  who sells the plans, for invoices, GST and the legal pages (Super Admin → Business & payments):
+//             { legalName, address, gstRegistered, gstin, stateCode, pan, sac, gstPct, invoicePrefix,
+//               grievanceName, grievanceEmail }. Not GST-registered = no GST is added to plan prices.
+//   plans     trial length and what each plan allows: { trialDays, limits: { Free: { users, consignmentsPerMonth }, ... } }
+//             (consignmentsPerMonth null = unlimited)
+//   legal     the Terms, Privacy and Refund pages in Markdown: { termsEn, termsHi, privacyEn, privacyHi, refundEn, refundHi }
+//             (empty = the built-in text, see utils/legalPages.js)
 //
 // Each is one row of site_settings (setting_key, value as JSON). Settings are cached for a short time per
 // server instance; refreshSiteSettings() runs before API requests so prices charged always follow them.
 
 const { query, run } = require('../database/db');
-const { DEFAULT_PLAN_PRICES, PAID_PLANS, applyPriceOverrides } = require('./plans');
+const {
+  DEFAULT_PLAN_PRICES, PAID_PLANS, applyPriceOverrides, applyPlanOverrides, applyGstPct, DEFAULT_GST_PCT, PLAN_LIMITS
+} = require('./plans');
 const { isValidEmail } = require('./mailer');
+const { refreshSecrets } = require('./secrets');
+const { GST_STATES, GSTIN_RE } = require('./invoice');
 
-const SETTING_KEYS = ['content', 'contact', 'sections', 'seo', 'pricing'];
+const SETTING_KEYS = ['content', 'contact', 'sections', 'seo', 'pricing', 'business', 'plans', 'legal'];
+const LEGAL_FIELDS = ['termsEn', 'termsHi', 'privacyEn', 'privacyHi', 'refundEn', 'refundHi'];
+const MAX_LEGAL_TEXT = 30000;
+const DEFAULT_BUSINESS = Object.freeze({ gstRegistered: true, gstPct: DEFAULT_GST_PCT, invoicePrefix: 'AP' });
 const SECTION_IDS = ['hero', 'solutions', 'features', 'pricing', 'contact', 'whatsappButton', 'blog'];
 const CONTENT_LANGS = ['en', 'hi'];
 const CONTENT_KEY_RE = /^landing\.[A-Za-z0-9_]{1,80}$/;
@@ -87,6 +101,21 @@ function cleanSetting(key, value) {
     };
   }
 
+  if (key === 'business') return cleanBusiness(value);
+  if (key === 'plans') return cleanPlans(value);
+  if (key === 'legal') {
+    const out = {};
+    for (const field of LEGAL_FIELDS) {
+      if (value[field] !== undefined && value[field] !== null && typeof value[field] !== 'string') {
+        throw new SettingError('Each page must be text.');
+      }
+      const text = String(value[field] || '').replace(/\r\n/g, '\n').trim();
+      if (text.length > MAX_LEGAL_TEXT) throw new SettingError(`A page is too long (max ${MAX_LEGAL_TEXT} characters).`);
+      out[field] = text;
+    }
+    return out;
+  }
+
   // pricing
   const out = {};
   for (const plan of PAID_PLANS) {
@@ -103,6 +132,73 @@ function cleanSetting(key, value) {
   }
   return out;
 }
+
+function cleanBusiness(value) {
+  const gstRegistered = value.gstRegistered === true;
+  const gstin = str(value.gstin, 15).toUpperCase().replace(/\s/g, '');
+  if (gstin && !GSTIN_RE.test(gstin)) throw new SettingError('The GSTIN is not valid. It has 15 characters, e.g. 09ABCDE1234F1Z5.');
+  if (gstRegistered && !gstin) throw new SettingError('Enter your GSTIN, or set "GST registered" to No.');
+  let stateCode = str(value.stateCode, 2);
+  if (gstin) stateCode = gstin.slice(0, 2);
+  if (stateCode && !GST_STATES[stateCode]) throw new SettingError('Choose the state from the list.');
+  const pan = str(value.pan, 10).toUpperCase();
+  if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) throw new SettingError('The PAN is not valid. It has 10 characters, e.g. ABCDE1234F.');
+  const sac = str(value.sac, 8).replace(/\s/g, '');
+  if (sac && !/^\d{4,8}$/.test(sac)) throw new SettingError('The SAC code is 4 to 8 digits.');
+  let gstPct = value.gstPct === undefined || value.gstPct === '' ? DEFAULT_GST_PCT : Number(value.gstPct);
+  if (!Number.isFinite(gstPct) || gstPct < 0 || gstPct > 28) throw new SettingError('GST % must be from 0 to 28.');
+  gstPct = Math.round(gstPct * 100) / 100;
+  const invoicePrefix = (str(value.invoicePrefix, 6).toUpperCase() || DEFAULT_BUSINESS.invoicePrefix);
+  if (!/^[A-Z0-9]{1,6}$/.test(invoicePrefix)) throw new SettingError('The invoice prefix can only have letters and numbers (up to 6).');
+  const grievanceEmail = str(value.grievanceEmail, 254).toLowerCase();
+  if (grievanceEmail && !isValidEmail(grievanceEmail)) throw new SettingError('The grievance officer email is not valid.');
+  return {
+    legalName: str(value.legalName, 150),
+    address: str(value.address, 400),
+    gstRegistered,
+    gstin,
+    stateCode,
+    pan,
+    sac,
+    gstPct,
+    invoicePrefix,
+    grievanceName: str(value.grievanceName, 100),
+    grievanceEmail
+  };
+}
+
+const MAX_USERS = 1000;
+const MAX_CONSIGNMENTS = 1000000;
+function cleanPlans(value) {
+  const trialDays = Number(value.trialDays);
+  if (!Number.isInteger(trialDays) || trialDays < 1 || trialDays > 90) throw new SettingError('The free trial must be 1 to 90 days.');
+  if (!isPlainObject(value.limits)) throw new SettingError('Plan limits are missing.');
+  const limits = {};
+  for (const plan of Object.keys(PLAN_LIMITS)) {
+    const l = value.limits[plan];
+    if (!isPlainObject(l)) throw new SettingError(`Limits for ${plan} are missing.`);
+    const users = Number(l.users);
+    if (!Number.isInteger(users) || users < 1 || users > MAX_USERS) throw new SettingError(`${plan}: users must be a whole number from 1 to ${MAX_USERS}.`);
+    let consignmentsPerMonth = null;
+    if (l.consignmentsPerMonth !== null && l.consignmentsPerMonth !== undefined && l.consignmentsPerMonth !== '') {
+      consignmentsPerMonth = Number(l.consignmentsPerMonth);
+      if (!Number.isInteger(consignmentsPerMonth) || consignmentsPerMonth < 1 || consignmentsPerMonth > MAX_CONSIGNMENTS) {
+        throw new SettingError(`${plan}: gaadi entries a month must be a whole number from 1 to ${MAX_CONSIGNMENTS}, or empty for unlimited.`);
+      }
+    }
+    limits[plan] = { users, consignmentsPerMonth };
+  }
+  return { trialDays, limits };
+}
+
+// The business details in use (saved, or the built-in defaults)
+const businessInUse = (settings) => ({ ...DEFAULT_BUSINESS, ...((settings && settings.business) || {}) });
+
+// GST added to plan prices: none when the business is not GST-registered
+const gstInUse = (settings) => {
+  const b = businessInUse(settings);
+  return b.gstRegistered ? b.gstPct : 0;
+};
 
 async function loadFromDb() {
   const rows = await query(`SELECT setting_key, value FROM site_settings`);
@@ -131,6 +227,9 @@ async function refreshSiteSettings(force = false) {
       cache = settings;
       loadedAt = Date.now();
       applyPriceOverrides(settings.pricing || null);
+      applyPlanOverrides(settings.plans || null);
+      applyGstPct(gstInUse(settings));
+      await refreshSecrets(force);
       return cache;
     } catch (e) {
       console.error('Could not load site settings:', e.message);
@@ -162,6 +261,6 @@ async function resetSiteSetting(key) {
 }
 
 module.exports = {
-  SETTING_KEYS, SECTION_IDS, DEFAULT_PLAN_PRICES,
-  cleanSetting, refreshSiteSettings, saveSiteSetting, resetSiteSetting, SettingError
+  SETTING_KEYS, SECTION_IDS, DEFAULT_PLAN_PRICES, DEFAULT_BUSINESS, LEGAL_FIELDS,
+  businessInUse, gstInUse, cleanSetting, refreshSiteSettings, saveSiteSetting, resetSiteSetting, SettingError
 };

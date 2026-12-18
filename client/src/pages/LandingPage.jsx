@@ -6,7 +6,8 @@ import { sanitizeText, isValidPhone } from '../utils/sanitize';
 import { SITE_CONTACT, whatsappLink } from '../config/site';
 import { useSite } from '../context/SiteContext';
 import LatestPosts from '../components/LatestPosts';
-import { PLAN_PRICES, TRIAL_DAYS, formatRupees } from '../constants/plans';
+import { LegalLinks } from './LegalPage';
+import { PLAN_PRICES, TRIAL_DAYS, formatRupees, planLimitLines } from '../constants/plans';
 import {
   Check,
   Truck,
@@ -41,15 +42,18 @@ const FEATURES = [
 const PLANS = [
   {
     id: 'Starter', name: 'landing.starter', forWhom: 'landing.bestSmallTradersNewAgencies',
-    points: ['landing.n2UsersMunshiCashier', 'landing.n250ConsignmentsMonth', 'landing.bahiKhataLedgerCashbook', 'landing.whatsappTeepJFormShare']
+    limits: { entries: true },
+    points: ['landing.bahiKhataLedgerCashbook', 'landing.whatsappTeepJFormShare']
   },
   {
     id: 'Pro', name: 'landing.mandiPro', forWhom: 'landing.bestFullScaleAgenciesBanana', suggested: true,
-    points: ['landing.n5UsersAdminCashierMunshis', 'landing.unlimitedTrucksTrades', 'landing.crateLedgerDriverFreight', 'landing.doubleEntryJournalBalanceSheet', 'landing.customMandiExpensesVarietiesMaster']
+    limits: { entries: true },
+    points: ['landing.crateLedgerDriverFreight', 'landing.doubleEntryJournalBalanceSheet', 'landing.customMandiExpensesVarietiesMaster']
   },
   {
     id: 'Enterprise', name: 'landing.enterprise', forWhom: 'landing.multiBranchColdStorageNetworks',
-    points: ['landing.unlimitedStaffAccounts', 'landing.dedicatedAccountManager', 'landing.multiBranchYardStorageSync']
+    limits: { entries: false },
+    points: ['landing.dedicatedAccountManager', 'landing.multiBranchYardStorageSync']
   }
 ];
 
@@ -379,10 +383,10 @@ export default function LandingPage() {
                     </div>
                   </div>
                   <ul className="space-y-2 text-sm text-stone-700 flex-1">
-                    {plan.points.map(point => (
-                      <li key={point} className="flex items-start gap-2">
+                    {[...planLimitLines(t, plan.id, plan.limits), ...plan.points.map(point => t(point))].map(text => (
+                      <li key={text} className="flex items-start gap-2">
                         <Check className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-                        <span>{t(point)}</span>
+                        <span>{text}</span>
                       </li>
                     ))}
                   </ul>
@@ -579,8 +583,9 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="pt-6 border-t border-stone-200 text-xs text-stone-500">
-            {t('landing.copyright', { year: new Date().getFullYear() })}
+          <div className="pt-6 border-t border-stone-200 text-xs text-stone-500 flex flex-col sm:flex-row sm:justify-between gap-2">
+            <span>{t('landing.copyright', { year: new Date().getFullYear() })}</span>
+            <LegalLinks />
           </div>
         </div>
       </footer>

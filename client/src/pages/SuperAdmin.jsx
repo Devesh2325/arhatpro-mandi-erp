@@ -9,11 +9,12 @@ import SuperAdminEnquiries, { formatDateTime } from '../components/SuperAdminEnq
 import {
   ShieldAlert, Users, CreditCard, Eye, CheckCircle, AlertTriangle, RefreshCw, Clock, ArrowUpRight, Search,
   LayoutDashboard, Building2, UserPlus, Mail, KeyRound, LogOut, Menu, X, Languages, ChevronRight, Globe,
-  BellRing, Newspaper, ExternalLink
+  BellRing, Newspaper, ExternalLink, Landmark
 } from 'lucide-react';
 import SuperAdminWebsite, { publicSiteUrl } from '../components/SuperAdminWebsite';
 import SuperAdminBlog from '../components/SuperAdminBlog';
 import SuperAdminFollowups from '../components/SuperAdminFollowups';
+import SuperAdminBusiness from '../components/SuperAdminBusiness';
 
 const SECTIONS = [
   { id: 'overview', icon: LayoutDashboard, label: 'superConsole.navOverview' },
@@ -21,6 +22,7 @@ const SECTIONS = [
   { id: 'followups', icon: BellRing, label: 'superConsole.navFollowups', badge: 'followupCount' },
   { id: 'requests', icon: UserPlus, label: 'superConsole.navRequests', badge: 'pendingCount' },
   { id: 'enquiries', icon: Mail, label: 'superConsole.navEnquiries', badge: 'newLeadsCount' },
+  { id: 'business', icon: Landmark, label: 'superConsole.navBusiness' },
   { id: 'website', icon: Globe, label: 'superConsole.navWebsite' },
   { id: 'blog', icon: Newspaper, label: 'superConsole.navBlog' },
   { id: 'users', icon: KeyRound, label: 'superConsole.navUsers', badge: 'pinRequestCount' }
@@ -106,6 +108,8 @@ export default function SuperAdmin({ onChangePin }) {
         return <SuperAdminUsers />;
       case 'website':
         return <SuperAdminWebsite />;
+      case 'business':
+        return <SuperAdminBusiness />;
       case 'blog':
         return <SuperAdminBlog />;
       case 'followups':

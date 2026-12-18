@@ -5,14 +5,22 @@ const crypto = require('crypto');
 const { query, queryOne, run } = require('../database/db');
 const { requireHiddenRole } = require('../middleware/auth');
 const { sendSafeError } = require('../middleware/security');
-const { PLAN_PRICES, CYCLE_DAYS, LEGACY_PLANS, TRIAL_PLAN, TRIAL_DAYS, normalizePlan, normalizeCycle, computePlanState, monthlyValue } = require('../utils/plans');
+const { PLAN_PRICES, CYCLE_DAYS, LEGACY_PLANS, TRIAL_PLAN, trialDays, normalizePlan, normalizeCycle, computePlanState, monthlyValue } = require('../utils/plans');
 const { withPlanState } = require('../utils/planAccess');
 const { EXTRAS, OVERRIDE_VALUES, parseOverrides } = require('../utils/extras');
 const { todayIST, toDateStr } = require('../utils/dates');
 const { resetUserSecret } = require('../utils/passwords');
 const { sendEmail, emailStatus, isValidEmail } = require('../utils/mailer');
 const { listFollowups } = require('../utils/followups');
-const { refreshSiteSettings, saveSiteSetting, resetSiteSetting, SettingError, SECTION_IDS, DEFAULT_PLAN_PRICES } = require('../utils/siteSettings');
+const { refreshSiteSettings, saveSiteSetting, resetSiteSetting, SettingError, SECTION_IDS, DEFAULT_PLAN_PRICES, DEFAULT_BUSINESS, businessInUse, gstInUse } = require('../utils/siteSettings');
+const { DEFAULT_PLAN_LIMITS, DEFAULT_TRIAL_DAYS } = require('../utils/plans');
+const { secretsStatus, saveSecrets, SecretError } = require('../utils/secrets');
+const { listErrors, clearErrors, countErrorsSince } = require('../utils/errorLog');
+const { buildBackupFile } = require('../utils/backup');
+const { DEFAULT_LEGAL_TEXT } = require('../utils/legalPages');
+const { GST_STATES } = require('../utils/invoice');
+const paymentRoutes = require('./payments');
+const systemRoutes = require('./system');
 
 // Hide all admin endpoints behind 404 unless verified as Platform Super Admin
 router.use(requireHiddenRole('super_admin'));
@@ -398,7 +406,7 @@ router.post('/requests/:id/approve', async (req, res) => {
 
     // Same start as a signup: a free Pro trial
     const trialEnd = new Date(`${todayIST()}T00:00:00Z`);
-    trialEnd.setUTCDate(trialEnd.getUTCDate() + TRIAL_DAYS);
+    trialEnd.setUTCDate(trialEnd.getUTCDate() + trialDays());
     const validUntil = trialEnd.toISOString().slice(0, 10);
 
     // Generate random 6-digit temporary PIN and hash with bcrypt
@@ -483,6 +491,178 @@ router.delete('/site/:key', async (req, res) => {
   } catch (err) {
     if (err instanceof SettingError) return res.status(400).json({ error: err.message, code: err.code });
     return sendSafeError(res, err, 'Could not reset the website settings.');
+  }
+});
+
+// 7d. Business & payments: business / GST details, plan limits, legal pages (saved through /site/:key),
+//     keys for Razorpay and email (saved encrypted), errors, backup, payments received
+router.get('/business', async (req, res) => {
+  try {
+    const settings = await refreshSiteSettings(true);
+    const rows = await query(`SELECT setting_key, updated_at, updated_by FROM site_settings WHERE setting_key IN ('business', 'plans', 'legal', 'contact')`);
+    const updated = {};
+    for (const r of rows) updated[r.setting_key] = { at: r.updated_at, by: r.updated_by };
+    const cfg = paymentRoutes.gatewayConfig();
+    let errors24h = 0;
+    try { errors24h = await countErrorsSince(new Date(Date.now() - 86400000).toISOString()); } catch (e) { /* table not ready */ }
+    let lastDaily = null;
+    try { lastDaily = await systemRoutes.dailyStatus(); } catch (e) { /* none yet */ }
+    res.json({
+      settings: {
+        business: settings.business || null,
+        plans: settings.plans || null,
+        legal: settings.legal || null,
+        contact: settings.contact || null
+      },
+      inUse: { business: businessInUse(settings), gstPct: gstInUse(settings) },
+      defaults: {
+        business: DEFAULT_BUSINESS,
+        plans: { trialDays: DEFAULT_TRIAL_DAYS, limits: DEFAULT_PLAN_LIMITS },
+        legal: DEFAULT_LEGAL_TEXT
+      },
+      updated,
+      states: GST_STATES,
+      secrets: secretsStatus(),
+      encryptionReady: Boolean(String(process.env.CONFIG_SECRET || process.env.JWT_SECRET || '').trim()),
+      email: emailStatus(),
+      razorpay: { enabled: cfg.enabled, testMode: cfg.enabled && cfg.testMode, webhook: Boolean(cfg.webhookSecret) },
+      daily: { configured: Boolean(String(process.env.CRON_SECRET || '').trim()), last: lastDaily },
+      errors24h
+    });
+  } catch (err) {
+    return sendSafeError(res, err, 'Could not load the business settings.');
+  }
+});
+
+// Body: { values: { razorpay_key_secret: '…', email_from: '' } }: a value sets the key, '' removes the saved one
+router.put('/secrets', async (req, res) => {
+  try {
+    const values = req.body?.values;
+    if (!values || typeof values !== 'object' || Array.isArray(values)) return res.status(400).json({ error: 'Nothing to save.' });
+    const saved = await saveSecrets(values, actorName(req));
+    res.json({ ok: true, saved, secrets: secretsStatus() });
+  } catch (err) {
+    if (err instanceof SecretError) return res.status(400).json({ error: err.message, code: err.code });
+    if (err.status === 503) return res.status(503).json({ error: err.message, code: 'NO_SERVER_SECRET' });
+    return sendSafeError(res, err, 'Could not save the keys.');
+  }
+});
+
+// Are the Razorpay keys in use accepted by Razorpay? (reads one order; changes nothing)
+router.post('/secrets/test-razorpay', async (req, res) => {
+  const cfg = paymentRoutes.gatewayConfig();
+  if (!cfg.enabled) return res.status(400).json({ error: 'Save the Razorpay Key ID and Key Secret first.', code: 'PAYMENTS_NOT_CONFIGURED' });
+  try {
+    await paymentRoutes.razorpay('GET', '/orders?count=1');
+    res.json({ ok: true, testMode: cfg.testMode, message: cfg.testMode ? 'Razorpay accepted the test keys.' : 'Razorpay accepted the live keys.' });
+  } catch (err) {
+    if (err.gateway && (err.status === 401 || err.status === 403)) {
+      return res.status(400).json({ error: 'Razorpay did not accept these keys. Copy the Key ID and Key Secret again from the Razorpay Dashboard.', code: 'RAZORPAY_KEYS_REFUSED' });
+    }
+    return res.status(502).json({ error: 'Could not reach Razorpay. Please try again in a minute.', code: 'RAZORPAY_UNREACHABLE' });
+  }
+});
+
+// Body: { to }: sends one test email with the email settings in use
+router.post('/secrets/test-email', async (req, res) => {
+  try {
+    const to = String(req.body?.to || '').trim();
+    const result = await sendEmail({
+      to,
+      subject: 'ArhatPro test email',
+      text: 'This is a test email from ArhatPro Super Admin. Email is working.'
+    });
+    res.json({ ok: true, provider: result.provider, message: 'Test email sent.' });
+  } catch (err) {
+    if (err.code && err.status && err.status < 600) return res.status(err.status).json({ error: err.message, code: err.code });
+    return sendSafeError(res, err, 'Could not send the test email.');
+  }
+});
+
+router.get('/errors', async (req, res) => {
+  try {
+    res.json(await listErrors(req.query.limit));
+  } catch (err) {
+    return sendSafeError(res, err, 'Could not load the errors.');
+  }
+});
+
+router.delete('/errors', async (req, res) => {
+  try {
+    await clearErrors();
+    res.json({ ok: true });
+  } catch (err) {
+    return sendSafeError(res, err, 'Could not clear the errors.');
+  }
+});
+
+// The whole database as gzipped JSON. It holds every agency's data: the download is private.
+router.get('/backup', async (req, res) => {
+  try {
+    const file = await buildBackupFile();
+    res.set({
+      'Content-Type': 'application/gzip',
+      'Content-Disposition': `attachment; filename="${file.filename}"`,
+      'Cache-Control': 'no-store'
+    });
+    res.send(file.buffer);
+  } catch (err) {
+    return sendSafeError(res, err, 'Could not make the backup.');
+  }
+});
+
+// Run the daily job now (backup email + summary), e.g. to check it works
+router.post('/daily-run', async (req, res) => {
+  try {
+    res.json(await systemRoutes.runDailyJob());
+  } catch (err) {
+    return sendSafeError(res, err, 'The daily job failed.');
+  }
+});
+
+const csvCell = (v) => {
+  const s = v === null || v === undefined ? '' : String(v);
+  return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s;
+};
+
+// Plan payments of all agencies, newest first. ?status=paid|failed|created, ?format=csv for the CA
+router.get('/payments', async (req, res) => {
+  try {
+    const params = [];
+    let where = '';
+    const status = String(req.query.status || '').toLowerCase();
+    if (['paid', 'failed', 'created'].includes(status)) {
+      where = 'WHERE p.status = ?';
+      params.push(status);
+    }
+    const rows = await query(
+      `SELECT p.*, t.firm_name, t.gstin AS tenant_gstin FROM payments p LEFT JOIN tenants t ON t.id = p.tenant_id
+       ${where} ORDER BY p.created_at DESC LIMIT 2000`,
+      params
+    );
+    if (req.query.format === 'csv') {
+      const head = ['Invoice no', 'Paid on', 'Agency', 'Agency GSTIN', 'Plan', 'Billing', 'Amount before GST', 'GST', 'Total', 'Status', 'Test', 'Razorpay payment id'];
+      const lines = rows.map((r) => [
+        r.invoice_no, r.paid_at ? String(r.paid_at).slice(0, 10) : '', r.firm_name, r.tenant_gstin, r.plan, r.billing_cycle,
+        Number(r.base_amount).toFixed(2), Number(r.tax_amount).toFixed(2), Number(r.amount).toFixed(2), r.status,
+        Number(r.test_mode) ? 'yes' : 'no', r.razorpay_payment_id
+      ].map(csvCell).join(','));
+      res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="arhatpro-payments.csv"' });
+      return res.send('\uFEFF' + [head.join(','), ...lines].join('\r\n'));
+    }
+    res.json(rows.map((r) => ({ ...paymentRoutes.publicPayment(r), tenantId: r.tenant_id, firmName: r.firm_name, errorReason: r.error_reason })));
+  } catch (err) {
+    return sendSafeError(res, err, 'Could not load the payments.');
+  }
+});
+
+router.get('/payments/:id/invoice', async (req, res) => {
+  try {
+    const row = await queryOne(`SELECT * FROM payments WHERE id = ?`, [req.params.id]);
+    if (!row || row.status !== 'paid') return res.status(404).json({ error: 'Invoice not found.' });
+    res.json(await paymentRoutes.invoiceFor(row));
+  } catch (err) {
+    return sendSafeError(res, err, 'Could not load the invoice.');
   }
 });
 

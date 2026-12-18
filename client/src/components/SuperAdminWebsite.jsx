@@ -113,7 +113,7 @@ export default function SuperAdminWebsite() {
 }
 
 // Save / reset bar shared by every tab
-function useSaver(key, onSaved) {
+export function useSaver(key, onSaved) {
   const { t } = useLanguage();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
@@ -154,7 +154,7 @@ function useSaver(key, onSaved) {
   return { busy, message, save, reset };
 }
 
-function TabFooter({ note, message, busy, dirty, onSave, onReset, canReset = true }) {
+export function TabFooter({ note, message, busy, dirty, onSave, onReset, canReset = true }) {
   const { t } = useLanguage();
   return (
     <div className="sticky bottom-0 bg-white/95 backdrop-blur border-t border-slate-200 p-4 rounded-b-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -191,7 +191,7 @@ function TabFooter({ note, message, busy, dirty, onSave, onReset, canReset = tru
   );
 }
 
-const inputCls = 'w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-emerald-500 bg-white';
+export const inputCls = 'w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-emerald-500 bg-white';
 
 function ContentTab({ saved, note, onSaved }) {
   const { t } = useLanguage();

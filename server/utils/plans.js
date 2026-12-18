@@ -29,18 +29,49 @@ function applyPriceOverrides(overrides) {
   }
 }
 
-const GST_PCT = 18;
+// GST added to plan prices. The super admin sets it (Business & payments → Business & GST):
+// 0 when the business is not GST-registered. Read it through gstPct(), never copy it.
+const DEFAULT_GST_PCT = 18;
+const runtime = { gstPct: DEFAULT_GST_PCT, trialDays: 14 };
+const gstPct = () => runtime.gstPct;
+const trialDays = () => runtime.trialDays;
+// Kept for older imports: the built-in rate, not the one in use
+const GST_PCT = DEFAULT_GST_PCT;
+
+function applyGstPct(pct) {
+  const n = Number(pct);
+  runtime.gstPct = Number.isFinite(n) && n >= 0 && n <= 28 ? n : DEFAULT_GST_PCT;
+}
 
 const CYCLE_DAYS = { monthly: 30, annual: 365 };
 
 // What each plan allows. null = unlimited. Users counts every login of the agency, owner included.
 // consignmentsPerMonth counts gaadi (arrival) entries made in the calendar month (IST), cancelled ones excluded.
+const DEFAULT_PLAN_LIMITS = Object.freeze({
+  Free: Object.freeze({ users: 1, consignmentsPerMonth: 50 }),
+  Starter: Object.freeze({ users: 2, consignmentsPerMonth: 250 }),
+  Pro: Object.freeze({ users: 5, consignmentsPerMonth: null }),
+  Enterprise: Object.freeze({ users: 15, consignmentsPerMonth: null })
+});
+// The limits in use (the super admin can change them: Business & payments → Plans & limits).
+// Changed in place by applyPlanOverrides, so every module that imported PLAN_LIMITS sees them.
 const PLAN_LIMITS = {
-  Free: { users: 1, consignmentsPerMonth: 50 },
-  Starter: { users: 2, consignmentsPerMonth: 250 },
-  Pro: { users: 5, consignmentsPerMonth: null },
-  Enterprise: { users: 15, consignmentsPerMonth: null }
+  Free: { ...DEFAULT_PLAN_LIMITS.Free },
+  Starter: { ...DEFAULT_PLAN_LIMITS.Starter },
+  Pro: { ...DEFAULT_PLAN_LIMITS.Pro },
+  Enterprise: { ...DEFAULT_PLAN_LIMITS.Enterprise }
 };
+const DEFAULT_TRIAL_DAYS = 14;
+
+// overrides: { trialDays, limits: { Free: { users, consignmentsPerMonth }, ... } } (already checked) or null
+function applyPlanOverrides(overrides) {
+  for (const plan of Object.keys(PLAN_LIMITS)) {
+    const o = overrides && overrides.limits && overrides.limits[plan];
+    PLAN_LIMITS[plan].users = o ? o.users : DEFAULT_PLAN_LIMITS[plan].users;
+    PLAN_LIMITS[plan].consignmentsPerMonth = o ? o.consignmentsPerMonth : DEFAULT_PLAN_LIMITS[plan].consignmentsPerMonth;
+  }
+  runtime.trialDays = overrides && Number.isInteger(overrides.trialDays) ? overrides.trialDays : DEFAULT_TRIAL_DAYS;
+}
 
 // Paid features, and the plans that include them
 const PLAN_FEATURES = {
@@ -49,7 +80,8 @@ const PLAN_FEATURES = {
 };
 
 const TRIAL_PLAN = 'Pro';
-const TRIAL_DAYS = 14;
+// Kept for older imports: the built-in length, not the one in use (read trialDays())
+const TRIAL_DAYS = DEFAULT_TRIAL_DAYS;
 // A paid plan keeps working this many days after it runs out, with a warning, before falling back to Free
 const GRACE_DAYS = 7;
 // Old plan names from before the current price list
@@ -120,7 +152,7 @@ function quotePlan(plan, cycle) {
   if (!name) return null;
   const billingCycle = normalizeCycle(cycle);
   const base = PLAN_PRICES[name][billingCycle];
-  const tax = Math.round((base * GST_PCT) / 100);
+  const tax = Math.round((base * gstPct()) / 100);
   return {
     plan: name,
     billingCycle,
@@ -132,6 +164,8 @@ function quotePlan(plan, cycle) {
 }
 
 module.exports = {
-  PLAN_PRICES, DEFAULT_PLAN_PRICES, PAID_PLANS, applyPriceOverrides, GST_PCT, CYCLE_DAYS, PLAN_LIMITS, PLAN_FEATURES, TRIAL_PLAN, TRIAL_DAYS, GRACE_DAYS, LEGACY_PLANS,
+  PLAN_PRICES, DEFAULT_PLAN_PRICES, PAID_PLANS, applyPriceOverrides, GST_PCT, DEFAULT_GST_PCT, gstPct, applyGstPct,
+  CYCLE_DAYS, PLAN_LIMITS, DEFAULT_PLAN_LIMITS, applyPlanOverrides, PLAN_FEATURES, TRIAL_PLAN, TRIAL_DAYS, DEFAULT_TRIAL_DAYS, trialDays,
+  GRACE_DAYS, LEGACY_PLANS,
   normalizeCycle, normalizePlan, quotePlan, computePlanState, hasFeature, monthlyValue
 };

@@ -6,7 +6,12 @@
 //   EMAIL_FROM       the sender, e.g. "ArhatPro <support@arhatpro.in>" (its domain must be verified in Resend)
 //   EMAIL_REPLY_TO   optional: where the customer's answers go, e.g. your Gmail
 //
+// The super admin can save the same three in the app instead (Super Admin → Business & payments → Email);
+// a value saved there wins over the environment variable (see utils/secrets.js).
+//
 // EMAIL_PROVIDER=log (only outside production) records emails as sent without sending them: for tests.
+
+const { getSecret } = require('./secrets');
 
 const RESEND_URL = 'https://api.resend.com/emails';
 const EMAIL_RE = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]{2,}$/;
@@ -23,9 +28,9 @@ function provider() {
 }
 
 function emailStatus() {
-  const from = String(process.env.EMAIL_FROM || '').trim();
+  const from = getSecret('email_from');
   if (provider() === 'log') return { configured: true, provider: 'log', from: from || 'test@localhost' };
-  const configured = !!String(process.env.RESEND_API_KEY || '').trim() && !!from;
+  const configured = !!getSecret('resend_api_key') && !!from;
   return { configured, provider: 'resend', from: configured ? from : null };
 }
 
@@ -52,12 +57,13 @@ class EmailError extends Error {
 
 /**
  * Send one email. Resolves to { id, provider }; throws EmailError when it was not sent.
+ * attachments (optional): [{ filename, content: Buffer }]
  */
-async function sendEmail({ to, subject, text }) {
+async function sendEmail({ to, subject, text, attachments }) {
   if (!isValidEmail(to)) throw new EmailError('The email address is not valid.', 'INVALID_EMAIL', 400);
   const status = emailStatus();
   if (!status.configured) {
-    throw new EmailError('Email is not set up yet. Add RESEND_API_KEY and EMAIL_FROM to the server settings.', 'EMAIL_NOT_CONFIGURED', 503);
+    throw new EmailError('Email is not set up yet. Add the Resend key and sender in Super Admin → Business & payments → Email.', 'EMAIL_NOT_CONFIGURED', 503);
   }
   if (status.provider === 'log') {
     return { id: `log-${Date.now()}`, provider: 'log' };
@@ -70,7 +76,10 @@ async function sendEmail({ to, subject, text }) {
     text: String(text),
     html: textToHtml(text)
   };
-  const replyTo = String(process.env.EMAIL_REPLY_TO || '').trim();
+  if (Array.isArray(attachments) && attachments.length) {
+    body.attachments = attachments.map((a) => ({ filename: String(a.filename), content: Buffer.from(a.content).toString('base64') }));
+  }
+  const replyTo = getSecret('email_reply_to');
   if (isValidEmail(replyTo)) body.reply_to = replyTo;
 
   let res;
@@ -78,7 +87,7 @@ async function sendEmail({ to, subject, text }) {
     res = await fetch(RESEND_URL, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${String(process.env.RESEND_API_KEY).trim()}`,
+        Authorization: `Bearer ${getSecret('resend_api_key')}`,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify(body),

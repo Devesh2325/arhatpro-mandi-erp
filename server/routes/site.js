@@ -1,12 +1,14 @@
 const express = require('express');
 const router = express.Router();
-const { refreshSiteSettings } = require('../utils/siteSettings');
-const { PLAN_PRICES, TRIAL_DAYS, GST_PCT } = require('../utils/plans');
+const { refreshSiteSettings, businessInUse } = require('../utils/siteSettings');
+const { PLAN_PRICES, PLAN_LIMITS, trialDays, gstPct } = require('../utils/plans');
 const { sendSafeError } = require('../middleware/security');
 const { countPublished } = require('../utils/blog');
+const { legalPage, LEGAL_PAGE_IDS } = require('../utils/legalPages');
+const { query } = require('../database/db');
 
 // Public: what the website needs to show the super admin's changes (text, contact, sections, SEO)
-// and the plan prices in use. Nothing private is in here.
+// and the plan prices, limits, trial and GST in use. Nothing private is in here.
 router.get('/', async (req, res) => {
   try {
     const s = await refreshSiteSettings();
@@ -20,12 +22,38 @@ router.get('/', async (req, res) => {
       sections: s.sections || null,
       seo: s.seo || null,
       pricing: PLAN_PRICES,
-      trialDays: TRIAL_DAYS,
-      gstPct: GST_PCT,
+      limits: PLAN_LIMITS,
+      trialDays: trialDays(),
+      gstPct: gstPct(),
       blogCount
     });
   } catch (err) {
     return sendSafeError(res, err, 'Could not load the website settings.');
+  }
+});
+
+// Public: one legal page (terms, privacy, refund), ?lang=hi for the Hindi text when one is saved
+router.get('/legal/:page', async (req, res) => {
+  try {
+    const page = String(req.params.page || '').toLowerCase();
+    if (!LEGAL_PAGE_IDS.includes(page)) return res.status(404).json({ error: 'Page not found.' });
+    const s = await refreshSiteSettings();
+    const out = legalPage(page, req.query.lang === 'hi' ? 'hi' : 'en', {
+      legal: s.legal,
+      business: businessInUse(s),
+      contact: s.contact,
+      trialDays: trialDays()
+    });
+    // "Last updated": when the page text or the business details were last saved
+    let updatedAt = null;
+    try {
+      const rows = await query(`SELECT updated_at FROM site_settings WHERE setting_key IN ('legal', 'business', 'contact')`);
+      updatedAt = rows.map((r) => String(r.updated_at || '')).filter(Boolean).sort().pop() || null;
+    } catch (e) { /* no date */ }
+    res.set('Cache-Control', 'no-cache');
+    res.json({ ...out, updatedAt });
+  } catch (err) {
+    return sendSafeError(res, err, 'Could not load the page.');
   }
 });
 

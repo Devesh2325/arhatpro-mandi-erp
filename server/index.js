@@ -107,6 +107,10 @@ app.use((req, res, next) => {
 // 6. Rate Limiting across /api endpoints
 app.use('/api', apiLimiter);
 
+// robots.txt and sitemap.xml (locally at their own paths, on Vercel through a rewrite to /api?seo=…)
+const systemRoutes = require('./routes/system');
+app.use(systemRoutes.seoFiles);
+
 // 7. API Routes
 const authRoutes = require('./routes/auth');
 const tenantRoutes = require('./routes/tenants');
@@ -119,8 +123,8 @@ const settlementRoutes = require('./routes/settlements');
 const siteRoutes = require('./routes/site');
 const { refreshSiteSettings } = require('./utils/siteSettings');
 
-// Website settings the super admin changed (incl. plan prices) are re-read every 30 seconds at most,
-// so every server instance charges and shows the current prices
+// Website settings the super admin changed (incl. plan prices, limits, GST and saved keys) are re-read
+// every 30 seconds at most, so every server instance charges and shows the current ones
 app.use('/api', async (req, res, next) => {
   if (req.path !== '/health' && req.path !== '/' && req.path !== '') {
     try { await refreshSiteSettings(); } catch (e) { /* keeps the last known settings */ }
@@ -138,6 +142,8 @@ app.use('/api/ledger', ledgerRoutes);
 app.use('/api/settlements', settlementRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/leads', leadRoutes);
+// Browser crash reports and the daily job
+app.use('/api', systemRoutes);
 
 // Health Check (no internal infra details exposed)
 const healthHandler = (req, res) => {

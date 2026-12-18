@@ -4,7 +4,7 @@ const bcrypt = require('bcryptjs');
 const { queryOne, query, run, withTransaction } = require('../database/db');
 const { authenticate, signAuthToken, getJwtSecret } = require('../middleware/auth');
 const { authLimiter, signupLimiter, forgotLimiter, sendSafeError } = require('../middleware/security');
-const { TRIAL_PLAN, TRIAL_DAYS, computePlanState } = require('../utils/plans');
+const { TRIAL_PLAN, trialDays, computePlanState } = require('../utils/plans');
 const { todayIST } = require('../utils/dates');
 
 // The deployment is missing its JWT_SECRET: say so plainly instead of a generic failure.
@@ -267,7 +267,7 @@ router.post('/signup', signupLimiter, async (req, res) => {
 
     // Every new agency starts on a free Pro trial; when it ends the agency is on the Free plan
     const trialEnd = new Date(`${todayIST()}T00:00:00Z`);
-    trialEnd.setUTCDate(trialEnd.getUTCDate() + TRIAL_DAYS);
+    trialEnd.setUTCDate(trialEnd.getUTCDate() + trialDays());
     const validUntil = trialEnd.toISOString().split('T')[0];
 
     // Fail before writing anything if the server cannot issue session tokens

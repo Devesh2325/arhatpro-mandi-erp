@@ -1063,6 +1063,35 @@ async function initSchema() {
     await run(`CREATE INDEX IF NOT EXISTS idx_tenant_followups_tenant ON tenant_followups(tenant_id, created_at)`);
   } catch (e) { console.error('Index warning:', e.message); }
 
+  // ---- Super admin console: keys for Razorpay / email, saved encrypted (see server/utils/secrets.js) ----
+  await run(`
+    CREATE TABLE IF NOT EXISTS app_secrets (
+      secret_key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TEXT,
+      updated_by TEXT
+    );
+  `);
+
+  // ---- Super admin console: server and browser errors (see server/utils/errorLog.js) ----
+  await run(`
+    CREATE TABLE IF NOT EXISTS error_logs (
+      id TEXT PRIMARY KEY,
+      source TEXT,
+      status INTEGER,
+      message TEXT,
+      detail TEXT,
+      path TEXT,
+      created_at TEXT
+    );
+  `);
+  try {
+    await run(`CREATE INDEX IF NOT EXISTS idx_error_logs_created ON error_logs(created_at)`);
+  } catch (e) { console.error('Index warning:', e.message); }
+
+  // Plan payments: the invoice as issued (seller, buyer, tax split), kept so later setting changes never rewrite it
+  await safeAlter('payments', 'invoice_data TEXT');
+
       await seedInitialData();
       // Break-glass: SUPER_ADMIN_RESET_PASSWORD=true sets the super admin's password from SUPER_ADMIN_PASSWORD
       await resetSuperAdminFromEnv();

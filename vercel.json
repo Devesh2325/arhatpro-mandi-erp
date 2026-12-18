@@ -27,8 +27,22 @@
       "destination": "/api"
     },
     {
+      "source": "/robots.txt",
+      "destination": "/api?seo=robots"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api?seo=sitemap"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/daily",
+      "schedule": "30 20 * * *"
     }
   ]
 }

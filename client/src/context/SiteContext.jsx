@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { API } from '../api';
 import { useLanguage } from './LanguageContext';
 import { applySiteContact } from '../config/site';
-import { applyPlanPrices } from '../constants/plans';
+import { applyPlanPrices, applyPlanSettings } from '../constants/plans';
 
 // Parts of the home page the super admin can show or hide (Super Admin → Website → Sections)
 export const SITE_SECTIONS = ['hero', 'solutions', 'features', 'pricing', 'contact', 'whatsappButton', 'blog'];
@@ -19,7 +19,8 @@ function setMetaDescription(text) {
   tag.setAttribute('content', text);
 }
 
-// Loads the website settings the super admin saved (text, contact details, sections, SEO, prices)
+// Loads the website settings the super admin saved (text, contact details, sections, SEO, prices,
+// GST, trial length and plan limits)
 // once on start, and applies them. Without them (or offline) the built-in defaults stay.
 export function SiteProvider({ children }) {
   const { localize, setContentOverrides } = useLanguage();
@@ -29,6 +30,7 @@ export function SiteProvider({ children }) {
     setContentOverrides(data?.content || {});
     applySiteContact(data?.contact || null);
     applyPlanPrices(data?.pricing || null);
+    applyPlanSettings({ gstPct: data?.gstPct, trialDays: data?.trialDays, limits: data?.limits });
     setState(prev => ({
       sections: data?.sections || null,
       seo: data?.seo || null,

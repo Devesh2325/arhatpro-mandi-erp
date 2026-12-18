@@ -29,9 +29,15 @@ export function applyPlanPrices(prices) {
   }
 }
 
-export const GST_PCT = 18;
+// GST added to prices (0 when the business is not GST-registered), the free trial length and what each
+// plan allows. Built-in defaults here; the ones in use come from the server (/api/site) through
+// applyPlanSettings(), which the super admin sets (Business & payments). Imported as live bindings:
+// read them when drawing, never copy them into a module-level constant.
+export let GST_PCT = 18;
+export let TRIAL_DAYS = 14;
+export const GRACE_DAYS = 7;
 
-// Mirrors PLAN_LIMITS / TRIAL_DAYS / GRACE_DAYS in server/utils/plans.js (the server enforces them).
+// Mirrors PLAN_LIMITS in server/utils/plans.js (the server enforces them).
 // null = unlimited. users counts every login of the agency, owner included.
 export const PLAN_LIMITS = {
   Free: { users: 1, consignmentsPerMonth: 50 },
@@ -39,8 +45,36 @@ export const PLAN_LIMITS = {
   Pro: { users: 5, consignmentsPerMonth: null },
   Enterprise: { users: 15, consignmentsPerMonth: null }
 };
-export const TRIAL_DAYS = 14;
-export const GRACE_DAYS = 7;
+
+export function applyPlanSettings({ gstPct, trialDays, limits } = {}) {
+  const g = Number(gstPct);
+  if (gstPct !== undefined && gstPct !== null && Number.isFinite(g) && g >= 0 && g <= 28) GST_PCT = g;
+  const d = Number(trialDays);
+  if (Number.isInteger(d) && d > 0) TRIAL_DAYS = d;
+  for (const plan of Object.keys(PLAN_LIMITS)) {
+    const l = limits && limits[plan];
+    if (!l) continue;
+    if (Number.isInteger(Number(l.users)) && Number(l.users) > 0) PLAN_LIMITS[plan].users = Number(l.users);
+    PLAN_LIMITS[plan].consignmentsPerMonth = l.consignmentsPerMonth === null ? null : (Number(l.consignmentsPerMonth) || PLAN_LIMITS[plan].consignmentsPerMonth);
+  }
+}
+
+const fmtCount = (n) => Number(n).toLocaleString('en-IN');
+
+// "5 logins" for limits ({ users, consignmentsPerMonth }), from the plan's limits in use
+export const usersText = (t, limits) => (Number(limits?.users) === 1 ? t('plans.usersOne') : t('plans.usersN', { n: fmtCount(limits?.users) }));
+
+// "Up to 250 gaadi entries a month" / "Unlimited gaadi entries"
+export const entriesText = (t, limits) => (limits?.consignmentsPerMonth == null
+  ? t('plans.entriesUnlimited')
+  : t('plans.entriesN', { n: fmtCount(limits.consignmentsPerMonth) }));
+
+// The limit lines of a plan card, always the numbers in use
+export function planLimitLines(t, plan, { entries = true } = {}) {
+  const limits = PLAN_LIMITS[plan];
+  if (!limits) return [];
+  return entries ? [usersText(t, limits), entriesText(t, limits)] : [usersText(t, limits)];
+}
 
 // Price breakdown for a plan id ('Pro') and cycle ('monthly' | 'annual')
 export function quotePlan(planId, cycle) {

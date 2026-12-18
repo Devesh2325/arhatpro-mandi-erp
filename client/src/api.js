@@ -50,6 +50,41 @@ export async function apiRequest(endpoint, method = 'GET', body = null) {
   return data;
 }
 
+// Download a file the server makes (backup, CSV) with the signed-in user's token, and save it
+export async function downloadFile(endpoint, fallbackName) {
+  const token = localStorage.getItem('mandi_jwt_token');
+  const res = await fetch(`${BASE_URL}${endpoint}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try { msg = (await res.json()).error || msg; } catch { /* not JSON */ }
+    const err = new Error(translateServerText(msg));
+    err.status = res.status;
+    throw err;
+  }
+  const blob = await res.blob();
+  const match = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '');
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = match ? match[1] : fallbackName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// A crash in the browser, for the super admin's error list. Never throws.
+export function reportClientError(payload) {
+  try {
+    fetch(`${BASE_URL}/client-error`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      keepalive: true
+    }).catch(() => {});
+  } catch { /* nothing to do */ }
+}
+
 const commoditiesChanged = (result) => {
   window.dispatchEvent(new Event('commodities:changed'));
   return result;
@@ -433,6 +468,7 @@ export const API = {
   verifyPayment: (response) => apiRequest('/payments/verify', 'POST', response),
   reportPaymentFailed: (orderId, reason) => apiRequest('/payments/failed', 'POST', { orderId, reason }),
   getPaymentHistory: (tenantId) => apiRequest(`/payments/history?tenantId=${encodeURIComponent(tenantId)}`),
+  getPaymentInvoice: (paymentId) => apiRequest(`/payments/${encodeURIComponent(paymentId)}/invoice`),
   // Plan state + this month's gaadi entries and user logins against the plan's limits
   getTenantUsage: (tenantId) => apiRequest(`/tenants/${encodeURIComponent(tenantId)}/usage`),
 
@@ -486,6 +522,18 @@ export const API = {
   getEmailStatus: () => apiRequest('/admin/email-status'),
   // Website settings: public read, super admin edit
   getSite: () => apiRequest('/site'),
+  // Terms / Privacy / Refund page: { title, body (Markdown), language, fallback, updatedAt }
+  getLegalPage: (page, lang) => apiRequest(`/site/legal/${encodeURIComponent(page)}?lang=${encodeURIComponent(lang || 'en')}`),
+  // Super admin: business & payments
+  getAdminBusiness: () => apiRequest('/admin/business'),
+  saveSecrets: (values) => apiRequest('/admin/secrets', 'PUT', { values }),
+  testRazorpay: () => apiRequest('/admin/secrets/test-razorpay', 'POST', {}),
+  testEmail: (to) => apiRequest('/admin/secrets/test-email', 'POST', { to }),
+  getAdminErrors: () => apiRequest('/admin/errors'),
+  clearAdminErrors: () => apiRequest('/admin/errors', 'DELETE'),
+  runDailyJob: () => apiRequest('/admin/daily-run', 'POST', {}),
+  getAdminPayments: (status = '') => apiRequest(`/admin/payments${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+  getAdminInvoice: (paymentId) => apiRequest(`/admin/payments/${encodeURIComponent(paymentId)}/invoice`),
   getAdminSite: () => apiRequest('/admin/site'),
   saveSiteSetting: (key, value) => apiRequest(`/admin/site/${encodeURIComponent(key)}`, 'PUT', { value }),
   resetSiteSetting: (key) => apiRequest(`/admin/site/${encodeURIComponent(key)}`, 'DELETE'),

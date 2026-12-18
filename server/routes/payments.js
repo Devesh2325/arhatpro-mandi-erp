@@ -6,8 +6,9 @@
 //                        with Razorpay, then activates the plan
 //        POST /webhook → Razorpay tells the server directly (covers a closed tab)
 //
-// Keys come from the environment. Test keys (rzp_test_…) take no real money.
-//   RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET (optional)
+// Keys: saved by the super admin (Business & payments → Razorpay), else the environment
+//   RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET (optional).
+// Test keys (rzp_test_…) take no real money.
 
 const express = require('express');
 const crypto = require('crypto');
@@ -16,26 +17,29 @@ const { query, queryOne, run, withTransaction } = require('../database/db');
 const { authenticate } = require('../middleware/auth');
 const { sendSafeError } = require('../middleware/security');
 const { verifyTenantAccess } = require('../utils/tenantAccess');
-const { quotePlan, normalizeCycle, GST_PCT, PLAN_PRICES } = require('../utils/plans');
+const { quotePlan, normalizeCycle, gstPct, PLAN_PRICES } = require('../utils/plans');
 const { applySubscription } = require('../utils/subscription');
+const { getSecret } = require('../utils/secrets');
+const { refreshSiteSettings, businessInUse } = require('../utils/siteSettings');
+const { buildInvoice, financialYear, formatInvoiceNo } = require('../utils/invoice');
 
 const RAZORPAY_API = process.env.RAZORPAY_API_BASE || 'https://api.razorpay.com/v1';
 
 function gatewayConfig() {
-  const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
-  const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+  const keyId = getSecret('razorpay_key_id');
+  const keySecret = getSecret('razorpay_key_secret');
   return {
     enabled: Boolean(keyId && keySecret),
     keyId,
     keySecret,
     testMode: keyId.startsWith('rzp_test_'),
-    webhookSecret: (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim()
+    webhookSecret: getSecret('razorpay_webhook_secret')
   };
 }
 
-// Razorpay REST call with basic auth and a timeout
-async function razorpay(method, path, body) {
-  const { keyId, keySecret } = gatewayConfig();
+// Razorpay REST call with basic auth and a timeout (keys: the ones in use, or the ones given, for a test)
+async function razorpay(method, path, body, keys) {
+  const { keyId, keySecret } = keys || gatewayConfig();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
   try {
@@ -81,6 +85,8 @@ function notConfigured(res) {
 
 // Mark a payment paid and activate its plan exactly once (verify and webhook may race).
 async function markPaidAndActivate(paymentId, razorpayPaymentId, method) {
+  // Read outside the transaction: a settings read waiting on it from inside would never finish
+  const settings = await refreshSiteSettings();
   return withTransaction(async () => {
     const claimed = await run(
       `UPDATE payments SET status = 'paid', razorpay_payment_id = ?, paid_at = CURRENT_TIMESTAMP, error_reason = NULL
@@ -97,10 +103,43 @@ async function markPaidAndActivate(paymentId, razorpayPaymentId, method) {
       paymentMethod: method ? `RAZORPAY_${String(method).toUpperCase()}` : 'RAZORPAY',
       amountPaid: Number(row.amount)
     });
-    const invoiceNo = `INV-${new Date().getFullYear()}-${row.id.slice(-8).toUpperCase()}`;
-    await run(`UPDATE payments SET invoice_no = ?, valid_until = ? WHERE id = ?`, [invoiceNo, validUntil, paymentId]);
-    return { row: { ...row, status: 'paid', invoice_no: invoiceNo, valid_until: validUntil }, alreadyProcessed: false };
+    const { invoiceNo, invoiceData } = await issueInvoice({ ...row, valid_until: validUntil, razorpay_payment_id: razorpayPaymentId }, settings);
+    await run(`UPDATE payments SET invoice_no = ?, valid_until = ?, invoice_data = ? WHERE id = ?`, [invoiceNo, validUntil, invoiceData, paymentId]);
+    return { row: { ...row, status: 'paid', invoice_no: invoiceNo, valid_until: validUntil, invoice_data: invoiceData }, alreadyProcessed: false };
   });
+}
+
+// Next invoice number of the financial year ("AP/26-27/00012"; test payments "TAP/…", kept apart),
+// and the invoice as issued, saved with the payment
+async function issueInvoice(row, settings) {
+  const business = businessInUse(settings);
+  const now = new Date();
+  const prefix = (Number(row.test_mode) ? 'T' : '') + business.invoicePrefix;
+  const fy = financialYear(now);
+  const stem = `${prefix}/${fy}/`;
+  const last = await query(`SELECT invoice_no FROM payments WHERE invoice_no LIKE ?`, [`${stem}%`]);
+  const serial = last.reduce((max, r) => Math.max(max, parseInt(String(r.invoice_no).slice(stem.length), 10) || 0), 0) + 1;
+  const invoiceNo = formatInvoiceNo(prefix, fy, serial);
+  const tenant = await queryOne(`SELECT firm_name, proprietor, shop_no, mandi_name, gstin, phone FROM tenants WHERE id = ?`, [row.tenant_id]);
+  const invoice = buildInvoice({
+    payment: { ...row, paid_at: now.toISOString() },
+    tenant,
+    business,
+    contact: settings.contact,
+    invoiceNo,
+    issuedAt: now.toISOString()
+  });
+  return { invoiceNo, invoiceData: JSON.stringify(invoice) };
+}
+
+// The invoice of a paid payment: the one saved when it was paid, or (older payments) built now
+async function invoiceFor(row) {
+  if (row.invoice_data) {
+    try { return JSON.parse(row.invoice_data); } catch (e) { /* rebuild below */ }
+  }
+  const settings = await refreshSiteSettings();
+  const tenant = await queryOne(`SELECT firm_name, proprietor, shop_no, mandi_name, gstin, phone FROM tenants WHERE id = ?`, [row.tenant_id]);
+  return buildInvoice({ payment: row, tenant, business: businessInUse(settings), contact: settings.contact });
 }
 
 const publicPayment = (row) => ({
@@ -127,7 +166,7 @@ router.get('/config', authenticate, (req, res) => {
     enabled: cfg.enabled,
     keyId: cfg.enabled ? cfg.keyId : null,
     testMode: cfg.enabled && cfg.testMode,
-    gstPct: GST_PCT,
+    gstPct: gstPct(),
     prices: PLAN_PRICES
   });
 });
@@ -266,6 +305,19 @@ router.get('/history', authenticate, async (req, res) => {
   }
 });
 
+// 5b. The invoice of one paid payment (anyone in that agency)
+router.get('/:id/invoice', authenticate, async (req, res) => {
+  try {
+    const row = await queryOne(`SELECT * FROM payments WHERE id = ?`, [req.params.id]);
+    if (!row || row.status !== 'paid') return res.status(404).json({ error: 'Invoice not found.' });
+    const access = await verifyTenantAccess(req, row.tenant_id);
+    if (!access.allowed) return res.status(access.status).json({ error: access.error });
+    res.json(await invoiceFor(row));
+  } catch (err) {
+    return sendSafeError(res, err, 'Could not load the invoice.');
+  }
+});
+
 // 6. Razorpay webhook (Dashboard → Webhooks → events: payment.captured, order.paid)
 router.post('/webhook', async (req, res) => {
   try {
@@ -298,3 +350,7 @@ router.post('/webhook', async (req, res) => {
 });
 
 module.exports = router;
+module.exports.razorpay = razorpay;
+module.exports.gatewayConfig = gatewayConfig;
+module.exports.invoiceFor = invoiceFor;
+module.exports.publicPayment = publicPayment;
